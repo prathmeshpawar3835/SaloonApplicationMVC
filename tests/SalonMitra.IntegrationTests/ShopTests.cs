@@ -171,9 +171,9 @@ public class ShopTests(AppFixture app)
     }
 
     [Fact]
-    public async Task The_media_endpoint_hides_pictures_of_unpublished_items_and_private_profile_pictures()
+    public async Task The_media_endpoint_only_allows_public_caching_for_published_pictures()
     {
-        var (tenant, _, product, a, _) = await ArrangeAsync(online: false);
+        var (tenant, _, product, _, _) = await ArrangeAsync(online: false);
         ItemImage image;
         await using (var db = app.Db(new FakeTenant(tenant)))
         {
@@ -181,20 +181,50 @@ public class ShopTests(AppFixture app)
             (await db.Tenants.SingleAsync(t => t.Id == tenant)).ShopEnabled = true;
             await db.SaveChangesAsync();
         }
-        var anonymous = app.Browser();
-        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/media/{image.Id}?w=480")).StatusCode);      // product not online
+        using var anonymous = app.Browser();
+        using var owner = await app.SignInAsync("owner@glow.test", "Owner");
+        var imageUrl = $"/media/{image.Id}?w=480";
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(imageUrl)).StatusCode);
+        using var preview = await owner.GetAsync(imageUrl);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.True(preview.Headers.CacheControl is { Private: true, NoStore: true });
+        Assert.Null(preview.Headers.ETag);
         await using (var db = app.Db(new FakeTenant(tenant))) { (await db.Products.SingleAsync(p => p.Id == product)).ShowOnline = true; await db.SaveChangesAsync(); }
-        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync($"/media/{image.Id}?w=480")).StatusCode);
+        using var published = await anonymous.GetAsync(imageUrl);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        Assert.True(published.Headers.CacheControl is { Public: true });
+        using var conditional = new HttpRequestMessage(HttpMethod.Get, imageUrl);
+        conditional.Headers.IfNoneMatch.Add(Assert.IsType<System.Net.Http.Headers.EntityTagHeaderValue>(published.Headers.ETag));
+        using var revalidated = await anonymous.SendAsync(conditional);
+        Assert.Equal(HttpStatusCode.NotModified, revalidated.StatusCode);
         await using (var db = app.Db(new FakeTenant(tenant))) { (await db.Tenants.SingleAsync(t => t.Id == tenant)).ShopEnabled = false; await db.SaveChangesAsync(); }
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/media/{image.Id}?w=480")).StatusCode);      // shop closed
         await using (var db = app.Db(new FakeTenant(tenant))) { (await db.Tenants.SingleAsync(t => t.Id == tenant)).ShopEnabled = true; await db.SaveChangesAsync(); }
 
+        const string mobile = "9000000042";
+        const string shopLogin = "/shop/glow-studio/login";
+        using var customer = app.Browser();
+        var token = await AppFixture.TokenAsync(customer, shopLogin);
+        using var registration = await customer.PostAsync("/shop/glow-studio/register", AppFixture.Form(
+            ("__RequestVerificationToken", token), ("name", "Media test customer"), ("mobile", mobile), ("password", app.Password)));
+        Assert.Equal(HttpStatusCode.Redirect, registration.StatusCode);
+
         ItemImage profile;
-        await using (var db = app.Db(new FakeTenant(tenant))) profile = await Images(db).AddAsync("profile", 1, "me.png", new MemoryStream(Picture(400, 400)), .5m, .5m, 1, null);
+        await using (var db = app.Db(new FakeTenant(tenant)))
+        {
+            var customerId = await db.Customers.Where(c => c.Mobile == mobile).Select(c => c.Id).SingleAsync();
+            profile = await Images(db).AddAsync("profile", customerId, "me.png", new MemoryStream(Picture(400, 400)), .5m, .5m, 1, null);
+        }
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/media/{profile.Id}?w=160")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/media/{image.Id}/source")).StatusCode);      // source is staff-only
-        var owner = await app.SignInAsync("owner@glow.test", "Owner");
-        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/media/{profile.Id}?w=160")).StatusCode);
+        using var ownProfile = await customer.GetAsync($"/media/{profile.Id}?w=160");
+        Assert.Equal(HttpStatusCode.OK, ownProfile.StatusCode);
+        Assert.True(ownProfile.Headers.CacheControl is { Private: true, NoStore: true });
+        Assert.Null(ownProfile.Headers.ETag);
+        using var profilePreview = await owner.GetAsync($"/media/{profile.Id}?w=160");
+        Assert.Equal(HttpStatusCode.OK, profilePreview.StatusCode);
+        Assert.True(profilePreview.Headers.CacheControl is { Private: true, NoStore: true });
+        Assert.Null(profilePreview.Headers.ETag);
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/media/{image.Id}/source")).StatusCode);
     }
 

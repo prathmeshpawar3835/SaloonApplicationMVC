@@ -20,11 +20,18 @@ public class MediaController(AppDbContext db, ImageService images) : Controller
         if (image is null || !await MayShowAsync(image)) return NotFound();
         var webp = Request.Headers.Accept.ToString().Contains("image/webp");
         var width = ImageService.SnapWidth(Math.Clamp(w, 80, 1600));
-        var etag = $"\"{image.Id}-{image.FocalX}-{image.FocalY}-{image.Zoom}-{width}-{(webp ? 'w' : 'j')}\"";
-        Response.Headers.CacheControl = "public,max-age=300";
-        Response.Headers.ETag = etag;
         Response.Headers.Vary = "Accept";
-        if (Request.Headers.IfNoneMatch == etag) return StatusCode(304);
+        if (image.Kind == "profile" || IsStaffPreview(image))
+        {
+            Response.Headers.CacheControl = "private,no-store";
+        }
+        else
+        {
+            Response.Headers.CacheControl = "public,max-age=300";
+            var etag = $"\"{image.Id}-{image.FocalX}-{image.FocalY}-{image.Zoom}-{width}-{(webp ? 'w' : 'j')}\"";
+            Response.Headers.ETag = etag;
+            if (Request.Headers.IfNoneMatch == etag) return StatusCode(304);
+        }
         var result = await images.RenderAsync(image, width, webp);
         return result is null ? NotFound() : File(result.Value.Bytes, result.Value.ContentType);
     }
@@ -43,7 +50,7 @@ public class MediaController(AppDbContext db, ImageService images) : Controller
     private async Task<bool> MayShowAsync(ItemImage image)
     {
         // Signed-in staff of the same salon may always preview their own pictures.
-        if (User.Identity?.IsAuthenticated == true && User.FindFirstValue(ClaimNames.TenantId) == image.TenantId.ToString()) return true;
+        if (IsStaffPreview(image)) return true;
         var salon = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Id == image.TenantId && t.ShopEnabled);
         if (salon is null) return false;
         switch (image.Kind)
@@ -60,4 +67,7 @@ public class MediaController(AppDbContext db, ImageService images) : Controller
             default: return false;
         }
     }
+
+    private bool IsStaffPreview(ItemImage image) =>
+        User.Identity?.IsAuthenticated == true && User.FindFirstValue(ClaimNames.TenantId) == image.TenantId.ToString();
 }
