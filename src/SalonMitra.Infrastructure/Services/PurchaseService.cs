@@ -185,6 +185,8 @@ public class PurchaseService(AppDbContext db, SalonClock clock)
         var stock = await db.Stocks.SingleOrDefaultAsync(s => s.BranchId == branchId && s.ProductId == productId);
         if (stock is null) db.Stocks.Add(stock = new BranchStock { BranchId = branchId, ProductId = productId });
         if (stock.Quantity + change < 0) throw new BusinessException("Not enough stock for this.");
+        if (change < 0 && stock.Quantity + change < await db.HeldAsync(branchId, productId, clock.UtcNow))
+            throw new BusinessException("Some units are reserved for pickup. Review the open orders first.");
         stock.Quantity += change;
         db.StockMovements.Add(new StockMovement { BranchId = branchId, ProductId = productId, Type = type, Quantity = change, Reference = reference, ServiceId = serviceId, EmployeeId = employeeId });
     }

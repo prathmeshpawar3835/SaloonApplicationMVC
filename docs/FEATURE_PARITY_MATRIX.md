@@ -1,5 +1,9 @@
 # Feature parity matrix
 
+## Pickup and billing changes
+
+Pickup remains pay-at-branch. Placing an order reserves units for a configurable period. On-hand counts and stock movements still change at invoice time. POS and stock transfers respect active holds. Order completion and invoicing commit together. Eligibility still requires the shop, booking and inventory features for customer orders, and the billing policy and feature for desk processing. The expiry query uses tenant and branch filters. SQL tests in ShopTests exercise two checkouts, cancellation, expiry and simultaneous handover. MigrationTests checks old order relationships and amounts. Manual desk acceptance and a complete subscription combination audit are pending.
+
 Original behavior, data tables and policies are described per module in the [feature inventory](EXISTING_FEATURE_INVENTORY.md). The references below are coverage entry points. Manual acceptance and complete per-feature permission, entitlement and database verification are still open unless explicitly recorded. A test suite passing establishes the cases it executes.
 
 | Original functionality and invariant | Updated status | Permission, subscription and database checks | Automated regression reference | Manual status |

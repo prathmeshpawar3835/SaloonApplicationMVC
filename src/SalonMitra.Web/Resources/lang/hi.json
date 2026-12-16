@@ -1,5 +1,10 @@
 {
  "Dashboard": "डैशबोर्ड",
+ "Support reference": "सहायता संदर्भ",
+ "Reserved until": "आरक्षण की समय सीमा",
+ "Hold expired": "आरक्षण समाप्त",
+ "Items are reserved when you order. Your confirmation shows when the hold ends.": "ऑर्डर देते ही सामान आरक्षित हो जाता है। समय सीमा की जानकारी पुष्टि में देखें।",
+ "The hold has ended. Check availability with the salon before travelling.": "आरक्षण समाप्त हो गया है। जाने से पहले सैलून से उपलब्धता की पुष्टि करें।",
  "My day": "मेरा दिन",
  "Appointments": "अपॉइंटमेंट",
  "Billing": "बिलिंग",

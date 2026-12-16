@@ -152,7 +152,11 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
         if (!string.IsNullOrEmpty(category)) query = query.Where(p => p.Category == category);
         if (min is decimal lo) query = query.Where(p => p.SellingPrice >= lo);
         if (max is decimal hi) query = query.Where(p => p.SellingPrice <= hi);
-        if (inStock) query = query.Where(p => db.Stocks.Any(s => s.ProductId == p.Id && s.BranchId == _branch.Id && s.Quantity > 0));
+        if (inStock)
+        {
+            var available = shop.InStockProductIds(_branch.Id);
+            query = query.Where(p => available.Contains(p.Id));
+        }
         query = sort switch { "low" => query.OrderBy(p => p.SellingPrice), "high" => query.OrderByDescending(p => p.SellingPrice), "name" => query.OrderBy(p => p.Name), _ => query.OrderByDescending(p => p.IsFeatured).ThenBy(p => p.Name) };
         screen.Total = await query.CountAsync();
         var products = await query.Skip((screen.Page - 1) * ProductsScreen.PageSize).Take(ProductsScreen.PageSize).ToListAsync();

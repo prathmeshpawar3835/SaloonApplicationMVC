@@ -36,6 +36,7 @@ public sealed class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
             ["Demo:Password"] = Password,
             ["RateLimiting:LoginPerMinute"] = "1000",
             ["Jobs:Enabled"] = "false",
+            ["Storage:Path"] = Path.Combine(Path.GetTempPath(), $"SalonMitraTests_{Guid.NewGuid():N}"),
             ["Razorpay:WebhookSecret"] = WebhookSecret,
             ["Serilog:MinimumLevel:Default"] = "Warning",
         }));

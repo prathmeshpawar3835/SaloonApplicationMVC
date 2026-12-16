@@ -91,6 +91,76 @@ public class ShopTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Changed_price_requires_review_and_leaves_no_reservation()
+    {
+        var (tenant, customer, product, a, _) = await ArrangeAsync();
+        await using var db = app.Db(new FakeTenant(tenant));
+        var shop = Shop(db);
+        var quote = await shop.CheckAsync(a, [new(product, 1)]);
+        var request = Guid.NewGuid();
+        await db.Products.Where(p => p.Id == product).ExecuteUpdateAsync(u => u.SetProperty(p => p.SellingPrice, 600m));
+        await Assert.ThrowsAsync<BusinessException>(() =>
+            shop.PlaceAsync(customer, a, [new(product, 1)], null, request, quote.QuoteDigest()));
+        Assert.False(await db.ShopOrders.AnyAsync(o => o.RequestId == request));
+    }
+
+    [Fact]
+    public async Task Two_checkouts_compete_for_one_unit_and_other_stock_writers_respect_the_winner()
+    {
+        var (tenant, customer, product, a, b) = await ArrangeAsync(stock: 1);
+        async Task<ShopOrder?> Buy()
+        {
+            await using var attempt = app.Db(new FakeTenant(tenant));
+            try { return await Shop(attempt).PlaceAsync(customer, a, [new(product, 1)], null, Guid.NewGuid()); }
+            catch (BusinessException ex) when (ex.Message.Contains("out of stock")) { return null; }
+        }
+        var orders = await Task.WhenAll(Buy(), Buy());
+        var order = Assert.Single(orders.OfType<ShopOrder>());
+        await using var db = app.Db(new FakeTenant(tenant));
+        Assert.Equal(0m, (await Shop(db).StockAsync(a, [product]))[product]);
+        Assert.Equal(1m, (await Shop(db).StockAsync(b, [product]))[product]);
+        Assert.False(await Shop(db).InStockProductIds(a).ContainsAsync(product));
+        await Assert.ThrowsAsync<BusinessException>(() => Shop(db).PlaceAsync(customer, b, [new(product, 1)], null, order.RequestId));
+        var billing = new BillingService(db, app.Clock);
+        var sale = new BillRequest(Guid.NewGuid(), a, customer, null, [new(ItemKind.Product, product, 1, null, 0)], 0, []);
+        await Assert.ThrowsAsync<BusinessException>(() => billing.CreateAsync(sale));
+        await Assert.ThrowsAsync<BusinessException>(() => billing.AdjustStockAsync(a, product, -1, "count"));
+        await Assert.ThrowsAsync<BusinessException>(() => new PurchaseService(db, app.Clock)
+            .WriteOffAsync(a, product, 1, StockMovementType.Damaged, "broken"));
+        await Shop(db).CancelByCustomerAsync(order.Id, customer);
+        Assert.True(await Shop(db).InStockProductIds(a).ContainsAsync(product));
+        Assert.False(await db.StockMovements.AnyAsync(m => m.ProductId == product));
+        Assert.False(await db.Invoices.AnyAsync(i => i.RequestId == sale.RequestId));
+    }
+
+    [Fact]
+    public async Task Expiry_releases_units_without_a_worker_and_an_old_order_cannot_take_a_new_hold()
+    {
+        var (tenant, customer, product, a, _) = await ArrangeAsync(stock: 2);
+        await using var db = app.Db(new FakeTenant(tenant));
+        var shop = Shop(db);
+        var old = await shop.PlaceAsync(customer, a, [new(product, 1)], null, Guid.NewGuid());
+        await Assert.ThrowsAsync<BusinessException>(() => shop.PlaceAsync(customer, a, [new(product, 2)], null, Guid.NewGuid()));
+        await db.ShopOrders.Where(o => o.Id == old.Id).ExecuteUpdateAsync(x => x.SetProperty(o => o.ReservedUntilUtc, app.Clock.UtcNow.AddMinutes(-1)));
+        var next = await shop.PlaceAsync(customer, a, [new(product, 2)], null, Guid.NewGuid());
+        await Assert.ThrowsAsync<BusinessException>(() => shop.SetStatusAsync(old.Id, ShopOrderStatus.Ready, null, null));
+        await Assert.ThrowsAsync<BusinessException>(() => shop.SetStatusAsync(old.Id, ShopOrderStatus.Completed, PaymentMode.Cash, null));
+        await shop.CancelByCustomerAsync(old.Id, customer);
+        async Task<bool> Pickup()
+        {
+            await using var attempt = app.Db(new FakeTenant(tenant));
+            try { await Shop(attempt).SetStatusAsync(next.Id, ShopOrderStatus.Completed, PaymentMode.Cash, null); return true; }
+            catch (BusinessException ex) when (ex.Message.Contains("cannot be set")) { return false; }
+        }
+        Assert.Single(await Task.WhenAll(Pickup(), Pickup()), done => done);
+        var completed = await db.ShopOrders.AsNoTracking().SingleAsync(o => o.Id == next.Id);
+        Assert.Null(completed.ReservedUntilUtc);
+        Assert.NotNull(completed.InvoiceId);
+        Assert.Single(await db.StockMovements.Where(m => m.ProductId == product).ToListAsync());
+        Assert.Equal(0m, await db.Stocks.Where(s => s.BranchId == a && s.ProductId == product).Select(s => s.Quantity).SingleAsync());
+    }
+
+    [Fact]
     public async Task A_product_that_is_out_of_stock_cannot_be_ordered()
     {
         var (tenant, customer, product, a, _) = await ArrangeAsync(stock: 0);

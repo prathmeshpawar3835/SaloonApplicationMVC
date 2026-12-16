@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -60,16 +61,29 @@ public partial class ShopController
         if (_branch is null) return Redirect($"/shop/{_salon.Slug}/cart");
         var cart = await shop.CheckAsync(_branch.Id, ReadCart());
         if (cart.Lines.Count == 0) return Redirect($"/shop/{_salon.Slug}/cart");
-        return View(new CheckoutScreen(cart, _branch, _me, Guid.NewGuid(), _canOrder));
+        var requestId = Guid.NewGuid();
+        ViewBag.Quote = QuoteProtector(requestId).Protect(cart.QuoteDigest(), TimeSpan.FromMinutes(30));
+        return View(new CheckoutScreen(cart, _branch, _me, requestId, _canOrder));
     }
 
+    private ITimeLimitedDataProtector QuoteProtector(Guid id) =>
+        protection.CreateProtector("shop-quote", _salon.Id.ToString(), _branch!.Id.ToString(), _me!.Id.ToString(), id.ToString("N"))
+            .ToTimeLimitedDataProtector();
+
     [HttpPost("checkout"), EnableRateLimiting("login")]
-    public async Task<IActionResult> Place(Guid requestId, string? notes)
+    public async Task<IActionResult> Place(Guid requestId, string? notes, string? quote)
     {
         if (_me is null) return Redirect($"/shop/{_salon.Slug}/login");
         if (_branch is null) throw new BusinessException("Choose a branch for pickup.");
         if (!_canOrder) throw new BusinessException("This salon is not taking orders right now.");
-        var order = await shop.PlaceAsync(_me.Id, _branch.Id, ReadCart(), notes, requestId);
+        string reviewed;
+        try { reviewed = QuoteProtector(requestId).Unprotect(quote ?? ""); }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            TempData["Error"] = "Review checkout again to confirm the branch and prices.";
+            return Redirect($"/shop/{_salon.Slug}/checkout");
+        }
+        var order = await shop.PlaceAsync(_me.Id, _branch.Id, ReadCart(), notes, requestId, reviewed);
         WriteCart([]);
         return Redirect($"/shop/{_salon.Slug}/order/{order.Id}?placed=true");
     }

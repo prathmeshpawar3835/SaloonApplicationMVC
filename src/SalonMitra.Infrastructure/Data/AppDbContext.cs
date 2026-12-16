@@ -165,6 +165,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<ProductBranch>().HasIndex(p => new { p.TenantId, p.BranchId, p.ProductId }).IsUnique();
         b.Entity<ShopOrder>().HasIndex(o => new { o.TenantId, o.Number }).IsUnique();
         b.Entity<ShopOrder>().HasIndex(o => new { o.TenantId, o.RequestId }).IsUnique();
+        b.Entity<ShopOrder>().HasIndex(o => new { o.TenantId, o.BranchId, o.ReservedUntilUtc })
+            .HasFilter("[ReservedUntilUtc] IS NOT NULL");
         b.Entity<ShopOrder>().HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.ShopOrderId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<RebookPrompt>().HasIndex(p => new { p.TenantId, p.CustomerId, p.CreatedDate });
         b.Entity<ReviewRequest>().HasIndex(r => r.Token).IsUnique();

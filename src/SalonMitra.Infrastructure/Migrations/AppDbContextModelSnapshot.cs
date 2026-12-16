@@ -17,7 +17,7 @@ namespace SalonMitra.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1203,6 +1203,9 @@ namespace SalonMitra.Infrastructure.Migrations
 
                     b.Property<int?>("PhotoFileId")
                         .HasColumnType("int");
+
+                    b.Property<Guid?>("PortalSecurityStamp")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("PortalVerified")
                         .HasColumnType("bit");
@@ -3743,6 +3746,9 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ReservedUntilUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -3773,6 +3779,9 @@ namespace SalonMitra.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "RequestId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "BranchId", "ReservedUntilUtc")
+                        .HasFilter("[ReservedUntilUtc] IS NOT NULL");
 
                     b.ToTable("ShopOrders");
                 });

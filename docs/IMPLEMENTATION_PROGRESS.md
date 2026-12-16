@@ -1,5 +1,12 @@
 # Implementation progress
 
+## Pickup and session schema • recovery point 1a2fc14
+
+- All 16 .NET 10 browser cases passed (artifacts/net10-browser). An overlapping Release compilation hit a file lock during that run. Subsequent builds succeeded after the browser host exited.
+- ShopService, PickupHolds, BillingService, PurchaseService, shop controllers/views and desk order view now use expiring holds under the billing transaction lock. A signed 30-minute checkout quote binds branch, customer, request and prices. Shop__ReservationMinutes defaults to 1440 and accepts 1–10080. The deadline releases the units automatically without cancelling the order. A later confirmation rechecks availability.
+- Added migration 20261216183707_PickupHoldsAndPortalSessions, updated the EF snapshot and Database/schema.sql and added pre-pickup.sql, pickup-portal.sql and post-pickup.sql. The two new columns are nullable. Legacy records have no initial reservation or session stamp.
+- A missing comma in mr.json caused an initial test fixture startup failure. After correction, 17 targeted integration cases passed in artifacts/pickup-checks2. MigrationTests passed a previous-version SQL Server customer/order/line through two executions of the upgrade script, verifying tax, total, customer points and references in artifacts/pickup-upgrade. No sanitized staging database was used. Review quote and session evidence in the next run.
+
 ## Phase 0 checkpoint
 
 Original source at `f619e6ce630db4fe334e5d0b8e3ef138bd4ac60e`, branch `NewUIAndAI_Implementation`, with a clean tracked working tree at intake. No application source changes were used to establish the baseline. Existing databases were not migrated, reset or queried for customer data. The suites create disposable databases with randomized names and manage their teardown.

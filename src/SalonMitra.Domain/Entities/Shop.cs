@@ -55,6 +55,8 @@ public class ShopOrder : BaseEntity, IBranchOwned
     public Customer? Customer { get; set; }
     public string Number { get; set; } = "";
     public ShopOrderStatus Status { get; set; }
+    /// <summary>Only open orders with a future deadline reduce sellable stock. Legacy orders start without a hold.</summary>
+    public DateTime? ReservedUntilUtc { get; set; }
     public decimal Subtotal { get; set; }
     public decimal Tax { get; set; }
     public decimal Total { get; set; }

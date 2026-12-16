@@ -8,6 +8,10 @@
 {
     <div class="panel">
         <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><b>@o.Number</b><span class="pill @(o.Status == ShopOrderStatus.Completed ? "ok" : o.Status == ShopOrderStatus.Cancelled ? "bad" : "warn")">@o.Status</span><span class="text-muted small">@o.Customer?.FullName · @o.Customer?.Mobile · pickup at @branches.GetValueOrDefault(o.BranchId) · @Clock.ToLocal(o.CreatedDate).ToString(Prefs.ShortDateTime)</span><b class="ms-auto">@Prefs.Symbol@o.Total.ToString("N2")</b></div>
+        @if (o.ReservedUntilUtc is DateTime until)
+        {
+            <p class="small"><span>@(until > Clock.UtcNow ? "Reserved until" : "Hold expired")</span> <strong>@Clock.ToLocal(until).ToString(Prefs.ShortDateTime)</strong></p>
+        }
         <ul class="mb-2">@foreach (var l in o.Lines) { <li>@l.Quantity.ToString("0.##") × @l.Name <span class="text-muted">@Prefs.Symbol@l.Total.ToString("N2")</span></li> }</ul>
         @if (o.Notes is not null) { <p class="small mb-2"><b>Customer note:</b> @o.Notes</p> }
         @if (o.StatusNote is not null) { <p class="small text-muted mb-2">@o.StatusNote</p> }

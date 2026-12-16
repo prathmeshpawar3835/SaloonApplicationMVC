@@ -88,6 +88,9 @@ builder.Services.AddScoped<ConsentService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<ImageService>();
 builder.Services.AddScoped<ShopService>();
+builder.Services.AddOptions<ShopOptions>().BindConfiguration("Shop")
+    .Validate(o => o.ReservationMinutes is >= 1 and <= 10080, "Shop reservation duration must be between one minute and seven days.")
+    .ValidateOnStart();
 builder.Services.AddScoped<RebookService>();
 builder.Services.AddScoped<AccountingExportService>();
 builder.Services.AddScoped<InsightService>();
