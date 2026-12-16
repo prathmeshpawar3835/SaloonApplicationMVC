@@ -1,0 +1,5 @@
+@model List<string>
+@{ ViewData["Title"] = "Recovery codes"; }
+<div class="panel" style="max-width:460px"><p><strong>Save these now.</strong> Each works once if you lose your phone. They are not shown again.</p>
+    @foreach (var code in Model) { <div><code>@code</code></div> }
+    <button type="button" class="btn btn-primary mt-3 no-print" data-print>Print</button></div>

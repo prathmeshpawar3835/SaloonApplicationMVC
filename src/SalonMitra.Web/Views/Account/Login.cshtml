@@ -1,0 +1,47 @@
+@using SalonMitra.Web.Controllers
+@model LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+    var portals = new[] { ("Owner", "Salon owner", "store"), ("Employee", "Staff", "user"), ("SuperAdmin", "Platform admin", "shield") };
+}
+<link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+<div class="auth">
+    <aside class="auth-side">
+        <span class="auth-blob a" aria-hidden="true"></span><span class="auth-blob b" aria-hidden="true"></span>
+        <img class="auth-art" src="~/img/salon-art.svg" alt="" />
+        <h2>Welcome back</h2>
+        <p>Your whole salon in one place.</p>
+        <ul>
+            <li><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#calendar"></use></svg><span>Appointments and walk-ins</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#billing"></use></svg><span>Billing and payments</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#package"></use></svg><span>Stock and staff</span></li>
+        </ul>
+    </aside>
+    <div class="auth-main">
+        <h2 class="auth-title">Sign in</h2>
+        <nav class="auth-tabs" aria-label="Choose portal">
+            @foreach (var (key, label, icon) in portals)
+            {
+                <a class="@(Model.Portal == key ? "on" : "")" aria-current="@(Model.Portal == key ? "page" : null)" asp-action="Login" asp-route-portal="@key" asp-route-salon="@Context.Request.Query["salon"]"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@icon"></use></svg><span>@label</span></a>
+            }
+        </nav>
+        <form asp-action="Login" method="post" data-auth>
+            <div asp-validation-summary="All" class="auth-errors" role="alert"></div>
+            <input type="hidden" asp-for="Portal" /><input type="hidden" asp-for="ReturnUrl" />
+            <div class="auth-field">
+                <label class="form-label" asp-for="Email"></label>
+                <span class="auth-input"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#user"></use></svg><input class="form-control" asp-for="Email" autocomplete="username" autofocus /></span>
+            </div>
+            <div class="auth-field">
+                <label class="form-label" asp-for="Password"></label>
+                <span class="auth-input"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#shield"></use></svg><input class="form-control" asp-for="Password" autocomplete="current-password" /><button type="button" class="auth-eye" data-reveal aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#eye"></use></svg></button></span>
+                <span class="auth-caps" data-caps hidden>Caps Lock is on</span>
+            </div>
+            <div class="auth-row"><a asp-controller="Security" asp-action="Forgot">Forgot password?</a></div>
+            <button class="btn btn-primary w-100 auth-submit">Sign in</button>
+            <p class="auth-alt"><a asp-controller="Signup" asp-action="Index">New salon? Start a free trial</a></p>
+            <p class="auth-note">Customers: sign in from your salon's booking page.</p>
+        </form>
+    </div>
+</div>
+@section Scripts { <script src="~/js/auth.js" asp-append-version="true"></script> }

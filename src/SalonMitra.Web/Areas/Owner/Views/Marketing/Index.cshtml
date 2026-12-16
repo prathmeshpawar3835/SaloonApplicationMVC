@@ -1,0 +1,32 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model MarketingScreen
+@{ ViewData["Title"] = "Marketing"; }
+@if (!Model.Ready.Values.Any(v => v)) { <div class="alert alert-warning">No email, WhatsApp or SMS account is set up on this server, so nothing can be sent yet. See the integration guide.</div> }
+<form asp-action="Send" method="post" class="panel" data-confirm="Send this message to the selected customers?"><h2>New campaign</h2>
+    <div class="row g-2 mb-2">
+        <div class="col-12 col-md-3"><label class="form-label">To (opted-in only)</label><select name="segment" class="form-select"><option value="all">All opted-in customers</option><option value="birthday">Birthdays this month</option><option value="anniversary">Anniversaries this month</option><option value="inactive">No visit in 60 days</option><option value="members">Current members</option>@foreach (var t in Model.Tags) { <option value="tag:@t">Tag: @t</option> }@foreach (var g in Model.Groups) { <option value="group:@g">Group: @g</option> }</select></div>
+        <div class="col-6 col-md-3"><label class="form-label">Channel</label><select name="channel" class="form-select">@foreach (var c in Model.Ready) { <option value="@c.Key" disabled="@(!c.Value)">@c.Key@(c.Value ? "" : " (not set up)")</option> }</select></div>
+        <div class="col-6 col-md-3"><label class="form-label">Template</label><select name="templateId" class="form-select"><option value="">Type below</option>@foreach (var t in Model.Templates) { <option value="@t.Id">@t.Name</option> }</select></div>
+        <div class="col-12 col-md-3"><label class="form-label">Send at (empty = now)</label><input type="datetime-local" name="sendAt" class="form-control" /></div>
+    </div>
+    <textarea name="message" class="form-control mb-2" rows="3" maxlength="600" placeholder="Hello {name}, ... (leave empty to use the template)" aria-label="Message"></textarea>
+    <button class="btn btn-primary">Queue messages</button>
+</form>
+<div class="grid2">
+    <div class="panel"><h2>Templates</h2>
+        @foreach (var t in Model.Templates) { <form asp-action="RemoveTemplate" method="post" class="d-flex gap-2 border-bottom py-1"><input type="hidden" name="id" value="@t.Id" /><span class="me-auto"><b>@t.Name</b> <span class="small text-muted">@t.Body</span></span><button class="btn btn-sm btn-link text-danger">Remove</button></form> }
+        <form asp-action="SaveTemplate" method="post" class="mt-2"><input name="name" class="form-control mb-2" placeholder="Template name, e.g. Diwali offer" maxlength="60" required aria-label="Template name" /><textarea name="body" class="form-control mb-2" rows="3" maxlength="600" placeholder="Hello {name}, ..." required aria-label="Template message"></textarea><button class="btn btn-outline-secondary">Save template</button></form>
+    </div>
+    <div class="panel"><h2>Automatic messages</h2>
+        <form asp-action="Greetings" method="post" class="mb-3"><p class="small text-muted">Birthday and anniversary wishes go on the day to customers who opted in.</p><button class="btn btn-outline-secondary" name="send" value="@(Model.SendGreetings ? "false" : "true")">@(Model.SendGreetings ? "Stop sending greetings" : "Send greetings automatically")</button></form>
+        <form asp-action="PaymentReminders" method="post" class="d-flex flex-wrap gap-2" data-confirm="Remind every customer who has a balance?"><select name="channel" class="form-select w-auto" aria-label="Channel">@foreach (var c in Model.Ready) { <option value="@c.Key" disabled="@(!c.Value)">@c.Key</option> }</select><button class="btn btn-outline-secondary">Send payment reminders</button></form>
+    </div>
+</div>
+<div class="panel table-responsive"><h2>Message history</h2>
+    <table class="table"><tr><th>When</th><th>To</th><th>Message</th><th>Status</th></tr>
+        @foreach (var m in Model.History) { <tr><td>@Clock.ToLocal(m.Status == MessageStatus.Queued ? m.NextAttemptUtc : m.CreatedDate).ToString(Prefs.ShortDateTime)</td><td>@m.Recipient<div class="small text-muted">@m.Channel</div></td><td class="small">@m.Body</td><td><span class="pill">@m.Status</span> <span class="small text-muted">@m.Error</span>@if (m.Status is MessageStatus.Failed or MessageStatus.NotConfigured) { <form asp-action="Retry" method="post"><input type="hidden" name="id" value="@m.Id" /><button class="btn btn-sm btn-link">Retry</button></form> }@if (m.Status == MessageStatus.Queued) { <form asp-action="Cancel" method="post"><input type="hidden" name="id" value="@m.Id" /><button class="btn btn-sm btn-link text-danger">Cancel</button></form> }</td></tr> }
+    </table>
+    @if (Model.History.Count == 0) { <div class="empty">No messages yet.</div> }
+</div>

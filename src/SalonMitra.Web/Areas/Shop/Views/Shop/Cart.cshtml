@@ -1,0 +1,41 @@
+@model CartView
+@{ ViewData["Title"] = "Cart"; string b = ViewBag.Base; var branch = ViewBag.Branch as Branch; var images = Model.Lines; }
+<div class="s-wrap">
+    <div class="s-crumbs"><a href="@b">Home</a> / Cart</div>
+    <h1 style="margin-top:.6rem">Your cart</h1>
+    @if (branch is null) { <div class="s-empty"><svg class="icon"><use href="/icons/ui.svg#pin"></use></svg><p>Choose your branch to see your cart.</p><button type="button" class="s-btn" data-branch-open>Choose branch</button></div> }
+    else if (Model.Lines.Count == 0)
+    {
+        <div class="s-empty"><svg class="icon"><use href="/icons/ui.svg#cart"></use></svg><h2>Your cart is empty</h2><p>Find something you like in the shop.</p><a class="s-btn" href="@b/products">Browse products</a></div>
+    }
+    else
+    {
+        @foreach (var note in Model.Removed) { <div class="s-toast bad" style="position:static;margin-bottom:.6rem">@note</div> }
+        <div class="s-cart">
+            <div class="s-box">
+                @foreach (var l in Model.Lines)
+                {
+                    <div class="s-line @(l.Problem is null ? "" : "out")">
+                        <a href="@b/product/@l.ProductId"><partial name="_Img" model="@(new ImgModel(l.ImageId, "product", l.Name, "84px"))" /></a>
+                        <div><b>@l.Name</b>@if (l.Category is not null) { <div class="s-small s-muted">@l.Category</div> }<div class="s-small">@Prefs.Symbol@l.UnitPrice.ToString("0.##") each</div>
+                            @if (l.Problem is not null) { <div class="s-stock out">@l.Problem</div> } else if (l.Stock <= 5) { <div class="s-stock low">Only @l.Stock.ToString("0.##") left</div> }</div>
+                        <div class="s-line-acts">
+                            <b>@(l.Problem is null ? Prefs.Symbol + l.LineTotal.ToString("N2") : "")</b>
+                            <form method="post" action="@b/cart/update">@Html.AntiForgeryToken()<input type="hidden" name="productId" value="@l.ProductId" />
+                                <div class="s-qty"><button type="button" data-step="-1" aria-label="Less">−</button><input type="number" name="quantity" value="@l.Quantity.ToString("0.##")" min="0" max="@Math.Min(20, (int)Math.Max(1, l.Stock))" data-auto="1" aria-label="Quantity of @l.Name" /><button type="button" data-step="1" aria-label="More">+</button></div></form>
+                            <form method="post" action="@b/cart/update">@Html.AntiForgeryToken()<input type="hidden" name="productId" value="@l.ProductId" /><input type="hidden" name="quantity" value="0" /><button class="s-linkbtn">Remove</button></form>
+                        </div>
+                    </div>
+                }
+                <form method="post" action="@b/cart/clear" style="margin-top:.8rem">@Html.AntiForgeryToken()<button class="s-linkbtn">Empty cart</button></form>
+            </div>
+            <aside class="s-box">
+                <h3>Order summary</h3>
+                <div class="s-sum"><div><span>Subtotal</span><span>@Prefs.Symbol@Model.Subtotal.ToString("N2")</span></div><div><span>GST</span><span>@Prefs.Symbol@Model.Tax.ToString("N2")</span></div><div class="grand"><span>Total</span><span>@Prefs.Symbol@Model.Total.ToString("N2")</span></div></div>
+                <p class="s-small s-muted" style="margin:.8rem 0">Pickup at <b>@branch.Name</b>. Prices and stock are checked again when you place the order.</p>
+                <a class="s-btn s-btn-block" href="@b/checkout" aria-disabled="@(!Model.CanCheckOut)">@(Model.CanCheckOut ? "Checkout" : "Fix the cart to continue")</a>
+                <a class="s-more" style="display:block;text-align:center;margin-top:.8rem" href="@b/products">Continue shopping</a>
+            </aside>
+        </div>
+    }
+</div>

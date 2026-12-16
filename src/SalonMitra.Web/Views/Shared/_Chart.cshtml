@@ -1,0 +1,9 @@
+@model SalonMitra.Web.Infrastructure.ChartData
+@if (!Model.HasData)
+{
+    <div class="empty">No data for this period yet.</div>
+}
+else
+{
+    <div class="chart"><canvas data-chart="@Model.Type" data-labels="@System.Text.Json.JsonSerializer.Serialize(Model.Labels)" data-values="@System.Text.Json.JsonSerializer.Serialize(Model.Values)" role="img" aria-label="@Model.Label"></canvas></div>
+}

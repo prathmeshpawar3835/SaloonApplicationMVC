@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Verification code"; }
+<form asp-action="Code" method="post" class="panel">
+    <h2>Enter your code</h2>
+    <div asp-validation-summary="All" class="text-danger small"></div>
+    <input name="code" class="form-control mb-2" autocomplete="one-time-code" required autofocus />
+    <label class="small d-block mb-3"><input type="checkbox" name="recovery" value="true" /> This is a recovery code</label>
+    <button class="btn btn-primary w-100">Continue</button>
+</form>

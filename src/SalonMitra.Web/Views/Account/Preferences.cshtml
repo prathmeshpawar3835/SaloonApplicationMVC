@@ -1,0 +1,10 @@
+@model string[]
+@{ ViewData["Title"] = "What I get notified about"; }
+<form asp-action="Preferences" method="post" class="panel">
+    <p class="text-muted small">Tick what you want to see in your bell. Anything you leave unticked is hidden for you only.</p>
+    <div class="row g-2">@foreach (var kind in NotificationKinds.All)
+    {
+        <div class="col-6 col-md-4"><label><input type="checkbox" name="kinds" value="@kind" checked="@(!Model.Contains(kind))" /> @kind</label></div>
+    }</div>
+    <button class="btn btn-primary mt-3">Save</button>
+</form>

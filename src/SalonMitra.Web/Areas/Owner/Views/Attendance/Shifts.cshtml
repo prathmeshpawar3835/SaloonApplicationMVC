@@ -1,0 +1,45 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model ShiftScreen
+@{ ViewData["Title"] = "Shifts"; }
+<p><a asp-action="Index">‹ Attendance</a></p>
+<div class="panel"><h2>Shift master</h2>
+    @foreach (var s in Model.Shifts.Append(new Shift { Name = "", Start = new TimeOnly(10, 0), End = new TimeOnly(19, 0), BreakMinutes = 60, GraceMinutes = 10 }))
+    {
+        <form asp-action="SaveShift" method="post" class="row g-2 align-items-end border-bottom pb-2 mb-2">
+            <input type="hidden" name="id" value="@s.Id" />
+            <div class="col-12 col-md-3"><label class="form-label">@(s.Id == 0 ? "New shift" : "Name")</label><input name="name" class="form-control" value="@s.Name" required maxlength="40" /></div>
+            <div class="col-6 col-md-2"><label class="form-label">Start</label><input type="time" name="start" class="form-control" value="@s.Start.ToString("HH:mm")" required /></div>
+            <div class="col-6 col-md-2"><label class="form-label">End</label><input type="time" name="end" class="form-control" value="@s.End.ToString("HH:mm")" required /></div>
+            <div class="col-6 col-md-2"><label class="form-label">Break (min)</label><input type="number" name="breakMinutes" min="0" class="form-control" value="@s.BreakMinutes" /></div>
+            <div class="col-6 col-md-2"><label class="form-label">Grace (min)</label><input type="number" name="graceMinutes" min="0" class="form-control" value="@s.GraceMinutes" /></div>
+            <div class="col-12 col-md-1"><button class="btn btn-sm btn-primary w-100">@(s.Id == 0 ? "Add" : "Save")</button></div>
+        </form>
+    }
+</div>
+@if (Model.Shifts.Count > 0 && Model.Staff.Count > 0)
+{
+    <div class="grid2">
+        <form asp-action="Assign" method="post" class="panel"><h2>Assign a shift</h2>
+            <label class="form-label">Staff</label><select name="employeeId" class="form-select mb-2">@foreach (var e in Model.Staff) { <option value="@e.Id">@e.FullName</option> }</select>
+            <label class="form-label">Shift</label><select name="shiftId" class="form-select mb-2">@foreach (var s in Model.Shifts) { <option value="@s.Id">@s.Name</option> }</select>
+            <div class="row g-2 mb-3"><div class="col-6"><label class="form-label">From</label><input type="date" name="from" class="form-control" required /></div><div class="col-6"><label class="form-label">To</label><input type="date" name="to" class="form-control" required /></div></div>
+            <button class="btn btn-primary">Assign</button>
+        </form>
+        <form asp-action="Rotate" method="post" class="panel" data-confirm="Replace assignments that start in this period?"><h2>Rotate weekly</h2>
+            <div class="mb-2"><span class="form-label d-block">Staff</span>@foreach (var e in Model.Staff) { <label class="me-3 small"><input type="checkbox" name="employeeIds" value="@e.Id" /> @e.FullName</label> }</div>
+            <div class="mb-2"><span class="form-label d-block">Shifts</span>@foreach (var s in Model.Shifts) { <label class="me-3 small"><input type="checkbox" name="shiftIds" value="@s.Id" checked /> @s.Name</label> }</div>
+            <div class="row g-2 mb-3"><div class="col-6"><label class="form-label">Starting</label><input type="date" name="from" class="form-control" required /></div><div class="col-6"><label class="form-label">Weeks</label><input type="number" name="weeks" min="1" max="52" value="4" class="form-control" /></div></div>
+            <button class="btn btn-primary">Rotate</button>
+        </form>
+    </div>
+}
+<div class="panel table-responsive"><h2>Upcoming assignments</h2>
+    <table class="table"><tr><th>Staff</th><th>Shift</th><th>From</th><th>To</th><th></th></tr>
+        @foreach (var a in Model.Assignments)
+        {
+            <tr><td>@a.Employee?.FullName</td><td>@a.Shift?.Name</td><td>@a.From.ToString(Prefs.Date)</td><td>@a.To.ToString(Prefs.Date)</td>
+                <td><form asp-action="Unassign" method="post"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-outline-danger">Remove</button></form></td></tr>
+        }
+    </table>
+    @if (Model.Assignments.Count == 0) { <div class="empty">Everyone is on their usual shift.</div> }
+</div>

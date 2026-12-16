@@ -1,0 +1,120 @@
+@using SalonMitra.Infrastructure.Services
+@using SalonMitra.Infrastructure.Identity
+@using SalonMitra.Infrastructure.Integrations
+@inject SalonClock Clock
+@inject Razorpay Gateway
+@inject SalonMitra.Web.Infrastructure.ThemeService InvoiceTheme
+@inject IConfiguration Config
+@model Invoice
+@{
+    ViewData["Title"] = Model.Number;
+    var salon = (Tenant)ViewBag.Salon;
+    var notes = (List<CreditNote>)ViewBag.Notes;
+    var brand = await InvoiceTheme.GetAsync();
+    var thermal = Context.Request.Query["layout"] == "thermal" || (!Context.Request.Query.ContainsKey("layout") && salon.InvoiceTemplate == "thermal");
+    var live = Model.Status == InvoiceStatus.Finalized;
+    var returnable = Model.Lines.Where(l => l.Kind != ItemKind.Membership && l.SessionsUsed == 0 && l.Quantity > l.CreditedQuantity).ToList();
+    var link = $"{(Config["App:PublicUrl"] is { Length: > 0 } root ? root.TrimEnd('/') : $"{Context.Request.Scheme}://{Context.Request.Host}")}/receipt/{Model.ShareToken:N}";
+    var digits = new string((Model.Customer?.Mobile ?? "").Where(char.IsDigit).ToArray());
+    var whatsApp = $"https://wa.me/{(digits.Length == 10 ? "91" + digits : digits)}?text={Uri.EscapeDataString($"Your bill {Model.Number} from {salon.Name}: {link}")}";
+}
+<div class="d-flex flex-wrap gap-2 mb-3 no-print">
+    <button type="button" class="btn btn-primary" data-print>Print</button>
+    <a class="btn btn-outline-secondary" asp-action="Pdf" asp-route-id="@Model.Id" asp-route-layout="a4">A4 PDF</a>
+    <a class="btn btn-outline-secondary" asp-action="Pdf" asp-route-id="@Model.Id" asp-route-layout="thermal">Thermal PDF</a>
+    <a class="btn btn-outline-secondary" asp-action="Invoice" asp-route-id="@Model.Id" asp-route-layout="@(thermal ? "a4" : "thermal")">@(thermal ? "A4 view" : "Thermal view")</a>
+    @if (digits.Length >= 10) { <a class="btn btn-outline-secondary" href="@whatsApp" target="_blank" rel="noopener">WhatsApp</a> }
+    @if (!string.IsNullOrEmpty(Model.Customer?.Email)) { <form asp-action="Email" method="post"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-outline-secondary">Email</button></form> }
+    <a class="btn btn-outline-secondary" asp-action="Index">New bill</a>
+</div>
+<div class="panel invoice @(thermal ? "thermal" : "")">
+    @if (brand.LogoFileId is int invoiceLogo) { <img class="logo logo-lg mb-2" src="/files/@invoiceLogo" alt="" /> }
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div><h2>@salon.Name</h2><div class="small">@Model.Branch?.Name @Model.Branch?.Address</div>@if (salon.GstNumber is not null) { <div class="small">GSTIN @salon.GstNumber</div> }</div>
+        <div class="text-end"><strong>@Model.Number</strong><div class="small">@Clock.ToLocal(Model.CreatedDate).ToString(Prefs.DateTime)</div><div class="small">@(Model.Customer?.FullName ?? "Walk-in customer")</div><span class="pill">@Model.Status</span></div>
+    </div>
+    <div class="table-responsive"><table class="table mt-3 no-stack">
+        <tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end opt">Discount</th><th class="text-end opt">GST</th><th class="text-end">Amount</th></tr>
+        @foreach (var l in Model.Lines)
+        {
+            <tr><td>@l.Description @if (l.CreditedQuantity > 0) { <span class="pill warn">@l.CreditedQuantity.ToString("0.##") returned</span> }</td><td class="text-end">@l.Quantity.ToString("0.##")</td><td class="text-end">@l.UnitPrice.ToString("N2")</td><td class="text-end opt">@l.Discount.ToString("N2")</td><td class="text-end opt">@l.GstPercent.ToString("0.##")%</td><td class="text-end">@l.Total.ToString("N2")</td></tr>
+        }
+    </table></div>
+    <div class="totals ms-auto" style="max-width:280px">
+        <div><span>Taxable</span><span>@(Prefs.Symbol)@Model.Taxable.ToString("N2")</span></div>
+        @if (Model.Igst > 0) { <div><span>IGST</span><span>@(Prefs.Symbol)@Model.Igst.ToString("N2")</span></div> }
+        else
+        {
+            <div><span>CGST</span><span>@(Prefs.Symbol)@Model.Cgst.ToString("N2")</span></div>
+            <div><span>SGST</span><span>@(Prefs.Symbol)@Model.Sgst.ToString("N2")</span></div>
+        }
+        <div class="grand"><span>Total</span><span>@(Prefs.Symbol)@Model.Total.ToString("N2")</span></div>
+        @if (Model.Credited > 0) { <div><span>Credit notes</span><span>-@(Prefs.Symbol)@Model.Credited.ToString("N2")</span></div> }
+        @foreach (var p in Model.Payments) { <div><span>@(p.Amount < 0 ? "Returned by" : "Paid by") @p.Mode</span><span>@(Prefs.Symbol)@Math.Abs(p.Amount).ToString("N2")</span></div> }
+        @if (live && Model.Balance > 0) { <div><strong>Balance due</strong><strong>@(Prefs.Symbol)@Model.Balance.ToString("N2")</strong></div> }
+    </div>
+    @if (salon.InvoiceFooter is not null) { <p class="small text-muted mt-3 mb-0" style="white-space:pre-wrap">@salon.InvoiceFooter</p> }
+</div>
+@if (notes.Count > 0)
+{
+    <div class="panel no-print"><h2>Credit notes</h2>
+        @foreach (var n in notes)
+        {
+            <div class="border-bottom py-2"><strong>@n.Number</strong> · @Clock.ToLocal(n.CreatedDate).ToString(Prefs.Date) · @(Prefs.Symbol)@n.Total.ToString("N2") (returned @(Prefs.Symbol)@n.MoneyReturned.ToString("N2"))
+                <div class="small text-muted">@string.Join(", ", n.Lines.Select(l => $"{l.Description} × {l.Quantity:0.##}")) · @n.Reason</div></div>
+        }
+    </div>
+}
+@if (live && Model.Balance > 0)
+{
+    <form asp-action="Collect" method="post" class="panel no-print d-flex flex-wrap gap-2">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input type="number" step="0.01" min="0.01" name="amount" value="@Model.Balance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="form-control" style="max-width:160px" aria-label="Amount" />
+        <select name="mode" class="form-select" style="max-width:160px" aria-label="Payment method">@foreach (var m in Enum.GetValues<PaymentMode>().Where(m => m != PaymentMode.Online)) { <option>@m</option> }</select>
+        <input name="reference" class="form-control" placeholder="Reference" style="max-width:200px" />
+        <button class="btn btn-primary">Collect balance</button>
+        @if (Gateway.IsConfigured) { <button class="btn btn-outline-secondary" asp-action="PayOnline">Pay online</button> }
+    </form>
+}
+@if (User.IsInRole(Roles.Owner) && live)
+{
+    <div class="grid2 no-print">
+        @if (returnable.Count > 0)
+        {
+            <form asp-action="Credit" method="post" class="panel" data-confirm="Issue a credit note for these items?">
+                <h2>Partial refund (credit note)</h2>
+                <input type="hidden" name="id" value="@Model.Id" />
+                @for (var i = 0; i < returnable.Count; i++)
+                {
+                    var l = returnable[i];
+                    <div class="d-flex gap-2 align-items-center mb-1">
+                        <input type="hidden" name="items[@i].LineId" value="@l.Id" />
+                        <span class="me-auto small">@l.Description</span>
+                        <input type="number" name="items[@i].Quantity" min="0" max="@((l.Quantity - l.CreditedQuantity).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))" step="1" value="0" class="form-control form-control-sm" style="max-width:90px" aria-label="Quantity of @l.Description" />
+                    </div>
+                }
+                <input name="reason" class="form-control my-2" placeholder="Reason" required maxlength="200" />
+                <label class="small d-block mb-2"><input type="checkbox" name="restock" value="true" checked /> Put returned products back into stock</label>
+                <div class="d-flex gap-2"><select name="mode" class="form-select" aria-label="Return money by">@foreach (var m in Enum.GetValues<PaymentMode>().Where(m => m != PaymentMode.Online && m != PaymentMode.GiftCard)) { <option>@m</option> }</select><button class="btn btn-outline-danger text-nowrap">Issue credit note</button></div>
+            </form>
+        }
+        @if (Model.Credited == 0)
+        {
+            <div class="panel">
+                <h2>Reverse the whole bill</h2>
+                <form asp-action="Refund" method="post" class="d-flex gap-2 mb-2" data-confirm="Refund this whole invoice? Stock and loyalty points will be reversed.">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <select name="mode" class="form-select" aria-label="Refund by">@foreach (var m in Enum.GetValues<PaymentMode>().Where(m => m != PaymentMode.Online && m != PaymentMode.GiftCard)) { <option>@m</option> }</select>
+                    <button class="btn btn-outline-danger text-nowrap">Full refund</button>
+                </form>
+                @if (Clock.ToLocal(Model.CreatedDate).Date == Clock.Today.ToDateTime(TimeOnly.MinValue))
+                {
+                    <form asp-action="Cancel" method="post" data-confirm="Cancel this bill? Use this only for a bill made by mistake.">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button class="btn btn-outline-secondary">Cancel bill (made by mistake)</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+}

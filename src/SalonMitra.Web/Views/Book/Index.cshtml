@@ -1,0 +1,69 @@
+@using SalonMitra.Web.Controllers
+@model BookScreen
+@{
+    var salon = (Tenant)ViewBag.Salon; var me = ViewBag.Me as Customer; DateOnly last = ViewBag.Last;
+    ViewData["Title"] = "Book an appointment";
+    var back = Context.Request.Path + Context.Request.QueryString;
+}
+<h1 class="h3">Book an appointment</h1>
+@if (salon.About is not null) { <p style="white-space:pre-wrap">@salon.About</p> }
+@{ var gallery = (List<int>)ViewBag.Gallery; }
+@if (gallery.Count > 0 && Model.Slots is null)
+{
+    <div class="gallery mb-3">@foreach (var id in gallery) { <img src="/files/@id" alt="Inside @salon.Name" loading="lazy" /> }</div>
+}
+<form method="get" class="panel">
+    @if (Model.Branches.Count > 1)
+    {
+        <label class="form-label">Branch</label><select name="branchId" class="form-select mb-2">@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select>
+    }
+    else { <input type="hidden" name="branchId" value="@Model.BranchId" /> }
+    <label class="form-label">Services</label>
+    @foreach (var group in Model.Services.GroupBy(s => s.Category))
+    {
+        <div class="mb-2"><div class="small text-muted">@group.Key</div>
+            @foreach (var s in group) { <label class="d-block"><input type="checkbox" name="serviceIds" value="@s.Id" checked="@Model.ServiceIds.Contains(s.Id)" /> @if (s.PhotoFileId is int pic) { <img class="thumb mx-1" src="/files/@pic" alt="" loading="lazy" /> }@s.Name <span class="text-muted small">@s.DurationMinutes min · @(Prefs.Symbol)@s.Price.ToString("0.##")</span></label> }</div>
+    }
+    <div class="row g-2">
+        <div class="col-6"><label class="form-label">Date</label><input type="date" name="date" class="form-control" required value="@Model.Date.ToString("yyyy-MM-dd")" max="@last.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-6"><label class="form-label">Staff</label><select name="employeeId" class="form-select"><option value="">Anyone</option>@foreach (var e in Model.Staff) { <option value="@e.Id" selected="@(e.Id == Model.EmployeeId)">@e.FullName</option> }</select></div>
+    </div>
+    <button class="btn btn-primary mt-3 w-100">Show free times</button>
+</form>
+@if (Model.Slots is not null)
+{
+    <form asp-controller="Book" asp-action="Confirm" asp-route-slug="@salon.Slug" method="post" class="panel">
+        <h2>Free times on @Model.Date.ToString(Prefs.DayMonth)</h2>
+        @if (Model.Slots.Count == 0)
+        {
+            <div class="empty">No free times. Try another day.</div>
+            @if (me is not null && Model.ServiceIds.Count == 1)
+            {
+                <div class="border rounded p-2 mt-2">
+                    <b>Want this day anyway?</b> Join the waiting list and the salon will contact you if a slot opens.
+                    <input type="hidden" name="branchId" value="@Model.BranchId" /><input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" /><input type="hidden" name="employeeId" value="@Model.EmployeeId" /><input type="hidden" name="returnUrl" value="@back" />
+                    <input type="hidden" name="serviceIds" value="@Model.ServiceIds[0]" />
+                    <div class="row g-2 mt-1"><div class="col-6"><label class="form-label">From</label><input type="time" name="from" class="form-control" value="10:00" required /></div><div class="col-6"><label class="form-label">Until</label><input type="time" name="to" class="form-control" value="19:00" required /></div></div>
+                    <button class="btn btn-outline-primary w-100 mt-2" formaction="@Url.Action("JoinWaitlist", "Book", new { slug = salon.Slug })">Join the waiting list</button>
+                </div>
+            }
+        }
+        else
+        {
+            <input type="hidden" name="branchId" value="@Model.BranchId" /><input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="employeeId" value="@Model.EmployeeId" /><input type="hidden" name="returnUrl" value="@back" />
+            @foreach (var id in Model.ServiceIds) { <input type="hidden" name="serviceIds" value="@id" /> }
+            <div class="slots">@foreach (var s in Model.Slots) { <label><input type="radio" name="time" value="@s.Time.ToString("HH:mm")" required /> <span>@s.Time.ToString(Prefs.Time)</span></label> }</div>
+            <input name="notes" class="form-control my-2" placeholder="Anything we should know?" maxlength="500" />
+            @if (me is null) { <a class="btn btn-primary w-100" asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug" asp-route-returnUrl="@back">Sign in to book</a> }
+            else { <button class="btn btn-primary w-100">Confirm booking</button> }
+        }
+    </form>
+}
+
+@if (ViewBag.Reviews is List<(string, int, string?)> reviews && reviews.Count > 0)
+{
+    <div class="panel"><h2>What customers say @if (ViewBag.Average is double avg) { <span class="pill">@avg.ToString("0.0") of 5</span> }</h2>
+        @foreach (var (name, rating, comment) in reviews) { <div class="border-bottom py-2"><strong>@name</strong> <span aria-label="@rating out of 5">@(new string('★', rating))@(new string('☆', 5 - rating))</span>@if (comment is not null) { <div>@comment</div> }</div> }
+    </div>
+}

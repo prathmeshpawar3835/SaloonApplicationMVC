@@ -1,0 +1,53 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model ReviewsPage
+@{ ViewData["Title"] = "Reviews"; int stars = ViewBag.Stars; }
+<div class="stats">
+    <div class="stat"><span>Average rating</span><b>@(Model.Count == 0 ? "-" : Model.Average.ToString("0.0")) ★</b></div>
+    <div class="stat"><span>Ratings</span><b>@Model.Count</b></div>
+    <div class="stat"><span>Waiting for an answer</span><b>@Model.Pending.Count</b></div>
+</div>
+<div class="grid2">
+    <div>
+        <div class="panel mb-3">
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <a class="btn btn-sm @(stars == 0 ? "btn-primary" : "btn-outline-secondary")" asp-action="Index">All</a>
+                @for (var s = 5; s >= 1; s--) { <a class="btn btn-sm @(stars == s ? "btn-primary" : "btn-outline-secondary")" asp-action="Index" asp-route-stars="@s">@s ★ (@Model.Spread[s])</a> }
+            </div>
+            @foreach (var r in Model.Reviews)
+            {
+                <div class="border-bottom py-2">
+                    <b>@r.Customer?.FullName</b> <span aria-label="@r.Rating out of 5">@(new string('★', r.Rating))@(new string('☆', 5 - r.Rating))</span> <span class="small text-muted">for @r.Employee?.FullName · @r.CreatedDate.ToString("dd MMM yyyy")</span>
+                    @if (r.Comment is { Length: > 0 }) { <div>@r.Comment</div> }
+                    @if (r.OwnerReply is { Length: > 0 }) { <div class="small ps-3 border-start mt-1"><b>Your reply:</b> @r.OwnerReply</div> }
+                    <form asp-action="Reply" method="post" class="d-flex gap-2 mt-1"><input type="hidden" name="id" value="@r.Id" /><input class="form-control form-control-sm" name="reply" maxlength="500" placeholder="@(r.OwnerReply is null ? "Reply to this review" : "Change your reply")" aria-label="Reply" /><button class="btn btn-sm btn-outline-primary">Reply</button></form>
+                </div>
+            }
+            @if (Model.Reviews.Count == 0) { <div class="empty">No ratings yet. Send rating links to customers on the right.</div> }
+        </div>
+    </div>
+    <div>
+        <div class="panel mb-3">
+            <h2>Ask customers to rate</h2>
+            <p class="text-muted small">Each finished visit gets a link where the customer picks 1 to 5 stars. Happy customers (4 or 5) are then invited to post on Google. A 1 or 2 star rating alerts you at once.</p>
+            <form asp-action="RequestRecent" method="post" class="mb-3"><button class="btn btn-outline-primary">Make links for last week's visits</button></form>
+            <form asp-action="Settings" method="post">
+                <label class="d-block mb-2"><input type="checkbox" name="autoReviewRequests" value="true" checked="@Model.Salon.AutoReviewRequests" /> Send the link automatically two hours after each visit</label>
+                <label class="form-label">Google review link (optional)</label>
+                <input class="form-control mb-2" name="googleReviewUrl" value="@Model.Salon.GoogleReviewUrl" maxlength="400" placeholder="https://g.page/r/..." />
+                <button class="btn btn-primary">Save</button>
+            </form>
+            @if (!Model.HasPublicUrl) { <p class="text-warning small mt-2">The public web address (App:PublicUrl) is not set, so links cannot be sent automatically and are shown without a domain.</p> }
+            else { <p class="text-muted small mt-2">Automatic messages go out on WhatsApp or SMS only if one is set up in this installation; until then use the links below.</p> }
+        </div>
+        <div class="panel table-responsive">
+            <h2>Links not used yet</h2>
+            <table class="table align-middle">
+                @foreach (var (request, customer, link) in Model.Pending)
+                {
+                    <tr><td>@customer<div class="small text-muted">@request.CreatedDate.ToString("dd MMM")@(request.QueuedUtc is null ? "" : " · message queued")</div></td><td><input class="form-control form-control-sm" readonly value="@(link ?? "/review/" + request.Token)" aria-label="Link" /></td></tr>
+                }
+            </table>
+            @if (Model.Pending.Count == 0) { <div class="empty">None waiting.</div> }
+        </div>
+    </div>
+</div>

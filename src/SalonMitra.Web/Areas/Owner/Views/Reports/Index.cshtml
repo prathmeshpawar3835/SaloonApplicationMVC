@@ -1,0 +1,112 @@
+@using System.Text.Json
+@using SalonMitra.Web.Areas.Owner.Controllers
+@using SalonMitra.Web.Infrastructure
+@using SalonMitra.Infrastructure.Services
+@model ReportScreen
+@{
+    ViewData["Title"] = Model.Report?.Title ?? "Reports"; ViewData["Charts"] = true;
+    string F(DateOnly d) => d.ToString("yyyy-MM-dd");
+}
+<form method="get" class="panel no-print">
+    <div class="filters">
+        <div class="flex-grow-1" style="min-width:220px"><label class="form-label">Report</label><select name="key" class="form-select">
+            @foreach (var group in ReportService.All.GroupBy(r => r.Group)) { <optgroup label="@group.Key">@foreach (var r in group) { <option value="@r.Key" selected="@(r.Key == Model.Key)">@r.Title</option> }</optgroup> }</select></div>
+        <div><label class="form-label">From</label><input type="date" name="from" class="form-control" value="@F(Model.From)" /></div>
+        <div><label class="form-label">To</label><input type="date" name="to" class="form-control" value="@F(Model.To)" /></div>
+        <div style="min-width:170px"><label class="form-label">Branch</label><select name="branchId" class="form-select"><option value="">All branches</option>@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select></div>
+        <div><button class="btn btn-primary">Show report</button></div>
+    </div>
+    <div class="presets mt-2"><button type="button" data-range="today">Today</button><button type="button" data-range="week">Last 7 days</button><button type="button" data-range="month">This month</button><button type="button" data-range="last">Last month</button><button type="button" data-range="year">This year</button></div>
+</form>
+@if (Model.Report is { } report)
+{
+    const int size = 100;
+    var totals = report.Totals();
+    var query = new Dictionary<string, string> { ["key"] = Model.Key!, ["from"] = F(Model.From), ["to"] = F(Model.To), ["branchId"] = Model.BranchId?.ToString() ?? "" };
+    var money = report.Columns.Select((_, i) => totals[i] is not null).ToArray();
+
+    // KPI cards: the footer totals the table already shows, and the same total for the stretch just before when the report follows the date range.
+    var prevTotals = Model.Previous?.Totals();
+    var cards = new List<(string Label, decimal Value, decimal? Before)>();
+    for (var i = 0; i < report.Columns.Length && cards.Count < 4; i++)
+        if (totals[i] is decimal t && Model.Key != "profit") cards.Add((report.Columns[i], t, prevTotals is not null && i < prevTotals.Length && prevTotals[i] is decimal p ? p : null));
+
+    // Chart data comes only from this report's rows.
+    var labelColumn = Enumerable.Range(0, report.Columns.Length).FirstOrDefault(i => report.Rows.Count > 0 && report.Rows.All(r => r[i] is string or DateOnly or DateTime), -1);
+    var numeric = Enumerable.Range(0, report.Columns.Length).Where(i => report.Rows.Count > 0 && report.Rows.All(r => r[i] is decimal or int or long)).ToList();
+    var timeSeries = labelColumn >= 0 && report.Rows.Count > 0 && report.Rows[0][labelColumn] is DateOnly or DateTime;
+    var chartRows = report.Rows.Take(timeSeries ? 90 : 12).ToList();
+    if (!timeSeries && numeric.Count > 0 && report.Rows.Count > 12) chartRows = report.Rows.OrderByDescending(r => Convert.ToDecimal(r[numeric[0]])).Take(12).ToList();
+    var chart = labelColumn >= 0 && numeric.Count > 0 && report.Rows.Count > 0 ? new
+    {
+        labels = chartRows.Select(r => r[labelColumn] switch { DateOnly d => d.ToString(Prefs.DayMonth), DateTime d => d.ToString(Prefs.DayMonth), var v => v?.ToString() ?? "" }).ToArray(),
+        series = numeric.Select(i => new { name = report.Columns[i], money = report.Rows.All(r => r[i] is decimal), values = chartRows.Select(r => Convert.ToDecimal(r[i])).ToArray() }).ToArray(),
+        time = timeSeries, symbol = Prefs.Symbol, top = !timeSeries && report.Rows.Count > 12
+    } : null;
+
+    <div class="print-head"><b>@report.Title</b> · @Model.From.ToString(Prefs.Date) to @Model.To.ToString(Prefs.Date)</div>
+    @if (cards.Count > 0)
+    {
+        <div class="kpis">
+            @foreach (var (label, value, before) in cards)
+            {
+                <div class="stat">
+                    <span class="ico"><svg class="icon"><use href="/icons/ui.svg#chart"></use></svg></span>
+                    <span>@label</span>
+                    <b>@(Prefs.Symbol)@value.ToString("N2")</b>
+                    @if (before is decimal b && b != 0)
+                    {
+                        var change = (value - b) / Math.Abs(b) * 100;
+                        <span class="trend @(change >= 0 ? "up" : "down")"><svg class="icon" style="width:12px;height:12px"><use href="/icons/ui.svg#@(change >= 0 ? "up" : "down")"></use></svg>@Math.Abs(change).ToString("0.#")%<small>vs previous @((Model.To.DayNumber - Model.From.DayNumber) + 1) days</small></span>
+                    }
+                    else if (before is not null) { <span class="trend"><small>No figure for the previous period to compare</small></span> }
+                </div>
+            }
+            <div class="stat"><span class="ico"><svg class="icon"><use href="/icons/ui.svg#invoices"></use></svg></span><span>Rows</span><b>@report.Rows.Count</b></div>
+        </div>
+    }
+    @if (chart is not null)
+    {
+        <div class="panel chart-panel">
+            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+                <h2 class="mb-0">@(chart.top ? "Top 12 by the first figure" : "Chart")</h2>
+                <div class="d-flex flex-wrap gap-2 no-print">
+                    <select class="form-select form-select-sm" data-chart-series aria-label="Figure to chart" style="width:auto">@for (var s = 0; s < chart.series.Length; s++) { <option value="@s">@chart.series[s].name</option> }</select>
+                    <div class="chart-tools" role="group" aria-label="Chart type">
+                        <button type="button" data-chart-type="line" aria-pressed="@(timeSeries)">Line</button>
+                        <button type="button" data-chart-type="area" aria-pressed="false">Area</button>
+                        <button type="button" data-chart-type="bar" aria-pressed="@(!timeSeries)">Bar</button>
+                        @if (!timeSeries) { <button type="button" data-chart-type="doughnut" aria-pressed="false">Doughnut</button> }
+                    </div>
+                </div>
+            </div>
+            <div class="chart-box loading" style="height:300px"><canvas data-report-chart="@JsonSerializer.Serialize(chart)" aria-label="Chart of @report.Title"></canvas></div>
+        </div>
+    }
+    <div class="d-flex gap-2 mb-2 no-print">
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-all-route-data="query" asp-route-format="xlsx">Excel</a>
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-all-route-data="query" asp-route-format="pdf">PDF</a>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-print>Print</button>
+    </div>
+    <div class="panel">
+        <div class="table-tools no-print"><div class="search"><svg class="icon"><use href="/icons/ui.svg#search"></use></svg><input type="search" class="form-control" placeholder="Search these rows" aria-label="Search these rows" data-filter="#rows" /></div></div>
+        <div class="table-wrap table-responsive">
+            <table class="table no-enhance" id="rows" data-sortable>
+                <thead><tr>@foreach (var c in report.Columns) { <th role="button">@c</th> }</tr></thead>
+                <tbody>@{ var n = 0; } @foreach (var row in report.Rows.Skip((Model.Page - 1) * size).Take(size)) { <tr style="--i:@(Math.Min(n++, 14))">@foreach (var v in row) { <td>@ReportExport.Text(v)</td> }</tr> }</tbody>
+                @if (Model.Key != "profit" && totals.Any(t => t is not null)) { <tfoot><tr>@foreach (var t in totals) { <th>@ReportExport.Text(t)</th> }</tr></tfoot> }
+            </table>
+        </div>
+        @if (report.Rows.Count == 0) { <div class="empty">Nothing to show for these dates.</div> }
+        <div class="d-flex justify-content-between small mt-2"><span>@report.Rows.Count rows</span><span class="no-print">
+            @if (Model.Page > 1) { <a asp-action="Index" asp-all-route-data="query" asp-route-page="@(Model.Page - 1)">Previous</a> }
+            @if (Model.Page * size < report.Rows.Count) { <a class="ms-3" asp-action="Index" asp-all-route-data="query" asp-route-page="@(Model.Page + 1)">Next</a> }
+        </span></div>
+        @if (report.Note is not null) { <p class="text-muted small mb-0">@report.Note</p> }
+    </div>
+}
+else
+{
+    <div class="panel"><div class="skeleton skeleton-line" style="width:40%"></div><div class="empty">Choose a report and dates, then press Show report.</div></div>
+}
+@section Scripts { <script src="~/js/report-charts.js" asp-append-version="true"></script> }

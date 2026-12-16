@@ -1,0 +1,39 @@
+@inject SalonMitra.Web.Infrastructure.ThemeService Themes
+@{
+    var theme = await Themes.GetAsync();
+    var salon = (Tenant)ViewBag.Salon;
+    var me = ViewBag.Me as Customer;
+}
+<!DOCTYPE html>
+<html lang="@Prefs.Current.Language" data-mode="@theme.Mode">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · @salon.Name</title>
+    <partial name="_ThemeHead" model="theme" />
+</head>
+<body class="portal">
+    <header class="portal-head no-print">
+        <a class="me-auto" asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug">@if (theme.LogoFileId is int logo) { <img class="logo me-2" src="/files/@logo" alt="" /> }<strong>@salon.Name</strong></a>
+        <partial name="_Language" />
+        @if (me is not null)
+        {
+            <a asp-controller="Book" asp-action="Mine" asp-route-slug="@salon.Slug">My bookings</a>
+            <form asp-controller="Book" asp-action="Logout" asp-route-slug="@salon.Slug" method="post"><button class="btn btn-sm btn-outline-light">Sign out</button></form>
+        }
+        else { <a asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug">Sign in</a> }
+    </header>
+    <main class="portal-main">
+        @if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+        @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+        @RenderBody()
+        <footer class="small text-muted mt-3 no-print">
+            @if (salon.Address is not null) { <div>@salon.Address</div> }
+            @if (salon.Phone is not null) { <div><a href="tel:@salon.Phone">@salon.Phone</a></div> }
+            @if (salon.Email is not null) { <div><a href="mailto:@salon.Email">@salon.Email</a></div> }
+            <div class="mt-1"><a asp-controller="Book" asp-action="Help" asp-route-slug="@salon.Slug">Help</a> · <a asp-controller="Book" asp-action="Terms" asp-route-slug="@salon.Slug">Terms and cancellation policy</a> · <a asp-controller="Book" asp-action="Privacy" asp-route-slug="@salon.Slug">Privacy policy</a></div>
+        </footer>
+    </main>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+</body>
+</html>

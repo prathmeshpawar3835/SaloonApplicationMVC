@@ -1,0 +1,37 @@
+@using SalonMitra.Web.Areas.SuperAdmin.Controllers
+@inject SalonClock Clock
+@model SalonDetails
+@{ var s = Model.Salon; ViewData["Title"] = s.Name; }
+<p><a asp-controller="Salons" asp-action="Index">‹ Salons</a></p>
+<div class="stats">
+    <div class="stat"><span>Code</span><b>@s.Code</b></div><div class="stat"><span>Status</span><b>@s.Status</b></div>
+    <div class="stat"><span>Active staff</span><b>@Model.Staff</b></div><div class="stat"><span>Customers</span><b>@Model.Customers</b></div>
+    <div class="stat"><span>Appointments</span><b>@Model.Appointments</b></div><div class="stat"><span>Branches</span><b>@Model.Branches.Count</b></div>
+</div>
+<div class="grid2">
+    <form asp-action="Update" method="post" class="panel"><h2>Salon details</h2>
+        <input type="hidden" name="id" value="@s.Id" />
+        <label class="form-label">Name</label><input class="form-control mb-2" name="name" value="@s.Name" required />
+        <label class="form-label">GSTIN</label><input class="form-control mb-2" name="gstNumber" value="@s.GstNumber" />
+        <label class="form-label">Phone</label><input class="form-control mb-2" name="phone" value="@s.Phone" />
+        <label class="form-label">Email</label><input class="form-control mb-2" name="email" value="@s.Email" />
+        <label class="form-label">Address</label><input class="form-control mb-2" name="address" value="@s.Address" />
+        <p class="small text-muted">Owner sign-in: @Model.OwnerEmail<br />Branches: @string.Join(", ", Model.Branches)</p>
+        <button class="btn btn-primary">Save</button>
+    </form>
+    <div class="panel table-responsive"><h2>Subscription history</h2>
+        <table class="table"><tr><th>Plan</th><th>From</th><th>To</th><th>Paid</th></tr>
+            @foreach (var h in Model.History) { <tr><td>@h.Plan?.Name @(h.IsTrial ? "(trial)" : "")</td><td>@h.StartsOn.ToString(Prefs.Date)</td><td>@(h.EndsOn?.ToString(Prefs.Date) ?? "Lifetime")</td><td>₹@((h.Amount + h.TaxAmount).ToString("N2"))</td></tr> }
+        </table>
+    </div>
+</div>
+<div class="panel table-responsive"><h2>Support access</h2>
+    @if (Model.Activity is null) { <div class="empty">The owner has not allowed support access. They can switch it on under Settings. Customer and staff records stay private.</div> }
+    else
+    {
+        <p class="small text-muted">Allowed until @Clock.ToLocal(s.SupportAccessUntilUtc!.Value).ToString(Prefs.DateTime). This view is logged.</p>
+        <table class="table"><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr>
+            @foreach (var a in Model.Activity) { <tr><td>@Clock.ToLocal(a.CreatedDate).ToString(Prefs.ShortDateTime)</td><td>@a.UserName</td><td>@a.Action</td><td>@(a.Changes ?? a.Details)</td></tr> }
+        </table>
+    }
+</div>

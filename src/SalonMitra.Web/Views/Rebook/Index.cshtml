@@ -1,0 +1,31 @@
+@using SalonMitra.Web.Controllers
+@model RebookPage
+@{ ViewData["Title"] = "Due to come back"; }
+<p class="text-muted">Customers whose usual time between visits has passed and who have nothing booked. The gap comes from the service's own setting (Services › come back after) or from how often that customer has had it before. Messages go only to customers who agreed to marketing, and nobody is asked more than once in 30 days.</p>
+@if (!Model.CanSend) { <div class="alert alert-warning">WhatsApp or SMS is not set up in this installation, so messages cannot be sent. Call these customers and tap "Called".</div> }
+<div class="panel table-responsive">
+    <table class="table align-middle">
+        <thead><tr><th>Customer</th><th>Service</th><th>Last visit</th><th>Usually every</th><th></th></tr></thead>
+        @foreach (var d in Model.Due)
+        {
+            <tr>
+                <td><a asp-controller="Customers" asp-action="History" asp-route-id="@d.CustomerId">@d.Customer</a><div class="small text-muted">@d.Mobile@(d.OptedIn ? "" : " · no marketing consent")</div></td>
+                <td>@d.Service</td>
+                <td>@d.LastVisit.ToString(Prefs.Date)<div class="small text-muted">@d.DaysSince days ago</div></td>
+                <td>@d.EveryDays days<div class="small text-muted">@d.Basis</div></td>
+                <td class="text-nowrap">
+                    <form asp-action="Send" method="post" class="d-inline"><input type="hidden" name="customerId" value="@d.CustomerId" /><input type="hidden" name="serviceId" value="@d.ServiceId" /><button class="btn btn-sm btn-outline-primary" disabled="@(!Model.CanSend || !d.OptedIn)">Send message</button></form>
+                    <form asp-action="Contacted" method="post" class="d-inline"><input type="hidden" name="customerId" value="@d.CustomerId" /><input type="hidden" name="serviceId" value="@d.ServiceId" /><button class="btn btn-sm btn-outline-secondary">Called</button></form>
+                </td>
+            </tr>
+        }
+    </table>
+    @if (Model.Due.Count == 0) { <div class="empty">Nobody is due right now.</div> }
+</div>
+@if (User.IsInRole("Owner"))
+{
+    <form asp-action="Auto" method="post" class="panel mt-3">
+        <label><input type="checkbox" name="on" value="true" checked="@Model.Auto" /> Message due customers automatically (once a day, up to 30, only those who agreed to marketing)</label>
+        <button class="btn btn-outline-primary ms-3">Save</button>
+    </form>
+}

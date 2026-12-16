@@ -1,0 +1,27 @@
+@model CheckoutScreen
+@{ ViewData["Title"] = "Checkout"; string b = ViewBag.Base; var cart = Model.Cart; var salon = (Tenant)ViewBag.Salon; }
+<div class="s-wrap">
+    <div class="s-crumbs"><a href="@b">Home</a> / <a href="@b/cart">Cart</a> / Checkout</div>
+    <h1 style="margin-top:.6rem">Checkout</h1>
+    <div class="s-steps"><span class="s-step">1 Cart</span><span class="s-step on">2 Details and payment</span><span class="s-step">3 Confirmation</span></div>
+    @foreach (var note in cart.Removed) { <div class="s-toast bad" style="position:static;margin-bottom:.6rem">@note</div> }
+    <form method="post" action="@b/checkout" class="s-cart">
+        @Html.AntiForgeryToken()<input type="hidden" name="requestId" value="@Model.RequestId" />
+        <div style="display:grid;gap:1.2rem">
+            <div class="s-box"><h3>Pickup</h3><p><b>@Model.Branch.Name</b><br /><span class="s-muted">@Model.Branch.Address</span><br /><span class="s-small">Open @Model.Branch.OpensAt.ToString("hh:mm tt") to @Model.Branch.ClosesAt.ToString("hh:mm tt")</span></p><button type="button" class="s-btn s-btn-soft s-btn-sm" data-branch-open>Change branch</button></div>
+            <div class="s-box"><h3>Your details</h3><p style="margin:0"><b>@Model.Me.FullName</b><br /><span class="s-muted">@Model.Me.Mobile</span></p>
+                <div class="s-field" style="margin-top:1rem"><label class="s-label" for="notes">Note for the salon (optional)</label><textarea class="s-area" id="notes" name="notes" rows="2" maxlength="300"></textarea></div></div>
+            <div class="s-box"><h3>Payment</h3>
+                <label class="s-card" style="flex-direction:row;gap:.8rem;padding:1rem;cursor:default;border-color:var(--brand)"><input type="radio" checked disabled /><span><b>Pay at the branch when you collect</b><br /><span class="s-muted s-small">Cash, UPI or card at the counter. Nothing is charged online.</span></span></label>
+                <p class="s-small s-muted" style="margin:.8rem 0 0">Online card and UPI payment is not connected for shop orders on this installation, so no online payment is offered or pretended.</p></div>
+        </div>
+        <aside class="s-box">
+            <h3>Order summary</h3>
+            @foreach (var l in cart.Lines) { <div class="s-sum" style="margin-bottom:.4rem"><div><span>@l.Quantity.ToString("0.##") × @l.Name</span><span>@Prefs.Symbol@l.LineTotal.ToString("N2")</span></div></div> }
+            <div class="s-sum" style="margin-top:.7rem"><div><span>Subtotal</span><span>@Prefs.Symbol@cart.Subtotal.ToString("N2")</span></div><div><span>GST</span><span>@Prefs.Symbol@cart.Tax.ToString("N2")</span></div><div class="grand"><span>Total to pay at pickup</span><span>@Prefs.Symbol@cart.Total.ToString("N2")</span></div></div>
+            <p class="s-small s-muted" style="margin:.8rem 0">Your items are held for you only once the salon confirms the order; stock is taken when it is billed at pickup.</p>
+            @if (!Model.CanOrder) { <p class="s-toast bad" style="position:static">This salon is not taking orders right now.</p> }
+            <button class="s-btn s-btn-block" disabled="@(!cart.CanCheckOut || !Model.CanOrder)">Place order</button>
+        </aside>
+    </form>
+</div>

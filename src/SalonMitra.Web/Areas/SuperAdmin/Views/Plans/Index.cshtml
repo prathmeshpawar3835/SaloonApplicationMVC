@@ -1,0 +1,16 @@
+@model List<SubscriptionPlan>
+@{ ViewData["Title"] = "Subscription plans"; }
+<p><a class="btn btn-primary" asp-action="Edit">New plan</a></p>
+<div class="stats">
+    @foreach (var p in Model)
+    {
+        <div class="stat">
+            <span>@p.Code @(p.IsRecommended ? "· Recommended" : "") @(p.IsActive ? "" : "· Inactive")</span>
+            <b>@p.Name</b>
+            <div>@(Prefs.Symbol)@p.Price.ToString("N0") + @p.TaxPercent.ToString("0.##")% tax · @(p.ValidityDays is int d ? $"{d} days" : "lifetime")</div>
+            <div class="text-muted small">Branches @(p.MaxBranches?.ToString() ?? "∞") · Staff @(p.MaxStaff?.ToString() ?? "∞") · Customers @(p.MaxCustomers?.ToString() ?? "∞")</div>
+            <div class="text-muted small">@p.Features.Replace(",", ", ")</div>
+            <a class="btn btn-sm btn-outline-secondary mt-2" asp-action="Edit" asp-route-id="@p.Id">Edit</a>
+        </div>
+    }
+</div>

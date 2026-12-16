@@ -1,0 +1,19 @@
+@using SalonMitra.Web.Areas.Employee.Controllers
+@model MyPay
+@{ ViewData["Title"] = "My salary"; var now = Model.Performance.Months[^1]; }
+<div class="stats">
+    <div class="stat"><span>Salary</span><b>@(Prefs.Symbol)@Model.Me.SalaryAmount.ToString("N0")</b><div class="small text-muted">@Model.Me.SalaryKind</div></div>
+    <div class="stat"><span>Commission this month</span><b>@(Prefs.Symbol)@now.Commission.ToString("N2")</b></div>
+    <div class="stat"><span>Target incentive</span><b>@(Prefs.Symbol)@Model.Me.TargetIncentive.ToString("N0")</b><div class="small text-muted">@(Model.Me.MonthlyTarget > 0 ? $"{now.Revenue * 100 / Model.Me.MonthlyTarget:0}% of target reached" : "No target set")</div></div>
+    <div class="stat"><span>Advance to recover</span><b>@(Prefs.Symbol)@Model.AdvanceDue.ToString("N0")</b></div>
+</div>
+<div class="panel"><h2>My payslips</h2>
+    @foreach (var p in Model.Payslips) { <div class="d-flex justify-content-between border-bottom py-2"><a asp-area="" asp-controller="Payslips" asp-action="Details" asp-route-id="@p.Id">@(new DateOnly(p.Year, p.Month, 1).ToString("MMMM yyyy"))</a><span>@(Prefs.Symbol)@p.Net.ToString("N2") <span class="pill">@p.Status</span></span></div> }
+    @if (Model.Payslips.Count == 0) { <div class="empty">No payslips yet.</div> }
+</div>
+<div class="panel table-responsive"><h2>My performance</h2>
+    <p class="small text-muted">@(Model.Performance.Rating is double r ? $"Customer rating {r:0.0} out of 5 from {Model.Performance.Ratings}" : "No customer ratings yet")</p>
+    <table class="table"><tr><th>Month</th><th>Services</th><th>Revenue</th><th>Commission</th></tr>
+        @foreach (var m in Model.Performance.Months) { <tr><td>@m.Month</td><td>@m.Services.ToString("0.##")</td><td>@(Prefs.Symbol)@m.Revenue.ToString("N0")</td><td>@(Prefs.Symbol)@m.Commission.ToString("N2")</td></tr> }
+    </table>
+</div>

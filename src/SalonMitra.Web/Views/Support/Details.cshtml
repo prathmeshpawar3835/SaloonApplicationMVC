@@ -1,0 +1,20 @@
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model SupportTicket
+@{ ViewData["Title"] = $"Ticket #{Model.Id}"; var replies = (List<TicketReply>)ViewBag.Replies; var platform = User.IsInRole("SuperAdmin"); }
+<div class="panel"><h2>@Model.Subject <span class="pill">@Model.Status</span> <span class="pill">@Model.Priority</span></h2>
+    <div class="small text-muted mb-2">Category: @Model.Category@(Model.AssignedToName is not null ? " · Handled by " + Model.AssignedToName : " · Not assigned yet")</div>
+    @if (platform && ViewBag.Admins is List<(string Id, string FullName)> admins)
+    {
+        <form asp-action="Assign" method="post" class="d-flex gap-2 mb-2"><input type="hidden" name="id" value="@Model.Id" /><select name="adminId" class="form-select" style="max-width:260px" aria-label="Assign to"><option value="">Nobody</option>@foreach (var a in admins) { <option value="@a.Id" selected="@(a.Id == Model.AssignedToId)">@a.FullName</option> }</select><button class="btn btn-outline-secondary">Assign</button></form>
+    }
+    @foreach (var r in replies) { <div class="border-bottom py-2"><div class="small text-muted">@(r.FromPlatform ? "SalonMitra support" : r.CreatedBy) · @Clock.ToLocal(r.CreatedDate).ToString(Prefs.ShortDateTime)</div><div style="white-space:pre-wrap">@r.Body</div></div> }
+</div>
+@foreach (var f in (List<StoredFile>)ViewBag.Files) { <div class="mb-2"><a href="/files/@f.Id">Attachment: @f.Name</a></div> }
+<form asp-action="Reply" method="post" enctype="multipart/form-data" class="panel"><input type="hidden" name="id" value="@Model.Id" />
+    <textarea name="body" class="form-control mb-2" rows="3" maxlength="4000" placeholder="Reply"></textarea>
+    <input type="file" name="attachment" class="form-control mb-2" accept=".pdf,image/png,image/jpeg,image/webp" aria-label="Attachment" />
+    <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary">Send reply</button>
+        @if (platform) { <button class="btn btn-outline-secondary" name="status" value="InProgress">In progress</button><button class="btn btn-outline-secondary" name="status" value="Resolved">Resolved</button> }
+        @if (Model.Status is TicketStatus.Resolved or TicketStatus.Closed) { <button class="btn btn-outline-secondary" name="status" value="Open">Reopen</button> } else { <button class="btn btn-outline-secondary" name="status" value="Closed">Close</button> }</div>
+</form>

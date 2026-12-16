@@ -1,0 +1,40 @@
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model ConsentRecord
+@{ ViewData["Title"] = Model.Title; var questions = ConsentService.QuestionList(Model.Questions); var answers = (Model.Answers ?? "").Split(','); }
+<p class="no-print"><a asp-action="Index" asp-route-customerId="@Model.CustomerId">‹ Consent forms</a></p>
+<div class="panel">
+    <h2>@Model.Title</h2>
+    <p class="mb-1">Customer: <a asp-controller="Customers" asp-action="History" asp-route-id="@Model.CustomerId">@Model.Customer?.FullName</a> · @Model.Customer?.Mobile</p>
+    <p>Status: <span class="badge @(Model.Status == ConsentStatus.Signed ? "text-bg-success" : Model.Status == ConsentStatus.Pending ? "text-bg-warning" : "text-bg-secondary")">@Model.Status</span></p>
+    <div style="white-space:pre-wrap" class="mb-3">@Model.Body</div>
+    @if (Model.Status == ConsentStatus.Signed)
+    {
+        <ul class="list-unstyled">@for (var n = 0; n < questions.Length; n++) { <li>@questions[n] <b>@(n < answers.Length && answers[n] == "Y" ? "Yes" : "No")</b></li> }</ul>
+        <p>Signed by <b>@Model.SignedName</b> on @Clock.ToLocal(Model.SignedUtc!.Value).ToString("dd MMM yyyy, hh:mm tt")@(Model.SignedFrom is null ? "" : " from " + Model.SignedFrom).</p>
+        <button type="button" class="btn btn-outline-secondary no-print" data-print>Print</button>
+    }
+    else if (Model.Status == ConsentStatus.Declined) { <p>The customer declined to sign on @Clock.ToLocal(Model.SignedUtc!.Value).ToString("dd MMM yyyy").</p> }
+    else if (Model.Status == ConsentStatus.Pending)
+    {
+        <div class="no-print">
+            <label class="form-label">Link for the customer (valid until @Clock.ToLocal(Model.ExpiresUtc).ToString("dd MMM"))</label>
+            <input class="form-control mb-2" readonly value="@ViewBag.Link" />
+            <p class="text-muted small">Send it by WhatsApp or SMS yourself, or open it here and hand the device to the customer. The salon's messaging is not used for this link.</p>
+            <a class="btn btn-primary" href="@ViewBag.Link" target="_blank" rel="noopener">Open to sign on this device</a>
+            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline"><button class="btn btn-outline-danger" data-confirm="Cancel this form? The link stops working.">Cancel the form</button></form>
+        </div>
+    }
+</div>
+<div class="panel mt-3">
+    <h2>Photos</h2>
+    <div class="d-flex flex-wrap gap-3">
+        @foreach (var p in Model.Photos) { <figure class="m-0" style="width:180px"><a href="/files/@p.FileId" target="_blank"><img src="/files/@p.FileId" alt="@(p.Caption ?? "Photo")" style="width:100%;height:140px;object-fit:cover;border:1px solid #ddd" /></a><figcaption class="small">@p.Caption</figcaption></figure> }
+    </div>
+    @if (Model.Photos.Count == 0) { <div class="empty">No photos. Add a before photo or a patch-test result.</div> }
+    <form asp-action="Photo" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="no-print mt-3 d-flex flex-wrap gap-2">
+        <input class="form-control" style="max-width:260px" type="file" name="photo" accept="image/*" capture="environment" required />
+        <input class="form-control" style="max-width:220px" name="caption" placeholder="Caption (optional)" maxlength="120" />
+        <button class="btn btn-outline-primary">Add photo</button>
+    </form>
+</div>

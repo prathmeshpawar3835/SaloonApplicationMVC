@@ -1,0 +1,13 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model List<SetupStep>
+@{ ViewData["Title"] = "Set up your salon"; }
+<div class="panel" style="max-width:640px">
+    <h2>@Model.Count(s => s.Done) of @Model.Count done</h2>
+    <ul class="checklist">
+        @foreach (var s in Model)
+        {
+            <li><span class="tick @(s.Done ? "done" : "")">@(s.Done ? "✓" : "")</span><div class="me-auto"><strong>@s.Title</strong><div class="small text-muted">@s.Help</div></div><a class="btn btn-sm btn-outline-secondary" asp-controller="@s.Controller" asp-action="Index">Open</a></li>
+        }
+    </ul>
+</div>
+<a class="btn btn-primary" asp-controller="Dashboard" asp-action="Index">Go to dashboard</a>

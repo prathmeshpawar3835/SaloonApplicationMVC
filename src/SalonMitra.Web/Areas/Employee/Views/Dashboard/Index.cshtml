@@ -1,0 +1,52 @@
+@using SalonMitra.Web.Areas.Employee.Controllers
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model MyDay
+@{ ViewData["Title"] = "My day"; var row = Model.Today; }
+<div class="stats">
+    <div class="stat"><span>Attendance today</span>
+        @if (row is null) { <form asp-action="CheckIn" method="post"><button class="btn btn-primary">Check in</button></form> }
+        else if (row.CheckOutUtc is null)
+        {
+            <b>In @Clock.ToLocal(row.CheckInUtc).ToString(Prefs.Time)</b>
+            <div class="d-flex flex-wrap gap-2 mt-1">
+                <form asp-action="Break" method="post"><button class="btn btn-outline-secondary btn-sm">@(row.BreakStartUtc is null ? "Start break" : "End break")</button></form>
+                <form asp-action="CheckOut" method="post"><button class="btn btn-primary btn-sm">Check out</button></form>
+            </div>
+        }
+        else { <b>@Clock.ToLocal(row.CheckInUtc).ToString(Prefs.Time) - @Clock.ToLocal(row.CheckOutUtc.Value).ToString(Prefs.Time)</b> }
+    </div>
+    <div class="stat"><span>My shift</span><b>@(Model.Shift is { } s ? $"{s.Start.ToString(Prefs.Time)} - {s.End.ToString(Prefs.Time)}" : "Not set")</b><div class="small text-muted">@(Model.Me.WeeklyOff is DayOfWeek d ? $"Off on {d}" : "")</div></div>
+    <div class="stat"><span>My commission this month</span><b>@(Prefs.Symbol)@Model.Commission.ToString("N2")</b></div>
+</div>
+<div class="panel">
+    <h2>My appointments</h2>
+    @if (Model.Upcoming.Count == 0) { <div class="empty">No appointments today or later.</div> }
+    @foreach (var a in Model.Upcoming)
+    {
+        <div class="d-flex flex-wrap gap-2 align-items-center border-bottom py-2">
+            <div class="me-auto"><strong>@Clock.ToLocal(a.StartUtc).ToString(Prefs.ShortDateTime)</strong> · @a.Customer?.FullName
+                <div class="text-muted small">@string.Join(", ", a.Items.Select(i => i.Service?.Name)) @a.Notes</div></div>
+            <span class="pill">@a.Status</span>
+            @foreach (var next in AppointmentService.NextStatuses(a.Status).Where(s => s is AppointmentStatus.InProgress or AppointmentStatus.Completed))
+            {
+                <form asp-action="Status" method="post"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-primary" name="status" value="@next">@(next == AppointmentStatus.InProgress ? "Start" : "Complete")</button></form>
+            }
+        </div>
+    }
+</div>
+<div class="panel"><h2>Leave</h2>
+    <form asp-action="Leave" method="post" class="row g-2 mb-2">
+        <div class="col-12 col-md-3"><label class="form-label">Type</label><select name="type" class="form-select">@foreach (var t in Enum.GetValues<LeaveType>()) { <option>@t</option> }</select></div>
+        <div class="col-6 col-md-2"><label class="form-label">From</label><input type="date" name="from" class="form-control" required /></div>
+        <div class="col-6 col-md-2"><label class="form-label">To</label><input type="date" name="to" class="form-control" required /></div>
+        <div class="col-12 col-md-3"><label class="form-label">Reason</label><input name="reason" class="form-control" /></div>
+        <div class="col-12 col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100">Apply</button></div>
+    </form>
+    @foreach (var l in Model.Leaves)
+    {
+        <div class="d-flex gap-2 align-items-center small border-top py-1"><span class="me-auto">@l.From.ToString(Prefs.DayMonth) - @l.To.ToString(Prefs.DayMonth) · @l.Type</span><span class="pill">@l.Status</span>
+            @if (l.Status == LeaveStatus.Pending) { <form asp-action="CancelLeave" method="post" data-confirm="Withdraw this request?"><input type="hidden" name="id" value="@l.Id" /><button class="btn btn-sm btn-link text-danger">Withdraw</button></form> }
+        </div>
+    }
+</div>

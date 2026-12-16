@@ -1,0 +1,17 @@
+@using SalonMitra.Web.Controllers
+@model SignupScreen
+@{ ViewData["Title"] = "Start your free trial"; }
+<form asp-action="Index" method="post" class="panel">
+    <h2 class="h4 text-center mb-3">Start your free trial</h2>
+    <div asp-validation-summary="All" class="text-danger small"></div>
+    <label class="form-label">Salon name</label><input class="form-control mb-2" name="Name" value="@Model.Input.Name" required />
+    <label class="form-label">Web address (small letters and hyphens)</label><input class="form-control mb-2" name="Slug" value="@Model.Input.Slug" pattern="[a-z0-9\-]+" required />
+    <label class="form-label">Your name</label><input class="form-control mb-2" name="OwnerName" value="@Model.Input.OwnerName" required />
+    <label class="form-label">Email</label><input type="email" class="form-control mb-2" name="OwnerEmail" value="@Model.Input.OwnerEmail" required />
+    <label class="form-label">Password (10 or more)</label><input type="password" class="form-control mb-2" name="OwnerPassword" minlength="10" autocomplete="new-password" required />
+    <label class="form-label">First branch</label><input class="form-control mb-2" name="BranchName" value="@Model.Input.BranchName" required />
+    <label class="form-label">Plan</label>
+    <select class="form-select mb-3" name="PlanId">@foreach (var p in Model.Plans) { <option value="@p.Id">@p.Name · @p.TrialDays days free, then ₹@p.Price.ToString("N0")</option> }</select>
+    <button class="btn btn-primary w-100">Create my salon</button>
+    <p class="text-center small mt-2 mb-0"><a asp-controller="Account" asp-action="Login">I already have an account</a></p>
+</form>

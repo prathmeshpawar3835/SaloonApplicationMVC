@@ -1,0 +1,172 @@
+@using SalonMitra.Web.Infrastructure
+@inject SalonMitra.Web.Infrastructure.ThemeService Themes
+@using SalonMitra.Infrastructure.Identity
+@using SalonMitra.Infrastructure.Services
+@using Microsoft.EntityFrameworkCore
+@inject SalonMitra.Infrastructure.Data.AppDbContext Db
+@{
+    var theme = await Themes.GetAsync();
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var owner = User.IsInRole(Roles.Owner);
+    bool Can(string p) => owner || User.HasClaim(Permissions.ClaimType, p);
+    var nav = new List<(string Area, string Controller, string Action, string Label, string Icon)>();
+    if (User.IsInRole(Roles.SuperAdmin))
+    {
+        nav.Add(("SuperAdmin", "Dashboard", "Index", "Dashboard", "dashboard"));
+        nav.Add(("SuperAdmin", "Salons", "Index", "Salons", "store"));
+        nav.Add(("SuperAdmin", "Plans", "Index", "Plans", "star"));
+        nav.Add(("SuperAdmin", "Revenue", "Index", "Payments", "wallet"));
+        nav.Add(("SuperAdmin", "PlatformReports", "Index", "Reports", "chart"));
+        nav.Add(("SuperAdmin", "Config", "Index", "Integrations", "settings"));
+        nav.Add(("", "Support", "Index", "Support", "help"));
+        nav.Add(("", "Help", "Help", "Support", "help"));
+        nav.Add(("SuperAdmin", "Platform", "Index", "Platform", "shield"));
+        nav.Add(("SuperAdmin", "System", "Index", "System", "settings"));
+        nav.Add(("SuperAdmin", "Reconcile", "Reconcile", "Revenue", "settings"));
+    }
+    else if (signedIn)
+    {
+        nav.Add((owner ? "Owner" : "Employee", "Dashboard", "Index", owner ? "Dashboard" : "My day", "dashboard"));
+        if (Can(Permissions.Appointments)) { nav.Add(("", "Appointments", "Index", "Appointments", "calendar")); nav.Add(("", "Waitlist", "Index", "Waiting list", "calendar")); nav.Add(("", "NoShowFees", "Index", "Deposits and fees", "calendar")); }
+        if (Can(Permissions.Billing)) { nav.Add(("", "Billing", "Index", "Billing", "billing")); nav.Add(("", "Billing", "History", "Invoices", "invoices")); nav.Add(("", "GiftCards", "Index", "Gift cards", "gift")); nav.Add(("", "ShopOrders", "Index", "Shop orders", "package")); }
+        if (Can(Permissions.Customers)) { nav.Add(("", "Customers", "Index", "Customers", "customers")); nav.Add(("", "Consents", "Index", "Consent forms", "customers")); nav.Add(("", "Rebook", "Index", "Due to come back", "customers")); }
+        if (User.IsInRole(Roles.Employee))
+        {
+            nav.Add(("Employee", "Dashboard", "Attendance", "My attendance", "calendar"));
+            nav.Add(("Employee", "Dashboard", "Pay", "My salary", "wallet"));
+            nav.Add(("Employee", "Dashboard", "Profile", "My profile", "staff"));
+        }
+        if (Can(Permissions.Services)) { nav.Add(("Owner", "Services", "Index", "Services", "scissors")); }
+        if (Can(Permissions.Inventory)) { nav.Add(("Owner", "Products", "Index", "Inventory", "box")); }
+        if (owner) { nav.Add(("Owner", "Staff", "Index", "Staff", "staff")); }
+        if (Can(Permissions.Attendance)) { nav.Add(("Owner", "Attendance", "Index", "Attendance", "calendar")); }
+        if (owner) { nav.Add(("Owner", "Offers", "Index", "Offers", "gift")); }
+        if (Can(Permissions.Accounts)) { nav.Add(("Owner", "Accounts", "Index", "Expenses", "wallet")); }
+        if (Can(Permissions.Reports)) { nav.Add(("Owner", "Reports", "Index", "Reports", "chart")); nav.Add(("Owner", "Insights", "Index", "Smart suggestions", "chart")); nav.Add(("Owner", "Accounting", "Index", "Accounting export", "wallet")); }
+        if (owner)
+        {
+            nav.Add(("Owner", "Branches", "Index", "Branches", "store"));
+            nav.Add(("Owner", "Theme", "Index", "Theme", "palette"));
+            nav.Add(("Owner", "Marketing", "Index", "Marketing", "send"));
+            nav.Add(("Owner", "Storefront", "Index", "Online store", "store"));
+            nav.Add(("Owner", "Reviews", "Index", "Reviews", "chart"));
+            nav.Add(("Owner", "Settings", "Index", "Settings", "settings"));
+            nav.Add(("Owner", "Subscription", "Index", "Subscription", "shield"));
+            nav.Add(("", "Support", "Index", "Support", "help"));
+            nav.Add(("", "Help", "Help", "Support", "help"));
+        }
+        else { nav.Add(("", "Help", "Help", "Support", "help")); }
+    }
+    var here = $"{ViewContext.RouteData.Values["area"]}/{ViewContext.RouteData.Values["controller"]}/{ViewContext.RouteData.Values["action"]}";
+    var subscription = Context.Items["subscription"] as SubscriptionStatusInfo;
+    string Group(string controller) => !owner ? "" : controller switch
+    {
+        "Services" or "Products" or "Staff" or "Branches" or "Attendance" => "Manage",
+        "Offers" or "Marketing" or "Storefront" => "Grow",
+        "Accounts" or "Reports" => "Money",
+        "Theme" or "Settings" or "Support" or "Subscription" => "Setup",
+        _ => ""
+    };
+}
+<!DOCTYPE html>
+<html lang="@Prefs.Current.Language" data-mode="@theme.Mode">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · @theme.BrandName</title>
+    <partial name="_ThemeHead" model="theme" />
+</head>
+<body class="@(signedIn ? "app" : "guest")">
+    @if (!signedIn) { <div class="lang-corner"><partial name="_Language" /></div> }
+    @if (signedIn)
+    {
+        <aside class="sidebar" id="sidebar">
+            <div class="brand">@if (theme.LogoFileId is int logo) { <img class="logo" src="/files/@logo" alt="" /> } else { <span class="logo"><svg class="icon"><use href="/icons/ui.svg#scissors"></use></svg></span> }<span><strong>@theme.BrandName</strong><small>Style. Manage. Grow.</small></span></div>
+            <nav>
+                @foreach (var group in nav.GroupBy(n => Group(n.Controller)))
+                {
+                    var links = group.ToList();
+                    if (group.Key == "")
+                    {
+                        foreach (var n in links)
+                        {
+                            <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
+                        }
+                    }
+                    else
+                    {
+                        <details open>
+                            <summary>@group.Key</summary>
+                            @foreach (var n in links)
+                            {
+                                <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
+                            }
+                        </details>
+                    }
+                }
+            </nav>
+        </aside>
+        <button type="button" class="scrim" data-toggle="sidebar" aria-label="Close menu"></button>
+        <header class="topbar">
+            <button type="button" class="icon-btn menu" data-toggle="sidebar" aria-label="Menu"><svg class="icon"><use href="/icons/ui.svg#menu"></use></svg></button>
+            <button type="button" class="icon-btn collapse-btn" data-collapse aria-label="Collapse menu" title="Collapse menu"><svg class="icon"><use href="/icons/ui.svg#panel"></use></svg></button>
+            <h1>@ViewData["Title"]</h1>
+            @if (!User.IsInRole(Roles.SuperAdmin)) { <span class="salon-chip"><svg class="icon" style="width:14px;height:14px"><use href="/icons/ui.svg#store"></use></svg>@theme.BrandName</span> }
+            <partial name="_Language" />
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                var unread = await Db.UnreadAsync(User);
+                <a class="icon-btn" asp-area="" asp-controller="Notifications" asp-action="Index" aria-label="Notifications"><svg class="icon"><use href="/icons/ui.svg#bell"></use></svg><span class="count" data-unread hidden="@(unread == 0)">@unread</span></a>
+            }
+            @{ var name = User.FindFirst("full_name")?.Value ?? ""; }
+            <details class="profile">
+                <summary aria-label="Your account"><span class="avatar">@string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])))</span><span class="who-name">@name</span><svg class="icon" style="width:14px;height:14px"><use href="/icons/ui.svg#chevron"></use></svg></summary>
+                <div class="profile-menu">
+                    <div class="who-line"><b>@name</b>@(owner ? "Salon owner" : User.IsInRole(Roles.SuperAdmin) ? "Platform admin" : "Staff") · @theme.BrandName</div>
+                    <a asp-area="" asp-controller="Account" asp-action="Sessions"><svg class="icon"><use href="/icons/ui.svg#user"></use></svg>Your account</a>
+                    <a asp-area="" asp-controller="Help" asp-action="Help"><svg class="icon"><use href="/icons/ui.svg#help"></use></svg>Help</a>
+                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post"><button aria-label="Sign out" title="Sign out"><svg class="icon"><use href="/icons/ui.svg#logout"></use></svg>Sign out</button></form>
+                </div>
+            </details>
+        </header>
+    }
+    <main>
+        @if (subscription is { State: SubscriptionState.Grace or SubscriptionState.Expired or SubscriptionState.None })
+        {
+            <div class="alert alert-warning">@(subscription.State == SubscriptionState.Grace ? "The subscription has ended and is in its grace period. Renew soon." : "The subscription has expired. Records are read only until it is renewed.")</div>
+        }
+        <div class="toasts no-print">
+            @if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+            @if (TempData["Error"] is string error) { <div class="alert alert-danger alert-dismissible" role="alert">@error<button type="button" class="btn-close" data-dismiss aria-label="Close"></button></div> }
+        </div>
+        @if (!signedIn)
+        {
+            <div class="guest-brand">@if (theme.LogoFileId is int guestLogo) { <img class="logo logo-lg" src="/files/@guestLogo" alt="" /> } else { <span class="logo logo-lg"><svg class="icon"><use href="/icons/ui.svg#scissors"></use></svg></span> }<div class="h4 mb-0 mt-2">@theme.BrandName</div><div class="text-muted small">@(theme.LoginMessage ?? "Style. Manage. Grow.")</div></div>
+        }
+        @RenderBody()
+    </main>
+    @if (signedIn)
+    {
+        <nav class="bottom-nav">
+            @foreach (var n in nav.Take(4))
+            {
+                <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
+            }
+            <button type="button" data-toggle="sidebar"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#menu"></use></svg><span>More</span></button>
+        </nav>
+    }
+    @if (ViewData["Charts"] is true)
+    {
+        <script src="~/lib/chartjs/chart.umd.js"></script>
+        <script src="~/js/charts.js" asp-append-version="true"></script>
+    }
+    @if (signedIn)
+    {
+        <script src="~/lib/signalr/signalr.min.js"></script>
+        <script src="~/js/live.js" asp-append-version="true"></script>
+    }
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/motion.js" asp-append-version="true" defer></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,25 @@
+@using SalonMitra.Web.Areas.Employee.Controllers
+@inject SalonClock Clock
+@model MyMonth
+@{
+    var first = new DateOnly(Model.Year, Model.Month, 1);
+    ViewData["Title"] = "My attendance";
+    var previous = first.AddMonths(-1);
+    var next = first.AddMonths(1);
+}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-outline-secondary" asp-action="Attendance" asp-route-year="@previous.Year" asp-route-month="@previous.Month">‹ @previous.ToString("MMM")</a>
+    <a class="btn btn-outline-secondary" asp-action="Attendance" asp-route-year="@next.Year" asp-route-month="@next.Month">@next.ToString("MMM") ›</a>
+</div>
+<div class="stats">
+    <div class="stat"><span>Days present</span><b>@Model.Rows.Count(r => r.Status != AttendanceStatus.Rejected)</b></div>
+    <div class="stat"><span>Times late</span><b>@Model.Rows.Count(r => r.LateMinutes > 0)</b></div>
+    <div class="stat"><span>Overtime</span><b>@((Model.Rows.Sum(r => r.OvertimeMinutes) / 60m).ToString("0.#")) h</b></div>
+    <div class="stat"><span>My shift today</span><b>@(Model.Shift is { } s ? $"{s.Start.ToString(Prefs.Time)} - {s.End.ToString(Prefs.Time)}" : "Not set")</b></div>
+</div>
+<div class="panel table-responsive"><h2>@first.ToString("MMMM yyyy")</h2>
+    <table class="table"><tr><th>Date</th><th>In</th><th>Out</th><th>Break</th><th>Late</th><th>Status</th></tr>
+        @foreach (var a in Model.Rows) { <tr><td>@a.Date.ToString(Prefs.DayMonth)</td><td>@Clock.ToLocal(a.CheckInUtc).ToString(Prefs.Time)</td><td>@(a.CheckOutUtc is DateTime o ? Clock.ToLocal(o).ToString(Prefs.Time) : "-")</td><td>@a.BreakMinutes min</td><td>@(a.LateMinutes > 0 ? $"{a.LateMinutes} min" : "-")</td><td><span class="pill">@a.Status</span></td></tr> }
+    </table>
+    @if (Model.Rows.Count == 0) { <div class="empty">No attendance this month.</div> }
+</div>

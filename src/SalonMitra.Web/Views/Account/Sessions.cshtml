@@ -1,0 +1,18 @@
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model List<LoginEvent>
+@{ ViewData["Title"] = "Sign-ins and devices"; }
+<p class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary" asp-action="Password">Change password</a><a class="btn btn-outline-secondary" asp-controller="Security" asp-action="TwoFactor">Two-step sign-in</a><a class="btn btn-outline-secondary" asp-action="Preferences">Notifications</a></p>
+<div class="panel">
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span class="me-auto">Email @(ViewBag.Verified ? "confirmed" : "not confirmed")</span>
+        @if (!ViewBag.Verified && ViewBag.CanSend) { <form asp-action="SendVerification" method="post"><button class="btn btn-sm btn-outline-secondary">Send confirmation link</button></form> }
+        <form asp-action="SignOutEverywhere" method="post" data-confirm="Sign out every other device?"><button class="btn btn-sm btn-outline-danger">Sign out other devices</button></form>
+    </div>
+</div>
+<div class="panel table-responsive"><h2>Recent sign-ins</h2>
+    <table class="table"><tr><th>When</th><th>Result</th><th>Address</th><th>Device</th></tr>
+        @foreach (var l in Model) { <tr><td>@Clock.ToLocal(l.CreatedDate).ToString(Prefs.ShortDateTime)</td><td>@l.Outcome</td><td>@l.IpAddress</td><td class="small">@l.Device</td></tr> }
+    </table>
+    @if (Model.Count == 0) { <div class="empty">No sign-ins recorded.</div> }
+</div>

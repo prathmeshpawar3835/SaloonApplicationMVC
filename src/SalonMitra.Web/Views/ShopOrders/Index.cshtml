@@ -1,0 +1,27 @@
+@model List<ShopOrder>
+@{ ViewData["Title"] = "Shop orders"; string status = ViewBag.Status; var branches = (Dictionary<int, string>)ViewBag.Branches; var modes = (string[])ViewBag.Modes;
+   string Tab(string key, string label) => $"<a class=\"btn btn-sm {(status == key ? "btn-primary" : "btn-outline-secondary")}\" href=\"/ShopOrders?status={key}\">{label}</a>"; }
+<div class="panel d-flex flex-wrap gap-2">@Html.Raw(Tab("open", "To handle")) @Html.Raw(Tab("done", "Handed over")) @Html.Raw(Tab("cancelled", "Cancelled")) @Html.Raw(Tab("all", "All"))
+    <span class="ms-auto text-muted small">Customers collect and pay at the branch. Marking an order handed over bills it, takes the stock and records the payment.</span></div>
+@foreach (var o in Model)
+{
+    <div class="panel">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><b>@o.Number</b><span class="pill @(o.Status == ShopOrderStatus.Completed ? "ok" : o.Status == ShopOrderStatus.Cancelled ? "bad" : "warn")">@o.Status</span><span class="text-muted small">@o.Customer?.FullName · @o.Customer?.Mobile · pickup at @branches.GetValueOrDefault(o.BranchId) · @o.CreatedDate.ToLocalTime().ToString("dd MMM, hh:mm tt")</span><b class="ms-auto">@Prefs.Symbol@o.Total.ToString("N2")</b></div>
+        <ul class="mb-2">@foreach (var l in o.Lines) { <li>@l.Quantity.ToString("0.##") × @l.Name <span class="text-muted">@Prefs.Symbol@l.Total.ToString("N2")</span></li> }</ul>
+        @if (o.Notes is not null) { <p class="small mb-2"><b>Customer note:</b> @o.Notes</p> }
+        @if (o.StatusNote is not null) { <p class="small text-muted mb-2">@o.StatusNote</p> }
+        @if (o.InvoiceId is int inv) { <a class="small" asp-controller="Billing" asp-action="Invoice" asp-route-id="@inv">Open the bill</a> }
+        @if (o.Status is ShopOrderStatus.Placed or ShopOrderStatus.Confirmed or ShopOrderStatus.Ready)
+        {
+            <div class="d-flex flex-wrap gap-2 align-items-end">
+                @if (o.Status == ShopOrderStatus.Placed) { <form asp-action="Move" method="post"><input type="hidden" name="id" value="@o.Id" /><input type="hidden" name="status" value="Confirmed" /><input type="hidden" name="tab" value="@status" /><button class="btn btn-sm btn-outline-primary">Confirm</button></form> }
+                @if (o.Status != ShopOrderStatus.Ready) { <form asp-action="Move" method="post"><input type="hidden" name="id" value="@o.Id" /><input type="hidden" name="status" value="Ready" /><input type="hidden" name="tab" value="@status" /><button class="btn btn-sm btn-outline-primary">Ready for pickup</button></form> }
+                <form asp-action="Move" method="post" class="d-flex gap-2 align-items-end"><input type="hidden" name="id" value="@o.Id" /><input type="hidden" name="status" value="Completed" /><input type="hidden" name="tab" value="@status" />
+                    <div><label class="form-label mb-0">Paid by</label><select name="mode" class="form-select form-select-sm"><option value="">Not paid yet (add to customer's account)</option>@foreach (var m in modes.Where(m => m is "Cash" or "Upi" or "Card" or "BankTransfer")) { <option value="@m">@m</option> }</select></div>
+                    <button class="btn btn-sm btn-primary">Bill and hand over</button></form>
+                <form asp-action="Move" method="post"><input type="hidden" name="id" value="@o.Id" /><input type="hidden" name="status" value="Cancelled" /><input type="hidden" name="tab" value="@status" /><input name="note" class="form-control form-control-sm d-inline-block" style="width:180px" placeholder="Reason (shown to customer)" maxlength="200" /> <button class="btn btn-sm btn-outline-danger" data-confirm="Cancel this order?">Cancel</button></form>
+            </div>
+        }
+    </div>
+}
+@if (Model.Count == 0) { <div class="empty">No orders here.</div> }

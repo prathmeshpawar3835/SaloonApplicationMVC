@@ -1,0 +1,52 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@using SalonMitra.Infrastructure.Identity
+@model CommissionScreen
+@{
+    ViewData["Title"] = "Commission and roles";
+    string Who(int? id) => id is null ? "Anyone" : Model.Staff.FirstOrDefault(e => e.Id == id)?.FullName ?? "-";
+    string What(CommissionRule r) => r.ItemId is null ? (r.Kind == ItemKind.Service ? "Every service" : "Every product")
+        : r.Kind == ItemKind.Service ? Model.Services.FirstOrDefault(s => s.Id == r.ItemId)?.Name ?? "-" : Model.Products.FirstOrDefault(p => p.Id == r.ItemId)?.Name ?? "-";
+}
+<div class="panel table-responsive"><h2>Commission rules</h2>
+    <p class="small text-muted">The closest rule wins: this person and item, then the item, then the person, then everyone. Without a rule a service pays the person's own percentage and a product pays nothing.</p>
+    <table class="table"><tr><th>Staff</th><th>On</th><th>Percent</th><th>Fixed per unit</th><th></th></tr>
+        @foreach (var r in Model.Rules)
+        {
+            <tr><td>@Who(r.EmployeeId)</td><td>@What(r)</td><td>@r.Percent.ToString("0.##")%</td><td>@(Prefs.Symbol)@r.Amount.ToString("N2")</td>
+                <td><form asp-action="Remove" method="post" data-confirm="Remove this rule?"><input type="hidden" name="what" value="rule" /><input type="hidden" name="id" value="@r.Id" /><button class="btn btn-sm btn-outline-danger">Remove</button></form></td></tr>
+        }
+    </table>
+    @if (Model.Rules.Count == 0) { <div class="empty">No rules yet.</div> }
+    <form asp-action="AddRule" method="post" class="row g-2 align-items-end mt-2">
+        <div class="col-6 col-md-2"><label class="form-label">Staff</label><select name="employeeId" class="form-select"><option value="">Anyone</option>@foreach (var e in Model.Staff) { <option value="@e.Id">@e.FullName</option> }</select></div>
+        <div class="col-6 col-md-2"><label class="form-label">For</label><select name="kind" class="form-select"><option value="Service">Services</option><option value="Product">Products</option></select></div>
+        <div class="col-6 col-md-2"><label class="form-label">Service</label><select name="serviceId" class="form-select"><option value="">All</option>@foreach (var s in Model.Services) { <option value="@s.Id">@s.Name</option> }</select></div>
+        <div class="col-6 col-md-2"><label class="form-label">Product</label><select name="productId" class="form-select"><option value="">All</option>@foreach (var p in Model.Products) { <option value="@p.Id">@p.Name</option> }</select></div>
+        <div class="col-4 col-md-1"><label class="form-label">Percent</label><input type="number" step="0.01" min="0" max="100" name="percent" value="0" class="form-control" /></div>
+        <div class="col-4 col-md-1"><label class="form-label">Fixed</label><input type="number" step="0.01" min="0" name="amount" value="0" class="form-control" /></div>
+        <div class="col-4 col-md-2"><button class="btn btn-primary w-100">Add rule</button></div>
+    </form>
+</div>
+<div class="grid2">
+    <div class="panel"><h2>Revenue levels</h2>
+        <p class="small text-muted">Extra commission on the whole month once a person's revenue reaches a level. It is added when salaries are generated.</p>
+        @foreach (var s in Model.Slabs)
+        {
+            <form asp-action="Remove" method="post" class="d-flex gap-2 align-items-center border-bottom py-1"><input type="hidden" name="what" value="slab" /><input type="hidden" name="id" value="@s.Id" />
+                <span class="me-auto">From @(Prefs.Symbol)@s.MinRevenue.ToString("N0"): @s.Percent.ToString("0.##")%</span><button class="btn btn-sm btn-link text-danger">Remove</button></form>
+        }
+        <form asp-action="AddSlab" method="post" class="row g-2 mt-2"><div class="col-5"><input type="number" step="0.01" min="1" name="minRevenue" class="form-control" placeholder="Revenue" required aria-label="Revenue level" /></div><div class="col-4"><input type="number" step="0.01" min="0.01" max="100" name="percent" class="form-control" placeholder="%" required aria-label="Percent" /></div><div class="col-3"><button class="btn btn-primary w-100">Add</button></div></form>
+    </div>
+    <div class="panel"><h2>Your own roles</h2>
+        @foreach (var r in Model.Roles)
+        {
+            <form asp-action="Remove" method="post" class="d-flex gap-2 align-items-center border-bottom py-1" data-confirm="Remove this role? Staff keep what they can use now."><input type="hidden" name="what" value="role" /><input type="hidden" name="id" value="@r.Id" />
+                <span class="me-auto">@r.Name <span class="small text-muted">@r.Permissions.Replace(",", ", ")</span></span><button class="btn btn-sm btn-link text-danger">Remove</button></form>
+        }
+        <form asp-action="SaveRole" method="post" class="mt-2">
+            <input name="name" class="form-control mb-2" placeholder="Role name" required maxlength="60" aria-label="Role name" />
+            <div class="mb-2">@foreach (var p in Permissions.All) { <label class="me-3 small"><input type="checkbox" name="permissions" value="@p" /> @p</label> }</div>
+            <button class="btn btn-primary">Save role</button>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Dashboard" xml:space="preserve"><value>डॅशबोर्ड</value></data>
+  <data name="My day" xml:space="preserve"><value>माझा दिवस</value></data>
+  <data name="Appointments" xml:space="preserve"><value>भेटी</value></data>
+  <data name="Billing" xml:space="preserve"><value>बिलिंग</value></data>
+  <data name="Invoices" xml:space="preserve"><value>बिले</value></data>
+  <data name="Customers" xml:space="preserve"><value>ग्राहक</value></data>
+  <data name="Customer" xml:space="preserve"><value>ग्राहक</value></data>
+  <data name="Services" xml:space="preserve"><value>सेवा</value></data>
+  <data name="Service" xml:space="preserve"><value>सेवा</value></data>
+  <data name="Inventory" xml:space="preserve"><value>साठा</value></data>
+  <data name="Staff" xml:space="preserve"><value>कर्मचारी</value></data>
+  <data name="Offers" xml:space="preserve"><value>ऑफर</value></data>
+  <data name="Expenses" xml:space="preserve"><value>खर्च</value></data>
+  <data name="Reports" xml:space="preserve"><value>अहवाल</value></data>
+  <data name="Report" xml:space="preserve"><value>अहवाल</value></data>
+  <data name="Branches" xml:space="preserve"><value>शाखा</value></data>
+  <data name="Branch" xml:space="preserve"><value>शाखा</value></data>
+  <data name="Theme" xml:space="preserve"><value>थीम</value></data>
+  <data name="Marketing" xml:space="preserve"><value>विपणन</value></data>
+  <data name="Settings" xml:space="preserve"><value>सेटिंग्ज</value></data>
+  <data name="Support" xml:space="preserve"><value>मदत</value></data>
+  <data name="Subscription" xml:space="preserve"><value>सदस्यता</value></data>
+  <data name="Salons" xml:space="preserve"><value>सलून</value></data>
+  <data name="Plans" xml:space="preserve"><value>योजना</value></data>
+  <data name="Platform" xml:space="preserve"><value>प्लॅटफॉर्म</value></data>
+  <data name="More" xml:space="preserve"><value>आणखी</value></data>
+  <data name="Manage" xml:space="preserve"><value>व्यवस्थापन</value></data>
+  <data name="Grow" xml:space="preserve"><value>वाढ</value></data>
+  <data name="Money" xml:space="preserve"><value>पैसे</value></data>
+  <data name="Setup" xml:space="preserve"><value>मांडणी</value></data>
+  <data name="Sign out" xml:space="preserve"><value>बाहेर पडा</value></data>
+  <data name="Sign in" xml:space="preserve"><value>प्रवेश करा</value></data>
+  <data name="Save" xml:space="preserve"><value>जतन करा</value></data>
+  <data name="Save settings" xml:space="preserve"><value>सेटिंग्ज जतन करा</value></data>
+  <data name="Save theme" xml:space="preserve"><value>थीम जतन करा</value></data>
+  <data name="Add" xml:space="preserve"><value>जोडा</value></data>
+  <data name="Edit" xml:space="preserve"><value>बदला</value></data>
+  <data name="Delete" xml:space="preserve"><value>हटवा</value></data>
+  <data name="Remove" xml:space="preserve"><value>काढा</value></data>
+  <data name="Cancel" xml:space="preserve"><value>रद्द करा</value></data>
+  <data name="Show" xml:space="preserve"><value>दाखवा</value></data>
+  <data name="Search" xml:space="preserve"><value>शोधा</value></data>
+  <data name="Book" xml:space="preserve"><value>नोंदवा</value></data>
+  <data name="Bill" xml:space="preserve"><value>बिल करा</value></data>
+  <data name="Print" xml:space="preserve"><value>छापा</value></data>
+  <data name="Name" xml:space="preserve"><value>नाव</value></data>
+  <data name="Mobile" xml:space="preserve"><value>मोबाईल</value></data>
+  <data name="Email" xml:space="preserve"><value>ईमेल</value></data>
+  <data name="Address" xml:space="preserve"><value>पत्ता</value></data>
+  <data name="Phone" xml:space="preserve"><value>फोन</value></data>
+  <data name="Date" xml:space="preserve"><value>तारीख</value></data>
+  <data name="Time" xml:space="preserve"><value>वेळ</value></data>
+  <data name="From" xml:space="preserve"><value>पासून</value></data>
+  <data name="To" xml:space="preserve"><value>पर्यंत</value></data>
+  <data name="Status" xml:space="preserve"><value>स्थिती</value></data>
+  <data name="Total" xml:space="preserve"><value>एकूण</value></data>
+  <data name="Amount" xml:space="preserve"><value>रक्कम</value></data>
+  <data name="Price" xml:space="preserve"><value>किंमत</value></data>
+  <data name="Quantity" xml:space="preserve"><value>प्रमाण</value></data>
+  <data name="Item" xml:space="preserve"><value>वस्तू</value></data>
+  <data name="Product" xml:space="preserve"><value>उत्पादन</value></data>
+  <data name="Products" xml:space="preserve"><value>उत्पादने</value></data>
+  <data name="Discount" xml:space="preserve"><value>सूट</value></data>
+  <data name="Payment" xml:space="preserve"><value>भरणा</value></data>
+  <data name="Payments" xml:space="preserve"><value>भरणा</value></data>
+  <data name="Paid" xml:space="preserve"><value>भरले</value></data>
+  <data name="Balance" xml:space="preserve"><value>बाकी</value></data>
+  <data name="Note" xml:space="preserve"><value>टीप</value></data>
+  <data name="Notes" xml:space="preserve"><value>टिपा</value></data>
+  <data name="Category" xml:space="preserve"><value>प्रकार</value></data>
+  <data name="Type" xml:space="preserve"><value>प्रकार</value></data>
+  <data name="Day" xml:space="preserve"><value>दिवस</value></data>
+  <data name="Week" xml:space="preserve"><value>आठवडा</value></data>
+  <data name="Month" xml:space="preserve"><value>महिना</value></data>
+  <data name="Year" xml:space="preserve"><value>वर्ष</value></data>
+  <data name="New appointment" xml:space="preserve"><value>नवीन भेट</value></data>
+  <data name="Date and time" xml:space="preserve"><value>तारीख आणि वेळ</value></data>
+  <data name="Move" xml:space="preserve"><value>हलवा</value></data>
+  <data name="Today's revenue" xml:space="preserve"><value>आजची कमाई</value></data>
+  <data name="Today’s revenue" xml:space="preserve"><value>आजची कमाई</value></data>
+  <data name="Monthly revenue" xml:space="preserve"><value>मासिक कमाई</value></data>
+  <data name="Yearly revenue" xml:space="preserve"><value>वार्षिक कमाई</value></data>
+  <data name="Net profit" xml:space="preserve"><value>निव्वळ नफा</value></data>
+  <data name="Gross profit" xml:space="preserve"><value>एकूण नफा</value></data>
+  <data name="Total expenses" xml:space="preserve"><value>एकूण खर्च</value></data>
+  <data name="Outstanding" xml:space="preserve"><value>थकबाकी</value></data>
+  <data name="Top services" xml:space="preserve"><value>लोकप्रिय सेवा</value></data>
+  <data name="Low stock" xml:space="preserve"><value>कमी साठा</value></data>
+  <data name="Attendance" xml:space="preserve"><value>हजेरी</value></data>
+  <data name="Check in" xml:space="preserve"><value>हजेरी लावा</value></data>
+  <data name="Check out" xml:space="preserve"><value>बाहेर जा</value></data>
+  <data name="Leave" xml:space="preserve"><value>रजा</value></data>
+  <data name="Apply" xml:space="preserve"><value>अर्ज करा</value></data>
+  <data name="Payroll" xml:space="preserve"><value>पगारपत्रक</value></data>
+  <data name="Salary" xml:space="preserve"><value>पगार</value></data>
+  <data name="Commission" xml:space="preserve"><value>कमिशन</value></data>
+  <data name="Book an appointment" xml:space="preserve"><value>भेट नोंदवा</value></data>
+  <data name="Show free times" xml:space="preserve"><value>उपलब्ध वेळा दाखवा</value></data>
+  <data name="Confirm booking" xml:space="preserve"><value>नोंदणी निश्चित करा</value></data>
+  <data name="Sign in to book" xml:space="preserve"><value>नोंदणीसाठी प्रवेश करा</value></data>
+  <data name="My bookings" xml:space="preserve"><value>माझ्या भेटी</value></data>
+  <data name="Create account" xml:space="preserve"><value>खाते तयार करा</value></data>
+  <data name="First time here" xml:space="preserve"><value>पहिल्यांदा आलात?</value></data>
+  <data name="Upcoming" xml:space="preserve"><value>येणाऱ्या</value></data>
+  <data name="History" xml:space="preserve"><value>इतिहास</value></data>
+  <data name="Memberships" xml:space="preserve"><value>सदस्यत्व</value></data>
+  <data name="Bills" xml:space="preserve"><value>बिले</value></data>
+  <data name="Forgot password?" xml:space="preserve"><value>पासवर्ड विसरलात?</value></data>
+  <data name="Password" xml:space="preserve"><value>पासवर्ड</value></data>
+  <data name="Anyone" xml:space="preserve"><value>कोणीही</value></data>
+  <data name="Add to bill" xml:space="preserve"><value>बिलात जोडा</value></data>
+  <data name="Complete sale" xml:space="preserve"><value>विक्री पूर्ण करा</value></data>
+  <data name="Notifications" xml:space="preserve"><value>सूचना</value></data>
+  <data name="Cash" xml:space="preserve"><value>रोख</value></data>
+  <data name="Card" xml:space="preserve"><value>कार्ड</value></data>
+  <data name="Refund" xml:space="preserve"><value>परतावा</value></data>
+  <data name="Supplier" xml:space="preserve"><value>पुरवठादार</value></data>
+  <data name="Suppliers" xml:space="preserve"><value>पुरवठादार</value></data>
+  <data name="Purchases" xml:space="preserve"><value>खरेदी</value></data>
+</root>

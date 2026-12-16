@@ -1,0 +1,40 @@
+@model Purchase
+@{ ViewData["Title"] = $"Purchase #{Model.Id}"; var payments = (List<SupplierPayment>)ViewBag.Payments; var received = Model.Status == PurchaseStatus.Received; }
+<div class="panel">
+    <h2>@Model.Supplier?.Name · @Model.Branch?.Name <span class="pill">@Model.Status</span></h2>
+    <div class="table-responsive"><table class="table"><tr><th>Product</th><th>Qty</th><th>Cost</th><th>GST</th><th>Amount</th><th>Batch / expiry</th><th>Return</th></tr>
+        @foreach (var l in Model.Lines)
+        {
+            <tr><td>@l.Product?.Name</td><td>@l.Quantity.ToString("0.##")</td><td>@l.UnitCost.ToString("N2")</td><td>@l.GstPercent.ToString("0.##")%</td><td>@l.Total.ToString("N2")</td><td>@l.BatchNumber @l.ExpiryDate?.ToString("MMM yyyy")</td>
+                <td>@if (l.ReturnedQuantity > 0) { <div class="small">returned @l.ReturnedQuantity.ToString("0.##")</div> }
+                    @if (received && l.ReturnedQuantity < l.Quantity)
+                    {
+                        <form asp-action="Return" method="post" class="d-flex gap-1" data-confirm="Return these goods to the supplier?"><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="lineId" value="@l.Id" /><input type="number" step="0.01" min="0.01" name="quantity" class="form-control form-control-sm" style="width:80px" required /><button class="btn btn-sm btn-outline-danger">Return</button></form>
+                    }</td></tr>
+        }
+    </table></div>
+    <div class="totals ms-auto" style="max-width:280px">
+        <div><span>Discount</span><span>@(Prefs.Symbol)@Model.Discount.ToString("N2")</span></div><div><span>GST</span><span>@(Prefs.Symbol)@Model.Tax.ToString("N2")</span></div>
+        <div class="grand"><span>Total</span><span>@(Prefs.Symbol)@Model.Total.ToString("N2")</span></div>
+        <div><span>Returned</span><span>@(Prefs.Symbol)@Model.Returned.ToString("N2")</span></div><div><span>Paid</span><span>@(Prefs.Symbol)@Model.Paid.ToString("N2")</span></div>
+        <div><strong>Balance</strong><strong>@(Prefs.Symbol)@Model.Balance.ToString("N2")</strong></div>
+    </div>
+    @foreach (var p in payments) { <div class="small text-muted">Paid @(Prefs.Symbol)@p.Amount.ToString("N2") by @p.Mode @p.Reference</div> }
+</div>
+@if (Model.Status == PurchaseStatus.Ordered)
+{
+    <div class="d-flex gap-2">
+        <form asp-action="Receive" method="post" data-confirm="Add these goods to stock?"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary">Goods received</button></form>
+        <form asp-action="Cancel" method="post" data-confirm="Cancel this order?"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-outline-danger">Cancel order</button></form>
+    </div>
+}
+else if (Model.Balance > 0)
+{
+    <form asp-action="Pay" method="post" class="panel d-flex flex-wrap gap-2">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input type="number" step="0.01" min="0.01" name="amount" value="@Model.Balance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="form-control" style="max-width:160px" />
+        <select name="mode" class="form-select" style="max-width:160px">@foreach (var m in PaymentModes.Money) { <option>@m</option> }</select>
+        <input name="reference" class="form-control" placeholder="Reference" style="max-width:200px" />
+        <button class="btn btn-primary">Record payment</button>
+    </form>
+}

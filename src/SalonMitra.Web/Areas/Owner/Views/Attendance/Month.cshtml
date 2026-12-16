@@ -1,0 +1,24 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model MonthScreen
+@{
+    var first = new DateOnly(Model.Year, Model.Month, 1);
+    ViewData["Title"] = "Attendance, " + first.ToString("MMMM yyyy");
+    var previous = first.AddMonths(-1);
+    var next = first.AddMonths(1);
+    var days = DateTime.DaysInMonth(Model.Year, Model.Month);
+}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-outline-secondary" asp-action="Month" asp-route-year="@previous.Year" asp-route-month="@previous.Month">‹ @previous.ToString("MMM")</a>
+    <a class="btn btn-outline-secondary" asp-action="Month" asp-route-year="@next.Year" asp-route-month="@next.Month">@next.ToString("MMM") ›</a>
+    <a class="btn btn-outline-secondary ms-auto" asp-action="Index">Day view</a>
+</div>
+<div class="panel table-responsive">
+    <table class="table month no-stack">
+        <tr><th class="who">Staff</th>@for (var d = 1; d <= days; d++) { <th>@d</th> }<th>Days</th><th>Late</th><th>Hours</th><th>OT</th></tr>
+        @foreach (var r in Model.Rows)
+        {
+            <tr><td class="who">@r.Employee.FullName</td>@for (var d = 1; d <= days; d++) { <td class="mark mark-@r.Marks[d]">@r.Marks[d]</td> }<td>@r.Present</td><td>@r.Late</td><td>@r.Hours</td><td>@r.Overtime</td></tr>
+        }
+    </table>
+</div>
+<p class="small text-muted">P present · L late · A absent · Lv leave · H holiday · O weekly off</p>

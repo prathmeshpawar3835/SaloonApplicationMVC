@@ -1,0 +1,24 @@
+@model List<SupportTicket>
+@{ ViewData["Title"] = "Support"; var platform = User.IsInRole("SuperAdmin"); var salons = (Dictionary<int, string>)ViewBag.Salons; }
+<div class="panel table-responsive">
+    <table class="table"><tr><th>Ticket</th><th>Priority</th><th>Status</th></tr>
+        @foreach (var t in Model) { <tr><td><a asp-action="Details" asp-route-id="@t.Id">#@t.Id @t.Subject</a><div class="text-muted small">@(platform ? salons.GetValueOrDefault(t.TenantId) : t.Category)</div></td><td>@t.Priority</td><td><span class="pill">@t.Status</span></td></tr> }
+    </table>
+    @if (Model.Count == 0) { <div class="empty">No tickets.</div> }
+</div>
+@if (!platform)
+{
+    <form asp-action="Create" method="post" enctype="multipart/form-data" class="panel"><h2>New ticket</h2>
+        <input name="subject" class="form-control mb-2" placeholder="Subject" required maxlength="150" />
+        <div class="row g-2 mb-2"><div class="col"><select name="category" class="form-select"><option>General</option><option>Billing</option><option>Subscription</option><option>Technical</option></select></div><div class="col"><select name="priority" class="form-select"><option>Normal</option><option>Low</option><option>High</option></select></div></div>
+        <textarea name="body" class="form-control mb-2" rows="4" placeholder="What happened?" required maxlength="4000"></textarea>
+        <input type="file" name="attachment" class="form-control mb-2" accept=".pdf,image/png,image/jpeg,image/webp" aria-label="Attachment (optional)" />
+        <button class="btn btn-primary">Send</button>
+    </form>
+    <div class="panel"><h2>Quick help</h2>
+        <a class="btn btn-sm btn-outline-secondary mb-2" asp-action="Help">Open the help centre</a>
+        <details><summary>How do I bill an appointment?</summary><p>Open Appointments, start or complete the service, then press Bill.</p></details>
+        <details><summary>Stock is wrong. What should I do?</summary><p>Check the stock ledger under Inventory, then add or remove the difference with a reason.</p></details>
+        <details><summary>How is salary worked out?</summary><p>Set each person's shift and salary under Staff, then generate payslips under Payroll. Drafts can be changed before approval.</p></details>
+    </div>
+}

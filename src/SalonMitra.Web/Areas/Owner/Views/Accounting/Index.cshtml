@@ -1,0 +1,16 @@
+@{ ViewData["Title"] = "Accounting export"; }
+<div class="panel" style="max-width:640px">
+    <p class="text-muted">Download your bills and credit notes as a file your accountant can import into Xero, QuickBooks or a spreadsheet. This is a file export only: SalonMitra does not connect to those services and stores no logins for them. The export is recorded in the audit log.</p>
+    <form asp-action="Download" method="post" class="row g-3">
+        <div class="col-md-6"><label class="form-label">From</label><input type="date" class="form-control" name="from" value="@(((DateOnly)ViewBag.From).ToString("yyyy-MM-dd"))" required /></div>
+        <div class="col-md-6"><label class="form-label">To</label><input type="date" class="form-control" name="to" value="@(((DateOnly)ViewBag.To).ToString("yyyy-MM-dd"))" required /></div>
+        <div class="col-12"><label class="form-label">Format</label>
+            <select class="form-select" name="format">
+                <option value="Xero">Xero (sales invoice import CSV)</option>
+                <option value="QuickBooks">QuickBooks (invoice import CSV)</option>
+                <option value="Generic">Day book for any software (one row per bill, with CGST, SGST and IGST)</option>
+            </select></div>
+        <div class="col-12"><button class="btn btn-primary">Download CSV</button></div>
+    </form>
+    <p class="small text-muted mt-3">Cancelled bills are left out. Credit notes come as negative lines. Check the first import with a small range, because each accounting product has its own account codes and tax names.</p>
+</div>

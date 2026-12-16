@@ -1,0 +1,28 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model LeaveScreen
+@{ ViewData["Title"] = "Leave and holidays"; }
+<div class="panel table-responsive"><h2>Leave requests</h2>
+    <table class="table"><tr><th>Staff</th><th>Dates</th><th>Type</th><th>Status</th><th></th></tr>
+        @foreach (var l in Model.Requests)
+        {
+            <tr><td>@l.Employee?.FullName<div class="text-muted small">@l.Reason</div></td><td>@l.From.ToString(Prefs.DayMonth) - @l.To.ToString(Prefs.DayMonth) (@l.Days.ToString("0.#"))</td><td>@l.Type</td><td><span class="pill">@l.Status</span></td>
+                <td><form asp-action="Decide" method="post" class="d-flex gap-1"><input type="hidden" name="id" value="@l.Id" />
+                    @if (l.Status == LeaveStatus.Pending) { <button class="btn btn-sm btn-primary" name="status" value="Approved">Approve</button><button class="btn btn-sm btn-outline-danger" name="status" value="Rejected">Reject</button> }
+                    else if (l.Status == LeaveStatus.Approved) { <button class="btn btn-sm btn-outline-secondary" name="status" value="Cancelled">Cancel</button> }</form></td></tr>
+        }
+    </table>
+    @if (Model.Requests.Count == 0) { <div class="empty">No leave requests.</div> }
+</div>
+<div class="grid2">
+    <div class="panel"><h2>Holidays</h2>
+        @foreach (var h in Model.Holidays) { <form asp-action="RemoveHoliday" method="post" class="d-flex justify-content-between mb-1"><input type="hidden" name="id" value="@h.Id" /><span>@h.Date.ToString(Prefs.DayMonth) · @h.Name @(h.BranchId is int hb ? "· " + ((List<Branch>)ViewBag.Branches).FirstOrDefault(b => b.Id == hb)?.Name : "")</span><button class="btn btn-sm btn-link text-danger">Remove</button></form> }
+        <form asp-action="AddHoliday" method="post" class="d-flex flex-wrap gap-2 mt-2"><select name="branchId" class="form-select" aria-label="Branch"><option value="">All branches</option>@foreach (var b in (List<Branch>)ViewBag.Branches) { <option value="@b.Id">@b.Name</option> }</select><input type="date" name="date" class="form-control" required /><input name="name" class="form-control" placeholder="Holiday name" required /><button class="btn btn-primary">Add</button></form>
+    </div>
+    <form asp-action="Rules" method="post" class="panel"><h2>Yearly leave and overtime</h2>
+        <label class="form-label">Casual days</label><input type="number" min="0" name="casual" class="form-control mb-2" value="@Model.Salon.CasualLeaveDays" />
+        <label class="form-label">Sick days</label><input type="number" min="0" name="sick" class="form-control mb-2" value="@Model.Salon.SickLeaveDays" />
+        <label class="form-label">Paid days</label><input type="number" min="0" name="paid" class="form-control mb-2" value="@Model.Salon.PaidLeaveDays" />
+        <label class="form-label">Overtime ₹ per hour beyond the shift</label><input type="number" step="0.01" min="0" name="overtimeRate" class="form-control mb-3" value="@Model.Salon.OvertimeHourlyRate.ToString("0.##")" />
+        <button class="btn btn-primary">Save</button>
+    </form>
+</div>

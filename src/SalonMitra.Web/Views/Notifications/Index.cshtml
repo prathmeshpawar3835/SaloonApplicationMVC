@@ -1,0 +1,16 @@
+@using SalonMitra.Infrastructure.Services
+@using SalonMitra.Web.Infrastructure
+@inject SalonClock Clock
+@model List<FeedItem>
+@{ ViewData["Title"] = "Notifications"; }
+<div class="d-flex flex-wrap gap-2 mb-2">
+    <form asp-action="ReadAll" method="post"><button class="btn btn-sm btn-outline-secondary">Mark all as read</button></form>
+    <a class="btn btn-sm btn-outline-secondary" asp-controller="Account" asp-action="Preferences">Choose what I get</a>
+</div>
+<div class="panel">
+    @foreach (var n in Model)
+    {
+        <div class="border-bottom py-2 @(n.Read ? "text-muted" : "fw-semibold")"><span class="pill me-2">@n.Kind</span>@if (n.Url is not null) { <a href="@n.Url">@n.Title</a> } else { @n.Title }<div class="small text-muted">@Clock.ToLocal(n.CreatedDate).ToString(Prefs.ShortDateTime)</div></div>
+    }
+    @if (Model.Count == 0) { <div class="empty">Nothing new.</div> }
+</div>

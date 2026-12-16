@@ -1,0 +1,82 @@
+@using SalonMitra.Infrastructure.Services
+@model Statement
+@{
+    var c = Model.Customer;
+    ViewData["Title"] = "Ledger: " + c.FullName;
+    var owner = User.IsInRole("Owner");
+    var dues = Model.Dues;
+}
+<p class="no-print"><a asp-action="History" asp-route-id="@c.Id">‹ @c.FullName</a></p>
+<div class="stats">
+    <div class="stat"><span>@(dues >= 0 ? "Owes you" : "You owe the customer")</span><b>@(Prefs.Symbol)@Math.Abs(dues).ToString("N2")</b></div>
+    <div class="stat"><span>Total billed and carried forward</span><b>@(Prefs.Symbol)@Model.TotalBilled.ToString("N2")</b></div>
+    <div class="stat"><span>Total received and credited</span><b>@(Prefs.Symbol)@Model.TotalReceived.ToString("N2")</b></div>
+    <div class="stat"><span>Credit limit</span><b>@(c.CreditLimit is decimal limit ? Prefs.Symbol + limit.ToString("N0") : "None")</b></div>
+</div>
+<div class="grid2">
+    <div class="panel table-responsive">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="mb-0">Account statement</h2>
+            <button type="button" class="btn btn-sm btn-outline-secondary no-print" data-print>Print</button>
+        </div>
+        <p class="text-muted small mb-2">@c.FullName · @c.Mobile</p>
+        <table class="table">
+            <thead><tr><th>Date</th><th>Details</th><th class="text-end">Debit</th><th class="text-end">Credit</th><th class="text-end">Balance</th></tr></thead>
+            <tbody>
+            @foreach (var l in Model.Lines)
+            {
+                <tr>
+                    <td class="text-nowrap">@l.Date.ToString(Prefs.Date)</td>
+                    <td>@if (l.InvoiceId is int invoiceId) { <a asp-controller="Billing" asp-action="Invoice" asp-route-id="@invoiceId">@l.Description</a> } else { @l.Description }</td>
+                    <td class="text-end">@(l.Debit > 0 ? l.Debit.ToString("N2") : "")</td>
+                    <td class="text-end">@(l.Credit > 0 ? l.Credit.ToString("N2") : "")</td>
+                    <td class="text-end"><b>@l.Balance.ToString("N2")</b></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.Lines.Count == 0) { <div class="empty">Nothing has been billed to this customer yet.</div> }
+        <p class="text-muted small mb-0">Debit is what the customer owes more; credit is money received or taken off. A positive balance is money the customer owes you.</p>
+    </div>
+    <div class="no-print">
+        @if (dues > 0)
+        {
+            <form asp-action="Receive" asp-route-id="@c.Id" method="post" class="panel mb-3">
+                <h2>Receive payment</h2>
+                <p class="text-muted small">One payment settles the oldest dues first: the old khata balance, then bills from the oldest.</p>
+                <label class="form-label">Amount</label>
+                <input class="form-control mb-2" name="amount" type="number" step="0.01" min="0.01" max="@dues.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" value="@dues.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" required />
+                <label class="form-label">How paid</label>
+                <select class="form-select mb-2" name="mode">@foreach (var m in PaymentModes.Money) { <option value="@m">@m</option> }</select>
+                <label class="form-label">Reference (optional)</label>
+                <input class="form-control mb-3" name="reference" maxlength="60" />
+                <button class="btn btn-primary" data-confirm="Record this payment?">Receive payment</button>
+            </form>
+        }
+        else
+        {
+            <div class="panel mb-3"><h2>Receive payment</h2><p class="text-muted mb-0">This customer owes nothing right now.</p></div>
+        }
+        <div class="panel mb-3">
+            <h2>Wallet: @(Prefs.Symbol)@(((decimal)ViewBag.Wallet).ToString("N2"))</h2>
+            <p class="text-muted small">Money the customer paid in advance. At the bill screen, put an amount against Wallet to spend it.</p>
+            <form asp-controller="GiftCards" asp-action="TopUp" method="post" class="d-flex flex-wrap gap-2">
+                <input type="hidden" name="customerId" value="@c.Id" />
+                <input type="hidden" name="branchId" value="@(((IReadOnlyList<Branch>)ViewBag.Branches).FirstOrDefault()?.Id)" />
+                <input class="form-control" style="max-width:130px" type="number" name="amount" min="1" step="0.01" placeholder="Amount" aria-label="Top-up amount" required />
+                <select class="form-select" style="max-width:130px" name="mode" aria-label="Paid by">@foreach (var m in PaymentModes.Money.Where(m => m != PaymentMode.Online)) { <option>@m</option> }</select>
+                <button class="btn btn-outline-primary" data-confirm="Add this money to the wallet?">Add to wallet</button>
+            </form>
+            @foreach (var w in (IEnumerable<WalletEntry>)ViewBag.WalletHistory) { <div class="small d-flex justify-content-between border-top pt-1 mt-1"><span>@w.CreatedDate.ToString("dd MMM") · @w.Kind@(w.Note is { Length: > 0 } ? " · " + w.Note : "")</span><b>@w.Amount.ToString("N2")</b></div> }
+        </div>
+        @if (owner)
+        {
+            <form asp-action="SetLimit" asp-route-id="@c.Id" method="post" class="panel">
+                <h2>Credit limit</h2>
+                <p class="text-muted small">A bill that would take what the customer owes above this is refused. Leave empty for no limit.</p>
+                <input class="form-control mb-2" name="limit" type="number" step="1" min="0" value="@(c.CreditLimit?.ToString("0", System.Globalization.CultureInfo.InvariantCulture))" placeholder="No limit" />
+                <button class="btn btn-outline-primary">Save limit</button>
+            </form>
+        }
+    </div>
+</div>

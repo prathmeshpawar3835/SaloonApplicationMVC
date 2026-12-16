@@ -1,0 +1,55 @@
+@using SalonMitra.Web.Controllers
+@model List<Customer>
+@{ ViewData["Title"] = "Customers"; var i = (CustomerInput)ViewBag.Input; int pageNo = ViewBag.Page; int total = ViewBag.Total; string? q = ViewBag.Query; }
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if (User.IsInRole("Owner"))
+    {
+        <a class="btn btn-outline-secondary" asp-action="Export">Export to Excel</a>
+        <a class="btn btn-outline-secondary" asp-action="Duplicates">Find duplicates</a>
+        @if (User.IsInRole("Owner")) { <a class="btn btn-outline-secondary" asp-area="Owner" asp-controller="Khata" asp-action="Index">Old khata and udhar</a> }
+        <form asp-action="Import" method="post" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap"><input type="file" name="file" accept=".xlsx" class="form-control" style="max-width:240px" required aria-label="Excel file of customers" /><button class="btn btn-outline-secondary">Import</button></form>
+    }
+</div>
+<div class="grid2">
+    <div class="panel">
+        <form method="get" class="row g-2 mb-2">
+            <div class="col-12"><input name="q" value="@q" class="form-control" placeholder="Search name, mobile, tag or group" aria-label="Search" /></div>
+            <div class="col-6 col-md-3"><select name="gender" class="form-select" aria-label="Gender"><option value="">Any gender</option>@foreach (var g in new[] { "Female", "Male", "Other" }) { <option selected="@((string?)ViewBag.Gender == g)">@g</option> }</select></div>
+            <div class="col-6 col-md-3"><select name="sort" class="form-select" aria-label="Sort"><option value="">By name</option><option value="points" selected="@((string?)ViewBag.Sort == "points")">Most points</option><option value="new" selected="@((string?)ViewBag.Sort == "new")">Newest</option></select></div>
+            <div class="col-6 col-md-3 align-self-center"><label><input type="checkbox" name="due" value="true" checked="@((bool)ViewBag.Due)" /> Owes money</label></div>
+            <div class="col-6 col-md-3 align-self-center"><label><input type="checkbox" name="optedIn" value="true" checked="@((bool)ViewBag.OptedIn)" /> Agreed to offers</label></div>
+            <div class="col-12"><button class="btn btn-primary">Apply filters</button> <a class="btn btn-link" asp-action="Index">Clear</a></div>
+        </form>
+        <div class="table-responsive"><table class="table"><tr><th>Customer</th><th>Points</th><th></th></tr>
+            @foreach (var c in Model) { <tr><td><a asp-action="History" asp-route-id="@c.Id">@c.FullName</a><div class="text-muted small">@c.Mobile</div></td><td>@c.LoyaltyPoints</td><td><a asp-action="Index" asp-route-id="@c.Id" asp-route-q="@q" asp-route-page="@pageNo">Edit</a></td></tr> }
+        </table></div>
+        @if (Model.Count == 0) { <div class="empty">No customers found.</div> }
+        <div class="d-flex justify-content-between small"><span>@total customers</span><span>
+            @if (pageNo > 1) { <a asp-action="Index" asp-route-q="@q" asp-route-gender="@ViewBag.Gender" asp-route-due="@ViewBag.Due" asp-route-optedIn="@ViewBag.OptedIn" asp-route-sort="@ViewBag.Sort" asp-route-page="@(pageNo - 1)">Previous</a> }
+            @if (pageNo * 20 < total) { <a class="ms-3" asp-action="Index" asp-route-q="@q" asp-route-gender="@ViewBag.Gender" asp-route-due="@ViewBag.Due" asp-route-optedIn="@ViewBag.OptedIn" asp-route-sort="@ViewBag.Sort" asp-route-page="@(pageNo + 1)">Next</a> }
+        </span></div>
+    </div>
+    <form asp-action="Save" method="post" class="panel">
+        <h2>@(i.Id == 0 ? "Add customer" : "Edit customer")</h2>
+        <input type="hidden" name="Id" value="@i.Id" />
+        <label class="form-label">Name</label><input class="form-control mb-2" name="FullName" value="@i.FullName" required />
+        <label class="form-label">Mobile</label><input class="form-control mb-2" name="Mobile" value="@i.Mobile" required inputmode="tel" />
+        <label class="form-label">Email</label><input type="email" class="form-control mb-2" name="Email" value="@i.Email" />
+        <div class="row g-2 mb-2">
+            <div class="col-6"><label class="form-label">Date of birth</label><input type="date" class="form-control" name="DateOfBirth" value="@i.DateOfBirth?.ToString("yyyy-MM-dd")" /></div>
+            <div class="col-6"><label class="form-label">Anniversary</label><input type="date" class="form-control" name="Anniversary" value="@i.Anniversary?.ToString("yyyy-MM-dd")" /></div>
+            <div class="col-6"><label class="form-label">Gender</label><select class="form-select" name="Gender"><option value="">Not said</option>@foreach (var g in new[] { "Female", "Male", "Other" }) { <option selected="@(g == i.Gender)">@g</option> }</select></div>
+            <div class="col-6"><label class="form-label">Group</label><input class="form-control" name="GroupName" value="@i.GroupName" maxlength="60" /></div>
+        </div>
+        <label class="form-label">Tags (comma separated)</label><input class="form-control mb-2" name="Tags" value="@i.Tags" maxlength="200" />
+        <label class="form-label">Address</label><input class="form-control mb-2" name="Address" value="@i.Address" maxlength="300" />
+        <label class="form-label">Allergy and safety notes</label><textarea class="form-control mb-2" name="AllergyNotes" maxlength="500" rows="2">@i.AllergyNotes</textarea>
+        <label class="form-label">Preferences</label><textarea class="form-control mb-2" name="Notes" maxlength="1000" rows="2">@i.Notes</textarea>
+        @if (User.IsInRole("Owner")) { <label class="form-label">Private notes (owner only)</label><textarea class="form-control mb-2" name="PrivateNotes" maxlength="1000" rows="2">@i.PrivateNotes</textarea> }
+        @if (i.Id == 0) { <label class="form-label">Referred by (their code or mobile)</label><input class="form-control mb-2" name="ReferrerMobile" value="@i.ReferrerMobile" inputmode="tel" /> }
+        <label class="d-block mb-1"><input type="checkbox" name="MarketingOptIn" value="true" checked="@i.MarketingOptIn" /> Agrees to marketing messages</label>
+        <div class="mb-3 small">Do not contact by: <label class="me-2"><input type="checkbox" name="NoSms" value="true" checked="@i.NoSms" /> SMS</label><label class="me-2"><input type="checkbox" name="NoWhatsApp" value="true" checked="@i.NoWhatsApp" /> WhatsApp</label><label><input type="checkbox" name="NoEmail" value="true" checked="@i.NoEmail" /> Email</label></div>
+        <button class="btn btn-primary">Save</button>
+        @if (i.Id != 0 && User.IsInRole("Owner")) { <button class="btn btn-outline-danger ms-2" formaction="@Url.Action("Delete")" formnovalidate data-confirm="Remove this customer? Their number becomes free; past bills keep their name.">Delete</button> }
+    </form>
+</div>

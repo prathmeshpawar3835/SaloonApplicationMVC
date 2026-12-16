@@ -1,0 +1,37 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model List<SalonService>
+@{ ViewData["Title"] = "Services"; var i = (ServiceInput)ViewBag.Input; }
+<p class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary" asp-controller="Catalogue" asp-action="Index">Categories and gallery</a></p>
+<div class="grid2">
+    <div class="panel table-responsive">
+        <table class="table"><tr><th>Service</th><th>Time</th><th>Price</th><th></th></tr>
+            @foreach (var s in Model)
+            {
+                <tr><td>@if (s.PhotoFileId is int pic) { <img class="thumb me-2" src="/files/@pic" alt="" /> }@s.Name<div class="text-muted small">@s.Category · @s.Gender @(s.DiscountPercent > 0 ? $"· {s.DiscountPercent:0.##}% off" : "") @(s.ComboServiceIds != "" ? "· combo" : "") @(s.IsActive ? "" : "· not available")</div></td><td>@s.DurationMinutes min</td><td>@(Prefs.Symbol)@s.Price.ToString("N2")</td><td><a asp-action="Index" asp-route-id="@s.Id">Edit</a> · <a asp-controller="Stock" asp-action="Materials" asp-route-id="@s.Id">Materials</a> · <a asp-controller="Catalogue" asp-action="Pricing" asp-route-id="@s.Id">Branch prices</a></td></tr>
+            }
+        </table>
+        @if (Model.Count == 0) { <div class="empty">Add your first service.</div> }
+    </div>
+    <form asp-action="Save" method="post" enctype="multipart/form-data" class="panel">
+        <h2>@(i.Id == 0 ? "Add service" : "Edit service")</h2>
+        <input type="hidden" name="Id" value="@i.Id" />
+        <label class="form-label">Name</label><input class="form-control mb-2" name="Name" value="@i.Name" required />
+        <label class="form-label">Category</label><input class="form-control mb-2" name="Category" value="@i.Category" required list="categories" />
+        <datalist id="categories">@foreach (var c in (List<string>)ViewBag.Categories) { <option value="@c"></option> }</datalist>
+        <label class="form-label">Description</label><textarea class="form-control mb-2" name="Description" maxlength="500" rows="2">@i.Description</textarea>
+        <label class="form-label">For</label><select class="form-select mb-2" name="Gender">@foreach (var g in new[] { "Unisex", "Female", "Male" }) { <option selected="@(g == i.Gender)">@g</option> }</select>
+        <label class="form-label">Minutes</label><input type="number" min="5" max="600" class="form-control mb-2" name="DurationMinutes" value="@i.DurationMinutes" />
+        <label class="form-label">Customers usually come back after (days, optional)</label><input type="number" min="7" max="730" class="form-control mb-2" name="RebookAfterDays" value="@i.RebookAfterDays" />
+        <label class="form-label">Price (₹)</label><input type="number" step="0.01" min="0" class="form-control mb-2" name="Price" value="@i.Price.ToString("0.##")" />
+        <label class="form-label">GST %</label><input type="number" step="0.01" min="0" max="100" class="form-control mb-2" name="GstPercent" value="@i.GstPercent.ToString("0.##")" />
+        <div class="row g-2 mb-2"><div class="col-6"><label class="form-label">Discount %</label><input type="number" step="0.01" min="0" max="100" class="form-control" name="DiscountPercent" value="@i.DiscountPercent.ToString("0.##")" /></div>
+            <div class="col-6"><label class="form-label">Bonus points</label><input type="number" min="0" class="form-control" name="BonusPoints" value="@i.BonusPoints" /></div></div>
+        <label class="form-label">Picture</label><input type="file" class="form-control mb-2" name="Image" accept="image/png,image/jpeg,image/webp" />
+        <details class="mb-2"><summary>Combo: made of other services</summary>
+            @foreach (var other in Model.Where(x => x.Id != i.Id && x.ComboServiceIds == "")) { <label class="d-block small"><input type="checkbox" name="Combo" value="@other.Id" checked="@i.Combo.Contains(other.Id)" /> @other.Name</label> }
+        </details>
+        <label class="mb-3 d-block"><input type="checkbox" name="IsActive" value="true" checked="@i.IsActive" /> Available</label>
+        <button class="btn btn-primary">Save</button>
+        @if (i.Id != 0) { <button class="btn btn-outline-danger ms-2" formaction="@Url.Action("Delete")" formnovalidate data-confirm="Remove this service? Past bills keep its name.">Delete</button> }
+    </form>
+</div>

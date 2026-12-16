@@ -1,0 +1,50 @@
+@using SalonMitra.Web.Controllers
+@using SalonMitra.Domain.Entities
+@model ConsentsPage
+@{ ViewData["Title"] = "Consent forms"; var owner = User.IsInRole("Owner"); var i = Model.Input; }
+<p class="text-muted">Send a form to a customer by link. They read it, answer and sign on their own phone, or on your tablet at the desk. The signed copy stays on their record.</p>
+<div class="grid2">
+    <div>
+        <div class="panel table-responsive mb-3">
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                @foreach (var (key, label) in new[] { ("all", "All"), ("pending", "Waiting"), ("signed", "Signed") })
+                { <a class="btn btn-sm @(Model.Filter == key ? "btn-primary" : "btn-outline-secondary")" asp-action="Index" asp-route-filter="@key" asp-route-customerId="@Model.CustomerId">@label</a> }
+            </div>
+            <table class="table align-middle">
+                <thead><tr><th>Customer</th><th>Form</th><th>Status</th><th>Sent</th></tr></thead>
+                @foreach (var r in Model.Records)
+                {
+                    <tr><td><a asp-action="Details" asp-route-id="@r.Id">@r.Customer?.FullName</a></td><td>@r.Title</td>
+                        <td><span class="badge @(r.Status == ConsentStatus.Signed ? "text-bg-success" : r.Status == ConsentStatus.Pending ? "text-bg-warning" : "text-bg-secondary")">@r.Status</span></td>
+                        <td>@r.CreatedDate.ToString("dd MMM yyyy")</td></tr>
+                }
+            </table>
+            @if (Model.Records.Count == 0) { <div class="empty">No forms sent yet.</div> }
+        </div>
+        <form asp-action="Send" method="post" class="panel">
+            <h2>Send a form</h2>
+            <label class="form-label">Customer</label>
+            <select class="form-select mb-2" name="customerId" required><option value="">Choose</option>@foreach (var c in Model.Customers) { <option value="@c.Id" selected="@(c.Id == Model.CustomerId)">@c.FullName · @c.Mobile</option> }</select>
+            <label class="form-label">Form</label>
+            <select class="form-select mb-3" name="templateId" required><option value="">Choose</option>@foreach (var t in Model.Templates.Where(t => t.IsActive)) { <option value="@t.Id">@t.Title</option> }</select>
+            <button class="btn btn-primary">Create the link</button>
+        </form>
+    </div>
+    <div class="panel">
+        <h2>Your forms</h2>
+        @foreach (var t in Model.Templates) { <div class="d-flex justify-content-between border-bottom py-1"><span>@t.Title@(t.IsActive ? "" : " (off)")</span>@if (owner) { <a asp-action="Index" asp-route-template="@t.Id">Edit</a> }</div> }
+        @if (Model.Templates.Count == 0) { <div class="empty">No forms yet.@(owner ? " Add the first one below." : "")</div> }
+        @if (owner)
+        {
+            <form asp-action="SaveTemplate" method="post" class="mt-3">
+                <h3 class="h6">@(i.Id == 0 ? "Add a form" : "Edit the form")</h3>
+                <input type="hidden" name="id" value="@i.Id" />
+                <label class="form-label">Title</label><input class="form-control mb-2" name="title" value="@i.Title" maxlength="120" required />
+                <label class="form-label">What the customer must read</label><textarea class="form-control mb-2" name="body" rows="5" maxlength="4000" required>@i.Body</textarea>
+                <label class="form-label">Questions (one per line, answered Yes or No)</label><textarea class="form-control mb-2" name="questions" rows="4" maxlength="3000">@i.Questions</textarea>
+                <label class="d-block mb-3"><input type="checkbox" name="isActive" value="true" checked="@(i.Id == 0 || i.IsActive)" /> Switched on</label>
+                <button class="btn btn-outline-primary">Save form</button>
+            </form>
+        }
+    </div>
+</div>

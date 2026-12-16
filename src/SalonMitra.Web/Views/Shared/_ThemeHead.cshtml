@@ -1,0 +1,9 @@
+@model ThemeSetting
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&display=swap" />
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+<style>:root{--brand:@Model.PrimaryColor;--secondary:@Model.SecondaryColor;--accent:@Model.AccentColor;--side:@Model.SidebarColor;--header:@Model.HeaderColor;--bg:@Model.BackgroundColor;--ink:@Model.TextColor;--button:@Model.ButtonColor;--button-text:@Model.ButtonTextColor;--radius:@(Model.BorderRadius)px;--font:'@Model.FontFamily';--font-size:@(Model.FontSize)px;}</style>
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/premium.css" asp-append-version="true" />
+<link rel="icon" href="@(Model.FaviconFileId is int icon ? $"/files/{icon}" : "/icons/icon.svg")" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="@Model.SidebarColor" />

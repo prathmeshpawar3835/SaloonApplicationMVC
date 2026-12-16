@@ -1,0 +1,3489 @@
+[
+  {
+    "Key": "Public_Account_Start",
+    "Role": "Public",
+    "Url": "/Account/Start",
+    "Title": "",
+    "Headings": [
+      "Welcome back",
+      "Sign in"
+    ],
+    "Buttons": [
+      "Sign in"
+    ],
+    "Fields": [
+      "Email",
+      "Password"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Public_Account_Login_portal_Owner",
+    "Role": "Public",
+    "Url": "/Account/Login?portal=Owner",
+    "Title": "",
+    "Headings": [
+      "Welcome back",
+      "Sign in"
+    ],
+    "Buttons": [
+      "Sign in"
+    ],
+    "Fields": [
+      "Email",
+      "Password"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Public_Account_Login_portal_Employee",
+    "Role": "Public",
+    "Url": "/Account/Login?portal=Employee",
+    "Title": "",
+    "Headings": [
+      "Welcome back",
+      "Sign in"
+    ],
+    "Buttons": [
+      "Sign in"
+    ],
+    "Fields": [
+      "Email",
+      "Password"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Public_Account_Login_portal_SuperAdmin",
+    "Role": "Public",
+    "Url": "/Account/Login?portal=SuperAdmin",
+    "Title": "",
+    "Headings": [
+      "Welcome back",
+      "Sign in"
+    ],
+    "Buttons": [
+      "Sign in"
+    ],
+    "Fields": [
+      "Email",
+      "Password"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Public_Security_Forgot",
+    "Role": "Public",
+    "Url": "/Security/Forgot",
+    "Title": "",
+    "Headings": [
+      "Forgot password"
+    ],
+    "Buttons": [],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Public_Signup",
+    "Role": "Public",
+    "Url": "/Signup",
+    "Title": "",
+    "Headings": [],
+    "Buttons": [],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Public_discover",
+    "Role": "Public",
+    "Url": "/discover",
+    "Title": "Find a salon and book online",
+    "Headings": [],
+    "Buttons": [
+      "Search"
+    ],
+    "Fields": [
+      "Search: Salon name"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Customer_book_glow-studio",
+    "Role": "Customer",
+    "Url": "/book/glow-studio",
+    "Title": "Book an appointment",
+    "Headings": [],
+    "Buttons": [
+      "Show free times"
+    ],
+    "Fields": [
+      "Branch",
+      "Services",
+      "Beard Trim 20 min · ₹150",
+      "Hair Colour 90 min · ₹2500",
+      "Hair Spa 60 min · ₹1200",
+      "Haircut 30 min · ₹300",
+      "Bridal Makeup 180 min · ₹15000",
+      "Manicure 45 min · ₹600",
+      "Pedicure 45 min · ₹700",
+      "Facial 60 min · ₹900",
+      "Date",
+      "Staff"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Customer_book_glow-studio_login",
+    "Role": "Customer",
+    "Url": "/book/glow-studio/login",
+    "Title": "",
+    "Headings": [
+      "Sign in",
+      "First time here"
+    ],
+    "Buttons": [
+      "Sign in",
+      "Create account"
+    ],
+    "Fields": [
+      "Send me offers",
+      "Search: Mobile number",
+      "Search: Password",
+      "Search: Your name",
+      "Search: Choose a password (8 or more)",
+      "Search: Friend's referral code (optional)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Customer_book_glow-studio_terms",
+    "Role": "Customer",
+    "Url": "/book/glow-studio/terms",
+    "Title": "Terms and cancellation policy",
+    "Headings": [],
+    "Buttons": [],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Customer_book_glow-studio_privacy",
+    "Role": "Customer",
+    "Url": "/book/glow-studio/privacy",
+    "Title": "Privacy policy",
+    "Headings": [],
+    "Buttons": [],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Customer_book_glow-studio_help",
+    "Role": "Customer",
+    "Url": "/book/glow-studio/help",
+    "Title": "",
+    "Headings": [
+      "Help centre: how to do everything",
+      "BOOKING ONLINE",
+      "How do I book a slot?",
+      "I have visited before but cannot sign in. What do I do?",
+      "How do I cancel or change a booking?",
+      "The time I want is not shown. Why?",
+      "MY ACCOUNT",
+      "Where do I see my past visits, points and membership?",
+      "How do I change the language?",
+      "Who can see my details?"
+    ],
+    "Buttons": [
+      "Salon owner",
+      "Staff member",
+      "Customer",
+      "Platform admin"
+    ],
+    "Fields": [
+      "Search: Search the questions"
+    ],
+    "Tabs": [
+      "Salon owner",
+      "Staff member",
+      "Customer",
+      "Platform admin"
+    ],
+    "Note": ""
+  },
+  {
+    "Key": "Customer_book_times",
+    "Role": "Customer",
+    "Url": "/book/glow-studio (free times shown)",
+    "Title": "Book an appointment",
+    "Headings": [
+      "Free times on 18 Dec"
+    ],
+    "Buttons": [
+      "Show free times",
+      "Sign in to book"
+    ],
+    "Fields": [
+      "Branch",
+      "Services",
+      "Beard Trim 20 min · ₹150",
+      "Hair Colour 90 min · ₹2500",
+      "Hair Spa 60 min · ₹1200",
+      "Haircut 30 min · ₹300",
+      "Bridal Makeup 180 min · ₹15000",
+      "Manicure 45 min · ₹600",
+      "Pedicure 45 min · ₹700",
+      "Facial 60 min · ₹900",
+      "Date",
+      "Staff",
+      "09:00 AM",
+      "09:15 AM",
+      "09:30 AM",
+      "09:45 AM",
+      "10:00 AM",
+      "10:15 AM",
+      "10:30 AM",
+      "10:45 AM",
+      "11:00 AM",
+      "11:15 AM",
+      "11:30 AM",
+      "11:45 AM",
+      "12:00 PM",
+      "12:15 PM",
+      "12:30 PM",
+      "12:45 PM",
+      "01:00 PM",
+      "01:15 PM",
+      "01:30 PM",
+      "01:45 PM",
+      "02:00 PM",
+      "02:15 PM"
+    ],
+    "Tabs": [],
+    "Note": "After choosing a service and a date and pressing Show free times."
+  },
+  {
+    "Key": "Customer_register",
+    "Role": "Customer",
+    "Url": "/book/glow-studio/login (register)",
+    "Title": "",
+    "Headings": [
+      "Sign in",
+      "First time here"
+    ],
+    "Buttons": [
+      "Sign in",
+      "Create account"
+    ],
+    "Fields": [
+      "Send me offers",
+      "Search: Mobile number",
+      "Search: Password",
+      "Search: Your name",
+      "Search: Choose a password (8 or more)",
+      "Search: Friend's referral code (optional)"
+    ],
+    "Tabs": [],
+    "Note": "Register form filled in."
+  },
+  {
+    "Key": "Customer_pick_time",
+    "Role": "Customer",
+    "Url": "/book/glow-studio (pick a time)",
+    "Title": "Book an appointment",
+    "Headings": [
+      "Free times on 18 Dec"
+    ],
+    "Buttons": [
+      "Show free times",
+      "Confirm booking"
+    ],
+    "Fields": [
+      "Branch",
+      "Services",
+      "Beard Trim 20 min · ₹150",
+      "Hair Colour 90 min · ₹2500",
+      "Hair Spa 60 min · ₹1200",
+      "Haircut 30 min · ₹300",
+      "Bridal Makeup 180 min · ₹15000",
+      "Manicure 45 min · ₹600",
+      "Pedicure 45 min · ₹700",
+      "Facial 60 min · ₹900",
+      "Date",
+      "Staff",
+      "09:00 AM",
+      "09:15 AM",
+      "09:30 AM",
+      "09:45 AM",
+      "10:00 AM",
+      "10:15 AM",
+      "10:30 AM",
+      "10:45 AM",
+      "11:00 AM",
+      "11:15 AM",
+      "11:30 AM",
+      "11:45 AM",
+      "12:00 PM",
+      "12:15 PM",
+      "12:30 PM",
+      "12:45 PM",
+      "01:00 PM",
+      "01:15 PM",
+      "01:30 PM",
+      "01:45 PM",
+      "02:00 PM",
+      "02:15 PM"
+    ],
+    "Tabs": [],
+    "Note": "After signing in the free times can be chosen."
+  },
+  {
+    "Key": "Customer_confirm",
+    "Role": "Customer",
+    "Url": "/book/glow-studio (confirm)",
+    "Title": "Book an appointment",
+    "Headings": [
+      "Free times on 18 Dec"
+    ],
+    "Buttons": [
+      "Show free times",
+      "Confirm booking"
+    ],
+    "Fields": [
+      "Branch",
+      "Services",
+      "Beard Trim 20 min · ₹150",
+      "Hair Colour 90 min · ₹2500",
+      "Hair Spa 60 min · ₹1200",
+      "Haircut 30 min · ₹300",
+      "Bridal Makeup 180 min · ₹15000",
+      "Manicure 45 min · ₹600",
+      "Pedicure 45 min · ₹700",
+      "Facial 60 min · ₹900",
+      "Date",
+      "Staff",
+      "09:00 AM",
+      "09:15 AM",
+      "09:30 AM",
+      "09:45 AM",
+      "10:00 AM",
+      "10:15 AM",
+      "10:30 AM",
+      "10:45 AM",
+      "11:00 AM",
+      "11:15 AM",
+      "11:30 AM",
+      "11:45 AM",
+      "12:00 PM",
+      "12:15 PM",
+      "12:30 PM",
+      "12:45 PM",
+      "01:00 PM",
+      "01:15 PM",
+      "01:30 PM",
+      "01:45 PM",
+      "02:00 PM",
+      "02:15 PM"
+    ],
+    "Tabs": [],
+    "Note": "A time chosen, ready to confirm."
+  },
+  {
+    "Key": "Customer_mine",
+    "Role": "Customer",
+    "Url": "/book/glow-studio/mine",
+    "Title": "Hello, Guide Customer",
+    "Headings": [
+      "Upcoming"
+    ],
+    "Buttons": [
+      "Move",
+      "Cancel"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": "My bookings after the booking is made."
+  },
+  {
+    "Key": "Shop_branch_picker",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio",
+    "Title": "Glow Studio",
+    "Headings": [
+      "Service categories",
+      "Popular haircut styles",
+      "Layered cut",
+      "Classic fade",
+      "Trending hairstyles",
+      "Balayage colour",
+      "Featured services",
+      "Haircut",
+      "Beard Trim",
+      "Hair Colour",
+      "Hair Spa",
+      "Bridal Makeup",
+      "Manicure",
+      "Pedicure"
+    ],
+    "Buttons": [
+      "Choose branch",
+      "Find nearest"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": "The branch picker."
+  },
+  {
+    "Key": "Shop_home",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio",
+    "Title": "Glow Studio",
+    "Headings": [
+      "Service categories",
+      "Popular haircut styles",
+      "Layered cut",
+      "Classic fade",
+      "Trending hairstyles",
+      "Balayage colour",
+      "Featured services",
+      "Haircut",
+      "Beard Trim",
+      "Hair Colour",
+      "Hair Spa",
+      "Bridal Makeup",
+      "Manicure",
+      "Pedicure"
+    ],
+    "Buttons": [
+      "Add to cart",
+      "Find nearest"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_styles",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/styles",
+    "Title": "Haircut styles",
+    "Headings": [
+      "Classic fade",
+      "Balayage colour",
+      "Layered cut"
+    ],
+    "Buttons": [],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_services",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/services",
+    "Title": "Services",
+    "Headings": [
+      "Beard Trim",
+      "Hair Colour",
+      "Hair Spa",
+      "Haircut",
+      "Bridal Makeup",
+      "Manicure",
+      "Pedicure",
+      "Facial"
+    ],
+    "Buttons": [],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_products",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/products",
+    "Title": "Shop",
+    "Headings": [
+      "SEARCH",
+      "CATEGORY",
+      "PRICE",
+      "SORT BY",
+      "Keratin Conditioner 250ml",
+      "Argan Shampoo 250ml",
+      "Vitamin C Face Serum"
+    ],
+    "Buttons": [
+      "Apply",
+      "Add to cart"
+    ],
+    "Fields": [
+      "In stock only",
+      "Search: Name or category",
+      "Search: Min",
+      "Search: Max"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_product",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/product",
+    "Title": "Keratin Conditioner 250ml",
+    "Headings": [
+      "You may also like",
+      "Argan Shampoo 250ml",
+      "Vitamin C Face Serum"
+    ],
+    "Buttons": [
+      "−",
+      "+",
+      "Add to cart",
+      "Buy now",
+      "Change branch"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_cart",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/cart",
+    "Title": "Your cart",
+    "Headings": [
+      "Order summary"
+    ],
+    "Buttons": [
+      "−",
+      "+",
+      "Remove",
+      "Empty cart"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_login",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/login",
+    "Title": "Welcome",
+    "Headings": [
+      "Glow Studio"
+    ],
+    "Buttons": [
+      "Sign in",
+      "Create account",
+      "Show"
+    ],
+    "Fields": [
+      "Mobile number",
+      "Password"
+    ],
+    "Tabs": [
+      "Sign in",
+      "Create account"
+    ],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_register",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/login",
+    "Title": "Welcome",
+    "Headings": [
+      "Glow Studio"
+    ],
+    "Buttons": [
+      "Sign in",
+      "Create account",
+      "Show",
+      "Create my account"
+    ],
+    "Fields": [
+      "Your name",
+      "Mobile number",
+      "Password (at least 8 characters)",
+      "Send me offers and reminders"
+    ],
+    "Tabs": [
+      "Sign in",
+      "Create account"
+    ],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_checkout",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/checkout",
+    "Title": "Checkout",
+    "Headings": [
+      "Pickup",
+      "Your details",
+      "Payment",
+      "Order summary"
+    ],
+    "Buttons": [
+      "Change branch",
+      "Place order"
+    ],
+    "Fields": [
+      "Note for the salon (optional)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_order",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/order",
+    "Title": "Thank you, your order is placed",
+    "Headings": [],
+    "Buttons": [
+      "Cancel order"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_orders",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/orders",
+    "Title": "My orders",
+    "Headings": [],
+    "Buttons": [],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Shop_account",
+    "Role": "Shop",
+    "Url": "/shop/glow-studio/account",
+    "Title": "My profile",
+    "Headings": [],
+    "Buttons": [
+      "Upload",
+      "Save",
+      "Sign out"
+    ],
+    "Fields": [
+      "Profile picture (JPG, PNG or WEBP)",
+      "Name",
+      "Mobile number",
+      "Email",
+      "Send me offers and reminders"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_ShopOrders_new",
+    "Role": "Owner",
+    "Url": "/ShopOrders",
+    "Title": "Shop orders",
+    "Headings": [],
+    "Buttons": [
+      "To handle",
+      "Handed over",
+      "Cancelled",
+      "All",
+      "Confirm",
+      "Ready for pickup",
+      "Bill and hand over",
+      "Cancel"
+    ],
+    "Fields": [
+      "Paid by",
+      "Search: Reason (shown to customer)"
+    ],
+    "Tabs": [],
+    "Note": "A new order waiting."
+  },
+  {
+    "Key": "Owner_Invoice",
+    "Role": "Owner",
+    "Url": "/Billing/Invoice/{id}",
+    "Title": "INV-000001",
+    "Headings": [
+      "Glow Studio",
+      "Partial refund (credit note)",
+      "Reverse the whole bill"
+    ],
+    "Buttons": [
+      "Print",
+      "A4 PDF",
+      "Thermal PDF",
+      "Thermal view",
+      "WhatsApp",
+      "New bill",
+      "Issue credit note",
+      "Full refund",
+      "Cancel bill (made by mistake)"
+    ],
+    "Fields": [
+      "ITEM",
+      "QTY",
+      "RATE",
+      "DISCOUNT",
+      "GST",
+      "AMOUNT",
+      "Put returned products back into stock",
+      "Search: Reason"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_GiftCard",
+    "Role": "Owner",
+    "Url": "/GiftCards/Card/{id}",
+    "Title": "Gift card",
+    "Headings": [
+      "Move the balance to a wallet",
+      "History"
+    ],
+    "Buttons": [
+      "Print",
+      "Cancel card",
+      "Move to wallet"
+    ],
+    "Fields": [
+      "Customer ID"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Consent_details",
+    "Role": "Owner",
+    "Url": "/Consents/Details/{id}",
+    "Title": "Hair colour consent",
+    "Headings": [
+      "Hair colour consent",
+      "Photos"
+    ],
+    "Buttons": [
+      "Open to sign on this device",
+      "Cancel the form",
+      "Add photo"
+    ],
+    "Fields": [
+      "Link for the customer (valid until 30 Dec)",
+      "Search: Caption (optional)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Customer_consent",
+    "Role": "Customer",
+    "Url": "/consent/{link}",
+    "Title": "Hair colour consent",
+    "Headings": [],
+    "Buttons": [
+      "Sign",
+      "I do not agree"
+    ],
+    "Fields": [
+      "Yes",
+      "No",
+      "I have read this and I agree.",
+      "Type your full name to sign"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Khata_review",
+    "Role": "Owner",
+    "Url": "/Owner/Khata/Review/{id}",
+    "Title": "Khata: Page 16 Dec 2026",
+    "Headings": [],
+    "Buttons": [
+      "Post ticked lines",
+      "Save changes",
+      "Add 5 lines",
+      "Finish page"
+    ],
+    "Fields": [
+      "POST",
+      "NAME AND MOBILE",
+      "DATE",
+      "AMOUNT",
+      "KIND",
+      "CUSTOMER",
+      "SURE",
+      "Search: Name",
+      "Search: Mobile (for a new customer)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Payroll_drafts",
+    "Role": "Owner",
+    "Url": "/Owner/Payroll",
+    "Title": "Payroll",
+    "Headings": [
+      "Salary advance"
+    ],
+    "Buttons": [
+      "Show",
+      "Generate payslips for 12/2026",
+      "Save",
+      "Approve",
+      "Remove",
+      "Record"
+    ],
+    "Fields": [
+      "STAFF",
+      "COMMISSION",
+      "NET",
+      "STATUS",
+      "BONUS / DEDUCTION"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Dashboard",
+    "Role": "Owner",
+    "Url": "/Owner/Dashboard",
+    "Title": "Dashboard",
+    "Headings": [
+      "Good afternoon, Glow",
+      "For 16 Dec to 16 Dec",
+      "Sales, last 7 days",
+      "Collections by payment mode",
+      "Top services",
+      "Top staff",
+      "Branch comparison",
+      "Birthdays this week",
+      "Memberships ending soon",
+      "Low stock"
+    ],
+    "Buttons": [
+      "New bill",
+      "Appointments",
+      "Customers",
+      "Show",
+      "Plans and renewal"
+    ],
+    "Fields": [
+      "From",
+      "To",
+      "Branch"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Setup",
+    "Role": "Owner",
+    "Url": "/Owner/Setup",
+    "Title": "Set up your salon",
+    "Headings": [
+      "4 of 6 done"
+    ],
+    "Buttons": [
+      "Open",
+      "Go to dashboard"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Appointments",
+    "Role": "Owner",
+    "Url": "/Appointments",
+    "Title": "Appointments",
+    "Headings": [
+      "Waiting now",
+      "Wednesday, 16 December"
+    ],
+    "Buttons": [
+      "New appointment",
+      "Walk-in",
+      "‹",
+      "›",
+      "Show",
+      "Bill",
+      "CheckedIn",
+      "InProgress",
+      "Cancelled",
+      "NoShow",
+      "Move"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Appointments_view_month",
+    "Role": "Owner",
+    "Url": "/Appointments?view=month",
+    "Title": "Appointments",
+    "Headings": [
+      "Waiting now",
+      "December 2026",
+      "Wednesday, 16 Dec · 8",
+      "Friday, 18 Dec · 1"
+    ],
+    "Buttons": [
+      "New appointment",
+      "Walk-in",
+      "‹",
+      "›",
+      "Show",
+      "Bill",
+      "CheckedIn",
+      "InProgress",
+      "Cancelled",
+      "NoShow",
+      "Move"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Billing",
+    "Role": "Owner",
+    "Url": "/Billing",
+    "Title": "Billing",
+    "Headings": [
+      "Services",
+      "Products",
+      "Memberships",
+      "Bill",
+      "Payment"
+    ],
+    "Buttons": [
+      "Switch branch",
+      "Scan",
+      "Beard Trim ₹150.00",
+      "Bridal Makeup ₹15,000.00",
+      "Facial ₹900.00",
+      "Hair Colour ₹2,500.00",
+      "Hair Spa ₹1,200.00",
+      "Haircut ₹300.00",
+      "Manicure ₹600.00",
+      "Pedicure ₹700.00",
+      "Argan Shampoo 250ml ₹400.00",
+      "Keratin Conditioner 250ml ₹480.00",
+      "Vitamin C Face Serum ₹790.00",
+      "Gold 20% off ₹4,000.00",
+      "Silver 10% off ₹1,500.00",
+      "Full",
+      "Save bill",
+      "Hold bill"
+    ],
+    "Fields": [
+      "Bill discount (₹)",
+      "Discount %",
+      "Apply the customer's membership",
+      "Customer is from another state (charge IGST)",
+      "Search: Barcode, then Enter",
+      "Search: Coupon code",
+      "Search: Redeem points",
+      "Search: Ref. no.",
+      "Search: Customer wallet",
+      "Search: Card code",
+      "Search: Name for held bill"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Billing_History",
+    "Role": "Owner",
+    "Url": "/Billing/History",
+    "Title": "Invoices",
+    "Headings": [],
+    "Buttons": [
+      "Filter"
+    ],
+    "Fields": [
+      "Number, name or mobile",
+      "Status",
+      "From",
+      "To",
+      "Unpaid only",
+      "INVOICE",
+      "CUSTOMER",
+      "TOTAL",
+      "BALANCE",
+      "STATUS"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Customers",
+    "Role": "Owner",
+    "Url": "/Customers",
+    "Title": "Customers",
+    "Headings": [
+      "Add customer"
+    ],
+    "Buttons": [
+      "Export to Excel",
+      "Find duplicates",
+      "Old khata and udhar",
+      "Import",
+      "Apply filters",
+      "Clear",
+      "‹",
+      "1",
+      "2",
+      "›",
+      "Save"
+    ],
+    "Fields": [
+      "Owes money",
+      "Agreed to offers",
+      "CUSTOMER",
+      "POINTS",
+      "Name",
+      "Mobile",
+      "Email",
+      "Date of birth",
+      "Anniversary",
+      "Gender",
+      "Group",
+      "Tags (comma separated)",
+      "Address",
+      "Allergy and safety notes",
+      "Preferences",
+      "Private notes (owner only)",
+      "Referred by (their code or mobile)",
+      "Agrees to marketing messages",
+      "SMS",
+      "WhatsApp",
+      "Search: Search name, mobile, tag or group",
+      "Search: Search this table"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Customers_History_1",
+    "Role": "Owner",
+    "Url": "/Customers/History/1",
+    "Title": "Neha Kulkarni",
+    "Headings": [
+      "Memberships and packages",
+      "Points history",
+      "Visits and appointments",
+      "Purchases",
+      "Payments",
+      "Feedback and reviews"
+    ],
+    "Buttons": [
+      "Save photo",
+      "Add feedback",
+      "Set online access"
+    ],
+    "Fields": [
+      "Search: What did the customer say?",
+      "Search: Online booking password"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Customers_Duplicates",
+    "Role": "Owner",
+    "Url": "/Customers/Duplicates",
+    "Title": "Duplicate customers",
+    "Headings": [],
+    "Buttons": [],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Services",
+    "Role": "Owner",
+    "Url": "/Owner/Services",
+    "Title": "Services",
+    "Headings": [
+      "Add service",
+      "Combo: made of other services"
+    ],
+    "Buttons": [
+      "Categories and gallery",
+      "Save"
+    ],
+    "Fields": [
+      "SERVICE",
+      "TIME",
+      "PRICE",
+      "Name",
+      "Category",
+      "Description",
+      "For",
+      "Minutes",
+      "Customers usually come back after (days, optional)",
+      "Price (₹)",
+      "GST %",
+      "Discount %",
+      "Bonus points",
+      "Picture",
+      "Available"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Catalogue",
+    "Role": "Owner",
+    "Url": "/Owner/Catalogue",
+    "Title": "Categories and gallery",
+    "Headings": [
+      "Service categories",
+      "Product categories",
+      "Expense categories",
+      "Booking page gallery"
+    ],
+    "Buttons": [
+      "Add",
+      "Upload"
+    ],
+    "Fields": [
+      "Search: New category"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Catalogue_Labels",
+    "Role": "Owner",
+    "Url": "/Owner/Catalogue/Labels",
+    "Title": "Product labels",
+    "Headings": [],
+    "Buttons": [
+      "‹ Inventory",
+      "Print"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Products",
+    "Role": "Owner",
+    "Url": "/Owner/Products",
+    "Title": "Inventory",
+    "Headings": [
+      "Add product",
+      "Add or remove stock",
+      "Transfer between branches",
+      "Damaged, expired or used"
+    ],
+    "Buttons": [
+      "Purchases",
+      "Suppliers",
+      "Stock ledger",
+      "Stock count and use",
+      "Print labels",
+      "Save",
+      "Update stock",
+      "Transfer",
+      "Remove stock"
+    ],
+    "Fields": [
+      "PRODUCT",
+      "PRICE",
+      "STOCK BY BRANCH",
+      "Name",
+      "SKU",
+      "Barcode",
+      "Purchase price",
+      "Selling price",
+      "GST %",
+      "Low stock level",
+      "Unit (ml, gram, piece)",
+      "Units in one pack",
+      "Category",
+      "Maximum stock",
+      "Opening stock",
+      "Held at",
+      "Picture",
+      "Available",
+      "Branch",
+      "Product",
+      "Quantity (use a minus sign to remove)",
+      "Reason",
+      "From",
+      "To",
+      "Quantity",
+      "Quantity (packs)",
+      "Search: Note"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Stock",
+    "Role": "Owner",
+    "Url": "/Owner/Stock",
+    "Title": "Stock ledger",
+    "Headings": [],
+    "Buttons": [],
+    "Fields": [
+      "WHEN",
+      "PRODUCT",
+      "BRANCH",
+      "TYPE",
+      "QUANTITY",
+      "REFERENCE"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Stock_Count",
+    "Role": "Owner",
+    "Url": "/Owner/Stock/Count",
+    "Title": "Stock count and use",
+    "Headings": [
+      "Stock count",
+      "Record use or wastage"
+    ],
+    "Buttons": [
+      "Show",
+      "Save count",
+      "Record"
+    ],
+    "Fields": [
+      "Product",
+      "Quantity (packs)",
+      "Kind",
+      "Service",
+      "Staff",
+      "Search: Counted",
+      "Search: Note"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Suppliers",
+    "Role": "Owner",
+    "Url": "/Owner/Suppliers",
+    "Title": "Suppliers",
+    "Headings": [
+      "Add supplier"
+    ],
+    "Buttons": [
+      "Save"
+    ],
+    "Fields": [
+      "SUPPLIER",
+      "YOU OWE",
+      "Name",
+      "Phone",
+      "Email",
+      "GSTIN",
+      "Address",
+      "Active"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Purchases",
+    "Role": "Owner",
+    "Url": "/Owner/Purchases",
+    "Title": "Purchases",
+    "Headings": [
+      "New purchase order"
+    ],
+    "Buttons": [
+      "Save order"
+    ],
+    "Fields": [
+      "PURCHASE",
+      "SUPPLIER",
+      "TOTAL",
+      "BALANCE",
+      "STATUS",
+      "Branch",
+      "Supplier",
+      "Supplier bill number",
+      "Discount ₹",
+      "PRODUCT",
+      "QUANTITY",
+      "COST EACH",
+      "GST %",
+      "BATCH",
+      "EXPIRY"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Staff",
+    "Role": "Owner",
+    "Url": "/Owner/Staff",
+    "Title": "Staff",
+    "Headings": [
+      "Reset a staff password",
+      "Shift and salary",
+      "Add staff member"
+    ],
+    "Buttons": [
+      "Attendance and shifts",
+      "Commission and roles",
+      "Leave and holidays",
+      "Payroll",
+      "Save",
+      "Reset",
+      "Add staff member"
+    ],
+    "Fields": [
+      "Commission %",
+      "appointments",
+      "billing",
+      "customers",
+      "services",
+      "inventory",
+      "attendance",
+      "reports",
+      "accounts",
+      "Active",
+      "Start",
+      "End",
+      "Weekly off",
+      "Salary type",
+      "Amount",
+      "Allowance",
+      "Target",
+      "Incentive",
+      "Full name",
+      "Login email",
+      "Temporary password",
+      "Designation",
+      "Mobile",
+      "Branch",
+      "Service commission %",
+      "Role (optional)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Team",
+    "Role": "Owner",
+    "Url": "/Owner/Team",
+    "Title": "Commission and roles",
+    "Headings": [
+      "Commission rules",
+      "Revenue levels",
+      "Your own roles"
+    ],
+    "Buttons": [
+      "Add rule",
+      "Add",
+      "Save role"
+    ],
+    "Fields": [
+      "STAFF",
+      "ON",
+      "PERCENT",
+      "FIXED PER UNIT",
+      "Staff",
+      "For",
+      "Service",
+      "Product",
+      "Percent",
+      "Fixed",
+      "appointments",
+      "billing",
+      "customers",
+      "services",
+      "inventory",
+      "attendance",
+      "reports",
+      "accounts",
+      "Search: Revenue",
+      "Search: %",
+      "Search: Role name"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Team_Profile_1",
+    "Role": "Owner",
+    "Url": "/Owner/Team/Profile/1",
+    "Title": "Asha Patil",
+    "Headings": [
+      "Profile",
+      "Documents",
+      "Last six months",
+      "Salary history",
+      "Activity"
+    ],
+    "Buttons": [
+      "Save profile",
+      "Upload"
+    ],
+    "Fields": [
+      "Staff code",
+      "Personal email",
+      "Joined on",
+      "Left on (resigned)",
+      "Address",
+      "Emergency contact",
+      "Usual shift",
+      "Skills",
+      "Photo",
+      "Beard Trim",
+      "Bridal Makeup",
+      "Facial",
+      "Hair Colour",
+      "Hair Spa",
+      "Haircut",
+      "Manicure",
+      "Pedicure",
+      "MONTH",
+      "SERVICES",
+      "REVENUE",
+      "COMMISSION"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Attendance",
+    "Role": "Owner",
+    "Url": "/Owner/Attendance",
+    "Title": "Attendance",
+    "Headings": [
+      "Wednesday, 16 December",
+      "Enter or correct attendance"
+    ],
+    "Buttons": [
+      "Show",
+      "Month view",
+      "Shifts",
+      "Leave",
+      "Save"
+    ],
+    "Fields": [
+      "STAFF",
+      "IN",
+      "OUT",
+      "BREAK",
+      "LATE",
+      "EARLY",
+      "OVERTIME",
+      "STATUS",
+      "Staff",
+      "In",
+      "Out",
+      "Break (min)",
+      "Reason"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Attendance_Month",
+    "Role": "Owner",
+    "Url": "/Owner/Attendance/Month",
+    "Title": "Attendance, December 2026",
+    "Headings": [],
+    "Buttons": [
+      "‹ Nov",
+      "Jan ›",
+      "Day view"
+    ],
+    "Fields": [
+      "STAFF",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "DAYS",
+      "LATE"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Attendance_Shifts",
+    "Role": "Owner",
+    "Url": "/Owner/Attendance/Shifts",
+    "Title": "Shifts",
+    "Headings": [
+      "Shift master",
+      "Upcoming assignments"
+    ],
+    "Buttons": [
+      "Add"
+    ],
+    "Fields": [
+      "New shift",
+      "Start",
+      "End",
+      "Break (min)",
+      "Grace (min)",
+      "STAFF",
+      "SHIFT",
+      "FROM",
+      "TO"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Leave",
+    "Role": "Owner",
+    "Url": "/Owner/Leave",
+    "Title": "Leave and holidays",
+    "Headings": [
+      "Leave requests",
+      "Holidays",
+      "Yearly leave and overtime"
+    ],
+    "Buttons": [
+      "Add",
+      "Save"
+    ],
+    "Fields": [
+      "STAFF",
+      "DATES",
+      "TYPE",
+      "STATUS",
+      "Casual days",
+      "Sick days",
+      "Paid days",
+      "Overtime ₹ per hour beyond the shift",
+      "Search: Holiday name"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Payroll",
+    "Role": "Owner",
+    "Url": "/Owner/Payroll",
+    "Title": "Payroll",
+    "Headings": [
+      "Salary advance"
+    ],
+    "Buttons": [
+      "Show",
+      "Generate payslips for 12/2026",
+      "Save",
+      "Approve",
+      "Remove",
+      "Record"
+    ],
+    "Fields": [
+      "STAFF",
+      "COMMISSION",
+      "NET",
+      "STATUS",
+      "BONUS / DEDUCTION"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Offers",
+    "Role": "Owner",
+    "Url": "/Owner/Offers",
+    "Title": "Memberships and offers",
+    "Headings": [
+      "Membership plans and packages",
+      "Coupons",
+      "Customer memberships",
+      "Loyalty points"
+    ],
+    "Buttons": [
+      "Stop selling",
+      "Add plan",
+      "Add coupon",
+      "Save"
+    ],
+    "Fields": [
+      "Price",
+      "GST %",
+      "Valid days",
+      "Package service",
+      "Sessions",
+      "Discount %",
+      "% off",
+      "or ₹ off",
+      "Minimum bill",
+      "From",
+      "To",
+      "CUSTOMER",
+      "PLAN",
+      "VALID TILL",
+      "SESSIONS LEFT",
+      "STATUS",
+      "Points earned for every ₹100 billed",
+      "Points expire after (months, 0 = never)",
+      "Birthday points",
+      "Referral reward (to the person who referred)",
+      "Welcome reward (to the new customer)",
+      "Value of one point (₹, 0 to switch off redemption)",
+      "Minimum points to redeem",
+      "Search: Plan name",
+      "Search: ∞",
+      "Search: Code",
+      "Search: Max uses"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Marketing",
+    "Role": "Owner",
+    "Url": "/Owner/Marketing",
+    "Title": "Marketing",
+    "Headings": [
+      "New campaign",
+      "Templates",
+      "Automatic messages",
+      "Message history"
+    ],
+    "Buttons": [
+      "Queue messages",
+      "Save template",
+      "Send greetings automatically",
+      "Send payment reminders"
+    ],
+    "Fields": [
+      "To (opted-in only)",
+      "Channel",
+      "Template",
+      "Send at (empty = now)",
+      "WHEN",
+      "TO",
+      "MESSAGE",
+      "STATUS",
+      "Search: Hello {name}, ... (leave empty to use the template)",
+      "Search: Template name, e.g. Diwali offer",
+      "Search: Hello {name}, ..."
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Accounts",
+    "Role": "Owner",
+    "Url": "/Owner/Accounts",
+    "Title": "Expenses and cash",
+    "Headings": [
+      "Today's cash register",
+      "Expenses, December 2026 · ₹0.00",
+      "New expense"
+    ],
+    "Buttons": [
+      "Show",
+      "Open register",
+      "Add last month's monthly expenses",
+      "Save expense"
+    ],
+    "Fields": [
+      "DATE",
+      "CATEGORY",
+      "MODE",
+      "AMOUNT",
+      "Bill or receipt (PDF or picture)",
+      "Repeats every month",
+      "Search: Opening cash",
+      "Search: Category, e.g. Rent",
+      "Search: Amount",
+      "Search: Note"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reports",
+    "Role": "Owner",
+    "Url": "/Owner/Reports",
+    "Title": "Reports",
+    "Headings": [],
+    "Buttons": [
+      "Show report",
+      "Today",
+      "Last 7 days",
+      "This month",
+      "Last month",
+      "This year"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "Branch"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Branches",
+    "Role": "Owner",
+    "Url": "/Owner/Branches",
+    "Title": "Branches",
+    "Headings": [
+      "Add branch"
+    ],
+    "Buttons": [
+      "Save"
+    ],
+    "Fields": [
+      "BRANCH",
+      "HOURS",
+      "Name",
+      "Address",
+      "Phone",
+      "Email",
+      "Manager",
+      "Open for business",
+      "Opens at",
+      "Closes at"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Theme",
+    "Role": "Owner",
+    "Url": "/Owner/Theme",
+    "Title": "Theme",
+    "Headings": [
+      "Presets",
+      "Preview"
+    ],
+    "Buttons": [
+      "Lavender Premium",
+      "Premium Black and Gold",
+      "Emerald Green",
+      "Royal Blue",
+      "Luxury Purple",
+      "Rose Pink",
+      "Minimal White",
+      "Dark Professional",
+      "Button",
+      "Save theme",
+      "Reset to default"
+    ],
+    "Fields": [
+      "Brand name",
+      "Logo (PNG, JPG, WEBP)",
+      "Favicon (PNG or ICO)",
+      "Primary",
+      "Secondary",
+      "Accent",
+      "Sidebar",
+      "Header",
+      "Background",
+      "Text",
+      "Button",
+      "Button text",
+      "Font",
+      "Font size",
+      "Corner radius",
+      "Mode",
+      "Sign-in page message"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Settings",
+    "Role": "Owner",
+    "Url": "/Owner/Settings",
+    "Title": "Settings",
+    "Headings": [
+      "Salon profile",
+      "Online booking",
+      "Region and language",
+      "Invoices and payments",
+      "Loyalty, leave and overtime rules",
+      "Notifications"
+    ],
+    "Buttons": [
+      "Activity log",
+      "Download all salon data",
+      "Two-step sign-in",
+      "Open booking page",
+      "Your branded sign-in page",
+      "Allow for 24 hours",
+      "Switch off",
+      "Save settings"
+    ],
+    "Fields": [
+      "Salon name",
+      "Phone",
+      "Email",
+      "Address",
+      "GSTIN",
+      "My prices already include GST",
+      "About the salon (booking page)",
+      "Text at the bottom of invoices",
+      "Cancellation policy and terms",
+      "Privacy policy",
+      "Customers can book online",
+      "Days ahead they can book",
+      "Hours' notice to cancel",
+      "Advance ₹ (needs Razorpay)",
+      "No-show fee ₹ (0 for none)",
+      "City (for the Discover page)",
+      "List my salon on the public Discover page (needs online booking on)",
+      "Also charge it when a booking is cancelled inside the notice period",
+      "Language",
+      "Currency",
+      "Time zone",
+      "Date format",
+      "Time",
+      "Invoice prefix",
+      "Financial year starts in month",
+      "Print layout",
+      "Put the financial year in invoice numbers",
+      "Cash",
+      "Upi",
+      "Card",
+      "BankTransfer",
+      "Online",
+      "Value of one point",
+      "Minimum points to use"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Settings_Audit",
+    "Role": "Owner",
+    "Url": "/Owner/Settings/Audit",
+    "Title": "Activity log",
+    "Headings": [],
+    "Buttons": [],
+    "Fields": [
+      "WHEN",
+      "WHO",
+      "ACTION",
+      "DETAILS"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Subscription",
+    "Role": "Owner",
+    "Url": "/Owner/Subscription",
+    "Title": "Subscription",
+    "Headings": [
+      "Current plan",
+      "Invoices",
+      "History",
+      "Auto-renewal"
+    ],
+    "Buttons": [
+      "Cancel renewal",
+      "Choose",
+      "Renew",
+      "Turn on"
+    ],
+    "Fields": [
+      "DATE",
+      "PLAN",
+      "TOTAL",
+      "STATUS",
+      "FROM",
+      "TO",
+      "PAID",
+      "Search: Coupon code"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Notifications",
+    "Role": "Owner",
+    "Url": "/Notifications",
+    "Title": "Notifications",
+    "Headings": [],
+    "Buttons": [
+      "Mark all as read",
+      "Choose what I get"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Support",
+    "Role": "Owner",
+    "Url": "/Support",
+    "Title": "Support",
+    "Headings": [
+      "New ticket",
+      "Quick help",
+      "How do I bill an appointment?",
+      "Stock is wrong. What should I do?",
+      "How is salary worked out?"
+    ],
+    "Buttons": [
+      "Send",
+      "Open the help centre"
+    ],
+    "Fields": [
+      "TICKET",
+      "PRIORITY",
+      "STATUS",
+      "Search: Subject",
+      "Search: What happened?"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Support_Help",
+    "Role": "Owner",
+    "Url": "/Support/Help",
+    "Title": "Help centre",
+    "Headings": [
+      "Help centre: how to do everything",
+      "GETTING STARTED",
+      "What should I do first after signing in?",
+      "How do I change the language of the application?",
+      "How do I add a second branch?",
+      "APPOINTMENTS",
+      "How do I book an appointment for a customer?",
+      "A customer did not come. What do I do?",
+      "What is the waiting list and how do no-show fees work?",
+      "BILLING",
+      "How do I bill a customer?",
+      "How do I see what a customer owes?",
+      "How do I collect udhar from a customer with many unpaid bills?",
+      "How do I bring in my old paper khata?"
+    ],
+    "Buttons": [
+      "Salon owner",
+      "Staff member",
+      "Customer",
+      "Platform admin",
+      "Ask support a question"
+    ],
+    "Fields": [
+      "Search: Search the questions"
+    ],
+    "Tabs": [
+      "Salon owner",
+      "Staff member",
+      "Customer",
+      "Platform admin"
+    ],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Waitlist",
+    "Role": "Owner",
+    "Url": "/Waitlist",
+    "Title": "Waiting list",
+    "Headings": [
+      "Add to the waiting list"
+    ],
+    "Buttons": [
+      "Show",
+      "Waiting now",
+      "With recent history",
+      "Add to the list"
+    ],
+    "Fields": [
+      "CUSTOMER",
+      "WANTS",
+      "FREE TIMES THAT FIT",
+      "Customer",
+      "Service",
+      "Staff (optional)",
+      "Day",
+      "From",
+      "Until",
+      "Note (optional)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_NoShowFees",
+    "Role": "Owner",
+    "Url": "/NoShowFees",
+    "Title": "Deposits and no-show fees",
+    "Headings": [
+      "Fees charged",
+      "Take a deposit"
+    ],
+    "Buttons": [
+      "Take deposit"
+    ],
+    "Fields": [
+      "CUSTOMER",
+      "WHY",
+      "FEE",
+      "PAID FROM",
+      "Booking",
+      "Amount (₹)",
+      "Paid by"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_GiftCards",
+    "Role": "Owner",
+    "Url": "/GiftCards",
+    "Title": "Gift cards",
+    "Headings": [
+      "Check a card",
+      "Sell a gift card"
+    ],
+    "Buttons": [
+      "Check",
+      "Active",
+      "Used up",
+      "Expired",
+      "Cancelled",
+      "All",
+      "Sell and show the card"
+    ],
+    "Fields": [
+      "CODE",
+      "FOR",
+      "BALANCE",
+      "VALUE",
+      "STATUS",
+      "EXPIRES",
+      "Branch",
+      "Value (₹)",
+      "Paid by",
+      "For (name, optional)",
+      "Mobile (optional)",
+      "Valid until (optional)",
+      "Note (optional)",
+      "Search: Gift card code"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Consents",
+    "Role": "Owner",
+    "Url": "/Consents",
+    "Title": "Consent forms",
+    "Headings": [
+      "Send a form",
+      "Your forms",
+      "Add a form"
+    ],
+    "Buttons": [
+      "All",
+      "Waiting",
+      "Signed",
+      "Create the link",
+      "Save form"
+    ],
+    "Fields": [
+      "CUSTOMER",
+      "FORM",
+      "STATUS",
+      "SENT",
+      "Customer",
+      "Form",
+      "Title",
+      "What the customer must read",
+      "Questions (one per line, answered Yes or No)",
+      "Switched on"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Rebook",
+    "Role": "Owner",
+    "Url": "/Rebook",
+    "Title": "Due to come back",
+    "Headings": [],
+    "Buttons": [
+      "Save"
+    ],
+    "Fields": [
+      "CUSTOMER",
+      "SERVICE",
+      "LAST VISIT",
+      "USUALLY EVERY"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Customers_Ledger_1",
+    "Role": "Owner",
+    "Url": "/Customers/Ledger/1",
+    "Title": "Ledger: Neha Kulkarni",
+    "Headings": [
+      "Account statement",
+      "Receive payment",
+      "Wallet: ₹0.00",
+      "Credit limit"
+    ],
+    "Buttons": [
+      "Print",
+      "Add to wallet",
+      "Save limit"
+    ],
+    "Fields": [
+      "DATE",
+      "DETAILS",
+      "DEBIT",
+      "CREDIT",
+      "BALANCE",
+      "Search: Amount",
+      "Search: No limit"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Khata",
+    "Role": "Owner",
+    "Url": "/Owner/Khata",
+    "Title": "Old khata and udhar",
+    "Headings": [
+      "1. Photo of a page",
+      "2. Excel sheet",
+      "3. Type it in",
+      "Pages"
+    ],
+    "Buttons": [
+      "Read the page",
+      "Load the sheet",
+      "Start typing"
+    ],
+    "Fields": [
+      "Page name (optional)",
+      "PAGE",
+      "FROM",
+      "LINES",
+      "POSTED",
+      "STATUS",
+      "ADDED",
+      "Search: Khata 2025, page 12",
+      "Search: Typed khata list",
+      "Search: Khata page 3"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reviews",
+    "Role": "Owner",
+    "Url": "/Owner/Reviews",
+    "Title": "Reviews",
+    "Headings": [
+      "Ask customers to rate",
+      "Links not used yet"
+    ],
+    "Buttons": [
+      "All",
+      "5 ★ (0)",
+      "4 ★ (0)",
+      "3 ★ (0)",
+      "2 ★ (0)",
+      "1 ★ (0)",
+      "Make links for last week's visits",
+      "Save"
+    ],
+    "Fields": [
+      "Send the link automatically two hours after each visit",
+      "Google review link (optional)",
+      "Search: https://g.page/r/..."
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Insights",
+    "Role": "Owner",
+    "Url": "/Owner/Insights",
+    "Title": "Smart suggestions",
+    "Headings": [],
+    "Buttons": [],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Accounting",
+    "Role": "Owner",
+    "Url": "/Owner/Accounting",
+    "Title": "Accounting export",
+    "Headings": [],
+    "Buttons": [
+      "Download CSV"
+    ],
+    "Fields": [
+      "From",
+      "To",
+      "Format"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Storefront_tab_settings",
+    "Role": "Owner",
+    "Url": "/Owner/Storefront?tab=settings",
+    "Title": "Online store",
+    "Headings": [
+      "Customer shop"
+    ],
+    "Buttons": [
+      "Products",
+      "Services",
+      "Hairstyles",
+      "Branches and location",
+      "Home banners",
+      "Open the shop",
+      "Save"
+    ],
+    "Fields": [
+      "Open the shop to customers"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Storefront_tab_products",
+    "Role": "Owner",
+    "Url": "/Owner/Storefront?tab=products",
+    "Title": "Online store",
+    "Headings": [
+      "Argan Shampoo 250ml ₹400 · Online",
+      "Keratin Conditioner 250ml ₹480 · Online Featured",
+      "Vitamin C Face Serum ₹790 · Online"
+    ],
+    "Buttons": [
+      "Products",
+      "Services",
+      "Hairstyles",
+      "Branches and location",
+      "Home banners",
+      "Open the shop",
+      "Save product"
+    ],
+    "Fields": [
+      "Description for customers",
+      "Show on the customer shop",
+      "Featured (shown first)",
+      "Kothrud",
+      "Kothrud Annex",
+      "Drop pictures here or click to choose (JPG, PNG or WEBP, up to 10 MB)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Storefront_tab_services",
+    "Role": "Owner",
+    "Url": "/Owner/Storefront?tab=services",
+    "Title": "Online store",
+    "Headings": [
+      "Beard Trim Grooming · ₹150",
+      "Hair Colour Hair · ₹2500",
+      "Hair Spa Hair · ₹1200",
+      "Haircut Hair · ₹300 Featured",
+      "Bridal Makeup Makeup · ₹15000",
+      "Manicure Nails · ₹600",
+      "Pedicure Nails · ₹700",
+      "Facial Skin · ₹900"
+    ],
+    "Buttons": [
+      "Products",
+      "Services",
+      "Hairstyles",
+      "Branches and location",
+      "Home banners",
+      "Open the shop"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Storefront_tab_styles",
+    "Role": "Owner",
+    "Url": "/Owner/Storefront?tab=styles",
+    "Title": "Online store",
+    "Headings": [
+      "Add a hairstyle",
+      "Layered cut Female Popular",
+      "Classic fade Male Popular Trending",
+      "Balayage colour Female Trending"
+    ],
+    "Buttons": [
+      "Products",
+      "Services",
+      "Hairstyles",
+      "Branches and location",
+      "Home banners",
+      "Open the shop"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Storefront_tab_branches",
+    "Role": "Owner",
+    "Url": "/Owner/Storefront?tab=branches",
+    "Title": "Online store",
+    "Headings": [
+      "Kothrud",
+      "Kothrud Annex"
+    ],
+    "Buttons": [
+      "Products",
+      "Services",
+      "Hairstyles",
+      "Branches and location",
+      "Home banners",
+      "Open the shop",
+      "Save"
+    ],
+    "Fields": [
+      "Latitude",
+      "Longitude",
+      "City",
+      "Area",
+      "Drop pictures here or click to choose (JPG, PNG or WEBP, up to 10 MB)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Storefront_tab_banners",
+    "Role": "Owner",
+    "Url": "/Owner/Storefront?tab=banners",
+    "Title": "Online store",
+    "Headings": [],
+    "Buttons": [
+      "Products",
+      "Services",
+      "Hairstyles",
+      "Branches and location",
+      "Home banners",
+      "Open the shop"
+    ],
+    "Fields": [
+      "Drop pictures here or click to choose (JPG, PNG or WEBP, up to 10 MB)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_ShopOrders",
+    "Role": "Owner",
+    "Url": "/ShopOrders",
+    "Title": "Shop orders",
+    "Headings": [],
+    "Buttons": [
+      "To handle",
+      "Handed over",
+      "Cancelled",
+      "All"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Catalogue_Pricing_1",
+    "Role": "Owner",
+    "Url": "/Owner/Catalogue/Pricing/1",
+    "Title": "Branch prices: Haircut",
+    "Headings": [
+      "Standard price ₹300.00"
+    ],
+    "Buttons": [
+      "Save"
+    ],
+    "Fields": [
+      "Price here (empty = standard)",
+      "Offered here"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Stock_Materials_1",
+    "Role": "Owner",
+    "Url": "/Owner/Stock/Materials/1",
+    "Title": "Materials: Haircut",
+    "Headings": [],
+    "Buttons": [
+      "Add or change"
+    ],
+    "Fields": [
+      "PRODUCT",
+      "USED EACH TIME",
+      "Search: Amount"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Account_Preferences",
+    "Role": "Owner",
+    "Url": "/Account/Preferences",
+    "Title": "What I get notified about",
+    "Headings": [],
+    "Buttons": [
+      "Save"
+    ],
+    "Fields": [
+      "Booking",
+      "Leave",
+      "Payroll",
+      "Stock",
+      "Payment",
+      "Membership",
+      "Support",
+      "Customer",
+      "Accounts",
+      "Backup",
+      "System"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Account_Sessions",
+    "Role": "Owner",
+    "Url": "/Account/Sessions",
+    "Title": "Sign-ins and devices",
+    "Headings": [
+      "Recent sign-ins"
+    ],
+    "Buttons": [
+      "Change password",
+      "Two-step sign-in",
+      "Notifications",
+      "Sign out other devices"
+    ],
+    "Fields": [
+      "WHEN",
+      "RESULT",
+      "ADDRESS",
+      "DEVICE"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Account_Password",
+    "Role": "Owner",
+    "Url": "/Account/Password",
+    "Title": "Change password",
+    "Headings": [],
+    "Buttons": [
+      "Two-step sign-in",
+      "Change password"
+    ],
+    "Fields": [
+      "Current password",
+      "New password",
+      "Repeat new password"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Security_TwoFactor",
+    "Role": "Owner",
+    "Url": "/Security/TwoFactor",
+    "Title": "Two-step sign-in",
+    "Headings": [],
+    "Buttons": [
+      "Turn on"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reports_key_sales-day",
+    "Role": "Owner",
+    "Url": "/Owner/Reports?key=sales-day",
+    "Title": "Daily sales",
+    "Headings": [
+      "Chart"
+    ],
+    "Buttons": [
+      "Show report",
+      "Today",
+      "Last 7 days",
+      "This month",
+      "Last month",
+      "This year",
+      "Line",
+      "Area",
+      "Bar",
+      "Doughnut",
+      "Excel",
+      "PDF",
+      "Print"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "Branch",
+      "PERIOD",
+      "BILLS",
+      "TAXABLE",
+      "GST",
+      "TOTAL",
+      "UNPAID",
+      "480",
+      "86.4",
+      "566.4",
+      "0",
+      "Search: Search these rows"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reports_key_services",
+    "Role": "Owner",
+    "Url": "/Owner/Reports?key=services",
+    "Title": "Service sales",
+    "Headings": [],
+    "Buttons": [
+      "Show report",
+      "Today",
+      "Last 7 days",
+      "This month",
+      "Last month",
+      "This year",
+      "Excel",
+      "PDF",
+      "Print"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "Branch",
+      "ITEM",
+      "QUANTITY",
+      "TAXABLE",
+      "GST",
+      "TOTAL",
+      "Search: Search these rows"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reports_key_products",
+    "Role": "Owner",
+    "Url": "/Owner/Reports?key=products",
+    "Title": "Product sales",
+    "Headings": [
+      "Chart"
+    ],
+    "Buttons": [
+      "Show report",
+      "Today",
+      "Last 7 days",
+      "This month",
+      "Last month",
+      "This year",
+      "Line",
+      "Area",
+      "Bar",
+      "Doughnut",
+      "Excel",
+      "PDF",
+      "Print"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "Branch",
+      "ITEM",
+      "QUANTITY",
+      "TAXABLE",
+      "GST",
+      "TOTAL",
+      "1",
+      "480",
+      "86.4",
+      "566.4",
+      "Search: Search these rows"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reports_key_payments",
+    "Role": "Owner",
+    "Url": "/Owner/Reports?key=payments",
+    "Title": "Payment modes",
+    "Headings": [
+      "Chart"
+    ],
+    "Buttons": [
+      "Show report",
+      "Today",
+      "Last 7 days",
+      "This month",
+      "Last month",
+      "This year",
+      "Line",
+      "Area",
+      "Bar",
+      "Doughnut",
+      "Excel",
+      "PDF",
+      "Print"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "Branch",
+      "MODE",
+      "RECEIVED",
+      "REFUNDED",
+      "NET",
+      "566.4",
+      "0",
+      "Search: Search these rows"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reports_key_gst",
+    "Role": "Owner",
+    "Url": "/Owner/Reports?key=gst",
+    "Title": "GST summary",
+    "Headings": [
+      "Chart"
+    ],
+    "Buttons": [
+      "Show report",
+      "Today",
+      "Last 7 days",
+      "This month",
+      "Last month",
+      "This year",
+      "Line",
+      "Area",
+      "Bar",
+      "Doughnut",
+      "Excel",
+      "PDF",
+      "Print"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "Branch",
+      "GST RATE %",
+      "TAXABLE VALUE",
+      "CGST",
+      "SGST",
+      "IGST",
+      "TOTAL TAX",
+      "480",
+      "43.2",
+      "0",
+      "86.4",
+      "Search: Search these rows"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reports_key_branchcompare",
+    "Role": "Owner",
+    "Url": "/Owner/Reports?key=branchcompare",
+    "Title": "Branch comparison",
+    "Headings": [
+      "Chart"
+    ],
+    "Buttons": [
+      "Show report",
+      "Today",
+      "Last 7 days",
+      "This month",
+      "Last month",
+      "This year",
+      "Line",
+      "Area",
+      "Bar",
+      "Doughnut",
+      "Excel",
+      "PDF",
+      "Print"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "Branch",
+      "BRANCH",
+      "SALES",
+      "BILLS",
+      "AVERAGE BILL",
+      "BOOKINGS",
+      "COMPLETED",
+      "NO-SHOWS",
+      "AVERAGE RATING",
+      "566.4",
+      "Search: Search these rows"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reports_key_inventory",
+    "Role": "Owner",
+    "Url": "/Owner/Reports?key=inventory",
+    "Title": "Inventory valuation",
+    "Headings": [
+      "Chart"
+    ],
+    "Buttons": [
+      "Show report",
+      "Today",
+      "Last 7 days",
+      "This month",
+      "Last month",
+      "This year",
+      "Line",
+      "Area",
+      "Bar",
+      "Doughnut",
+      "Excel",
+      "PDF",
+      "Print"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "Branch",
+      "PRODUCT",
+      "SKU",
+      "BRANCH",
+      "QUANTITY",
+      "AVERAGE COST",
+      "VALUE",
+      "42",
+      "1160",
+      "10600",
+      "Search: Search these rows"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Owner_Reports_key_aging",
+    "Role": "Owner",
+    "Url": "/Owner/Reports?key=aging",
+    "Title": "Customer dues by age",
+    "Headings": [],
+    "Buttons": [
+      "Show report",
+      "Today",
+      "Last 7 days",
+      "This month",
+      "Last month",
+      "This year",
+      "Excel",
+      "PDF",
+      "Print"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "Branch",
+      "CUSTOMER",
+      "MOBILE",
+      "UP TO 30 DAYS",
+      "31 TO 60 DAYS",
+      "61 TO 90 DAYS",
+      "OVER 90 DAYS",
+      "TOTAL OWED",
+      "Search: Search these rows"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Owner_Billing_item_added",
+    "Role": "Owner",
+    "Url": "/Billing (item added)",
+    "Title": "Billing",
+    "Headings": [
+      "Services",
+      "Products",
+      "Memberships",
+      "Bill",
+      "Payment"
+    ],
+    "Buttons": [
+      "Switch branch",
+      "Scan",
+      "Beard Trim ₹150.00",
+      "Bridal Makeup ₹15,000.00",
+      "Facial ₹900.00",
+      "Hair Colour ₹2,500.00",
+      "Hair Spa ₹1,200.00",
+      "Haircut ₹300.00",
+      "Manicure ₹600.00",
+      "Pedicure ₹700.00",
+      "Argan Shampoo 250ml ₹400.00",
+      "Keratin Conditioner 250ml ₹480.00",
+      "Vitamin C Face Serum ₹790.00",
+      "Gold 20% off ₹4,000.00",
+      "Silver 10% off ₹1,500.00",
+      "Remove",
+      "Full",
+      "Save bill",
+      "Hold bill"
+    ],
+    "Fields": [
+      "Qty",
+      "Discount ₹",
+      "Staff",
+      "Bill discount (₹)",
+      "Discount %",
+      "Apply the customer's membership",
+      "Customer is from another state (charge IGST)",
+      "Search: Barcode, then Enter",
+      "Search: Coupon code",
+      "Search: Redeem points",
+      "Search: Ref. no.",
+      "Search: Customer wallet",
+      "Search: Card code",
+      "Search: Name for held bill"
+    ],
+    "Tabs": [],
+    "Note": "A service added to the bill."
+  },
+  {
+    "Key": "Owner_Appointments_new",
+    "Role": "Owner",
+    "Url": "/Appointments (new)",
+    "Title": "Appointments",
+    "Headings": [
+      "Waiting now",
+      "Wednesday, 16 December",
+      "New appointment"
+    ],
+    "Buttons": [
+      "New appointment",
+      "Walk-in",
+      "‹",
+      "›",
+      "Show",
+      "Bill",
+      "CheckedIn",
+      "InProgress",
+      "Cancelled",
+      "NoShow",
+      "Move",
+      "Book"
+    ],
+    "Fields": [
+      "Branch",
+      "Customer",
+      "Staff",
+      "Date and time",
+      "Beard Trim (20 min)",
+      "Bridal Makeup (180 min)",
+      "Facial (60 min)",
+      "Hair Colour (90 min)",
+      "Hair Spa (60 min)",
+      "Haircut (30 min)",
+      "Manicure (45 min)",
+      "Pedicure (45 min)",
+      "Search: Notes"
+    ],
+    "Tabs": [],
+    "Note": "The new appointment form."
+  },
+  {
+    "Key": "Staff_Employee_Dashboard",
+    "Role": "Staff",
+    "Url": "/Employee/Dashboard",
+    "Title": "My day",
+    "Headings": [
+      "My appointments",
+      "Leave"
+    ],
+    "Buttons": [
+      "Check in",
+      "Start",
+      "Apply"
+    ],
+    "Fields": [
+      "Type",
+      "From",
+      "To",
+      "Reason"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Staff_Employee_Dashboard_Attendance",
+    "Role": "Staff",
+    "Url": "/Employee/Dashboard/Attendance",
+    "Title": "My attendance",
+    "Headings": [
+      "December 2026"
+    ],
+    "Buttons": [
+      "‹ Nov",
+      "Jan ›"
+    ],
+    "Fields": [
+      "DATE",
+      "IN",
+      "OUT",
+      "BREAK",
+      "LATE",
+      "STATUS"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Staff_Employee_Dashboard_Pay",
+    "Role": "Staff",
+    "Url": "/Employee/Dashboard/Pay",
+    "Title": "My salary",
+    "Headings": [
+      "My payslips",
+      "My performance"
+    ],
+    "Buttons": [],
+    "Fields": [
+      "MONTH",
+      "SERVICES",
+      "REVENUE",
+      "COMMISSION"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Staff_Employee_Dashboard_Profile",
+    "Role": "Staff",
+    "Url": "/Employee/Dashboard/Profile",
+    "Title": "My profile",
+    "Headings": [
+      "Asha Patil"
+    ],
+    "Buttons": [
+      "Change password",
+      "Two-step sign-in"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Staff_Support_Help",
+    "Role": "Staff",
+    "Url": "/Support/Help",
+    "Title": "Help centre",
+    "Headings": [
+      "Help centre: how to do everything",
+      "MY WORK",
+      "How do I sign in?",
+      "Where do I see my appointments for today?",
+      "How do I mark my attendance?",
+      "How do I ask for leave?",
+      "Where do I see my salary and payslips?",
+      "What can I see and do at the billing counter?",
+      "MY ACCOUNT",
+      "I forgot my password. What now?",
+      "How do I change the language?"
+    ],
+    "Buttons": [
+      "Salon owner",
+      "Staff member",
+      "Customer",
+      "Platform admin",
+      "Ask support a question"
+    ],
+    "Fields": [
+      "Search: Search the questions"
+    ],
+    "Tabs": [
+      "Salon owner",
+      "Staff member",
+      "Customer",
+      "Platform admin"
+    ],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_Dashboard",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/Dashboard",
+    "Title": "Platform dashboard",
+    "Headings": [
+      "Revenue",
+      "Salon growth",
+      "Renewals in 30 days",
+      "Recent activity",
+      "Newest salons"
+    ],
+    "Buttons": [],
+    "Fields": [
+      "SALON",
+      "PLAN",
+      "ENDS",
+      "WHEN",
+      "ACTION",
+      "DETAILS",
+      "SUBSCRIPTION"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_Salons",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/Salons",
+    "Title": "Salons",
+    "Headings": [],
+    "Buttons": [
+      "Register salon",
+      "Apply",
+      "Suspend"
+    ],
+    "Fields": [
+      "SALON",
+      "STATUS",
+      "PLAN",
+      "SUBSCRIPTION",
+      "RECORD A RENEWAL OR PLAN CHANGE"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_Salons_Create",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/Salons/Create",
+    "Title": "Register salon",
+    "Headings": [],
+    "Buttons": [
+      "Register salon"
+    ],
+    "Fields": [
+      "Salon name",
+      "Web address",
+      "Owner name",
+      "Owner email",
+      "Temporary password",
+      "First branch",
+      "Plan",
+      "Start with the free trial",
+      "Search: glow-studio"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_Plans",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/Plans",
+    "Title": "Subscription plans",
+    "Headings": [],
+    "Buttons": [
+      "New plan",
+      "Edit"
+    ],
+    "Fields": [],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_Plans_Edit",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/Plans/Edit",
+    "Title": "New plan",
+    "Headings": [
+      "Features"
+    ],
+    "Buttons": [
+      "Save plan"
+    ],
+    "Fields": [
+      "Billing cycle",
+      "Name",
+      "Code",
+      "Price",
+      "Tax %",
+      "Days (custom cycle)",
+      "Trial days",
+      "Grace days",
+      "Max branches (blank = unlimited)",
+      "Max staff (blank = unlimited)",
+      "Max customers (blank = unlimited)",
+      "Appointments a month (blank = unlimited)",
+      "Storage MB (blank = unlimited)",
+      "Display order",
+      "Description",
+      "Appointments",
+      "Billing",
+      "Inventory",
+      "Staff",
+      "Customers",
+      "Branding",
+      "OnlineBooking",
+      "Memberships",
+      "Marketing",
+      "Payroll",
+      "Reports",
+      "Active",
+      "Recommended"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_Revenue",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/Revenue",
+    "Title": "Subscription billing",
+    "Headings": [
+      "Invoices and payments",
+      "New plan coupon",
+      "Coupons"
+    ],
+    "Buttons": [
+      "Add coupon"
+    ],
+    "Fields": [
+      "DATE",
+      "SALON",
+      "PLAN",
+      "TOTAL",
+      "STATUS",
+      "Code",
+      "Percent off",
+      "Amount off",
+      "From",
+      "To",
+      "Maximum uses (blank = no limit)",
+      "CODE",
+      "DISCOUNT",
+      "VALID",
+      "USED"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_Revenue_Reconcile",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/Revenue/Reconcile",
+    "Title": "Payment reconciliation",
+    "Headings": [
+      "Needs a look"
+    ],
+    "Buttons": [],
+    "Fields": [
+      "WHEN",
+      "ORDER",
+      "FOR",
+      "AMOUNT",
+      "PROBLEM"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_PlatformReports",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/PlatformReports",
+    "Title": "Subscription revenue",
+    "Headings": [],
+    "Buttons": [
+      "Show",
+      "Excel",
+      "PDF",
+      "Print"
+    ],
+    "Fields": [
+      "Report",
+      "From",
+      "To",
+      "PAID ON",
+      "SALON",
+      "PLAN",
+      "BEFORE TAX",
+      "TAX",
+      "TOTAL"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_Config",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/Config",
+    "Title": "Gateway and messaging",
+    "Headings": [
+      "App",
+      "Razorpay",
+      "Mode",
+      "Email",
+      "WhatsApp",
+      "Sms",
+      "Backup"
+    ],
+    "Buttons": [
+      "Save settings"
+    ],
+    "Fields": [
+      "PublicUrl",
+      "AllowSignup",
+      "Mode",
+      "KeyId",
+      "KeySecret",
+      "WebhookSecret",
+      "Host",
+      "Port",
+      "From",
+      "User",
+      "Password",
+      "PhoneNumberId",
+      "AccessToken",
+      "Template",
+      "Language",
+      "Url",
+      "ApiKey",
+      "Path",
+      "Hour",
+      "Search:"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_Platform",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/Platform",
+    "Title": "Platform settings",
+    "Headings": [
+      "Announcement to all salons",
+      "Reset a salon owner's password",
+      "Default theme",
+      "Platform activity",
+      "Platform team"
+    ],
+    "Buttons": [
+      "Publish",
+      "Reset password",
+      "Save default theme",
+      "Add team member"
+    ],
+    "Fields": [
+      "Show until",
+      "Brand name",
+      "Primary",
+      "Sidebar",
+      "Background",
+      "Text",
+      "Font",
+      "Corners",
+      "Mode",
+      "WHEN",
+      "WHO",
+      "ACTION",
+      "DETAILS",
+      "Search: Title",
+      "Search: Temporary password",
+      "Search: Name",
+      "Search: Email",
+      "Search: Temporary password (10 or more)"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_System",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/System",
+    "Title": "System",
+    "Headings": [
+      "Database backups",
+      "Audit trail",
+      "Sign-in history"
+    ],
+    "Buttons": [
+      "Scheduled jobs",
+      "Back up now",
+      "Search"
+    ],
+    "Fields": [
+      "WHEN",
+      "KIND",
+      "RESULT",
+      "FILE",
+      "SALON",
+      "WHO",
+      "ACTION",
+      "DETAIL",
+      "EMAIL",
+      "ADDRESS",
+      "Search: Action, person or detail",
+      "Search: Search this table"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_Support",
+    "Role": "Admin",
+    "Url": "/Support",
+    "Title": "Support",
+    "Headings": [],
+    "Buttons": [],
+    "Fields": [
+      "TICKET",
+      "PRIORITY",
+      "STATUS"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_SuperAdmin_SupportAccess_id_1",
+    "Role": "Admin",
+    "Url": "/SuperAdmin/SupportAccess?id=1",
+    "Title": "Glow Studio",
+    "Headings": [
+      "Salon details",
+      "Subscription history",
+      "Support access"
+    ],
+    "Buttons": [
+      "Save"
+    ],
+    "Fields": [
+      "Name",
+      "GSTIN",
+      "Phone",
+      "Email",
+      "Address",
+      "PLAN",
+      "FROM",
+      "TO",
+      "PAID"
+    ],
+    "Tabs": [],
+    "Note": ""
+  },
+  {
+    "Key": "Admin_Support_Help",
+    "Role": "Admin",
+    "Url": "/Support/Help",
+    "Title": "Help centre",
+    "Headings": [
+      "Help centre: how to do everything",
+      "SALONS AND PLANS",
+      "How do I register a new salon?",
+      "How do I create or change a subscription plan?",
+      "How do I suspend or reactivate a salon?",
+      "PAYMENTS AND MESSAGES",
+      "How do I set up Razorpay, WhatsApp, SMS and email?",
+      "A salon paid but its plan is not active. What do I check?",
+      "SUPPORT AND SYSTEM",
+      "How do I answer a support ticket?",
+      "Where do I see system health and backups?"
+    ],
+    "Buttons": [
+      "Salon owner",
+      "Staff member",
+      "Customer",
+      "Platform admin",
+      "Ask support a question"
+    ],
+    "Fields": [
+      "Search: Search the questions"
+    ],
+    "Tabs": [
+      "Salon owner",
+      "Staff member",
+      "Customer",
+      "Platform admin"
+    ],
+    "Note": ""
+  }
+]

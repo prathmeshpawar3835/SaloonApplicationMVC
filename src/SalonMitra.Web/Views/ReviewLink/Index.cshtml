@@ -1,0 +1,25 @@
+@using SalonMitra.Infrastructure.Services
+@model ReviewRequest
+@{ ViewData["Title"] = "Rate your visit"; var result = ViewBag.Result as ReviewResult; }
+<div class="panel mx-auto text-center" style="max-width:520px">
+    <div class="text-muted">@ViewBag.Salon</div>
+    @if (result is not null)
+    {
+        <h1 class="h4 mt-2">Thank you!</h1>
+        <p>You gave @result.Rating @(result.Rating == 1 ? "star" : "stars"). @(result.Rating >= 4 ? "We are glad you enjoyed your visit." : "We are sorry it was not better. The salon will look into it.")</p>
+        @if (result.GoogleUrl is { } url) { <a class="btn btn-primary" href="@url" target="_blank" rel="noopener noreferrer">Share it on Google too</a> }
+    }
+    else if (Model.Status == ReviewRequestStatus.Rated) { <h1 class="h4 mt-2">Thank you!</h1><p>You have already rated this visit.</p> }
+    else
+    {
+        <h1 class="h4 mt-2">How was your visit?</h1>
+        @if (ViewBag.Error is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+        <form method="post">
+            <div class="d-flex justify-content-center gap-3 my-3 flex-wrap">
+                @for (var s = 1; s <= 5; s++) { <label class="text-center"><input type="radio" name="rating" value="@s" required /><br />@(new string('★', s))</label> }
+            </div>
+            <textarea class="form-control mb-3" name="comment" rows="3" maxlength="500" placeholder="Tell us more (optional)" aria-label="Comment"></textarea>
+            <button class="btn btn-primary">Send my rating</button>
+        </form>
+    }
+</div>

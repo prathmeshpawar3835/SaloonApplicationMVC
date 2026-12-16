@@ -1,0 +1,21 @@
+@using SalonMitra.Web.Areas.SuperAdmin.Controllers
+@model PlanInput
+@{ ViewData["Title"] = Model.Id == 0 ? "New plan" : "Edit plan"; }
+<form asp-action="Edit" method="post" class="panel">
+    <div asp-validation-summary="All" class="text-danger small"></div>
+    <input type="hidden" asp-for="Id" />
+    <div class="row g-2">
+        <div class="col-sm-6 col-lg-3"><label class="form-label">Billing cycle</label><select asp-for="Cycle" class="form-select" asp-items="Html.GetEnumSelectList<BillingCycle>()"></select></div>
+        @foreach (var name in new[] { "Name", "Code", "Price", "TaxPercent", "ValidityDays", "TrialDays", "GraceDays", "MaxBranches", "MaxStaff", "MaxCustomers", "MaxAppointments", "MaxStorageMb", "DisplayOrder", "Description" })
+        {
+            <div class="col-sm-6 col-lg-3"><label class="form-label" for="@name">@Html.DisplayName(name)</label>@Html.TextBox(name, null, new { @class = "form-control" })</div>
+        }
+    </div>
+    <h2 class="mt-3">Features</h2>
+    @foreach (var f in Features.All)
+    {
+        <label class="me-3"><input type="checkbox" name="Features" value="@f" checked="@Model.Features.Contains(f)" /> @f</label>
+    }
+    <div class="my-3"><label class="me-3"><input asp-for="IsActive" /> Active</label><label><input asp-for="IsRecommended" /> Recommended</label></div>
+    <button class="btn btn-primary">Save plan</button>
+</form>

@@ -1,0 +1,11 @@
+@model bool
+@{ ViewData["Title"] = "Forgot password"; }
+<div class="panel">
+    <h2>Forgot password</h2>
+    @if (Model)
+    {
+        <form asp-action="Forgot" method="post"><input type="email" name="email" class="form-control mb-3" placeholder="Your sign-in email" required /><button class="btn btn-primary w-100">Send reset link</button></form>
+    }
+    else { <p class="text-muted">Email is not set up yet. Staff: ask your salon owner. Owners: ask the platform administrator.</p> }
+    <a class="small" asp-controller="Account" asp-action="Login">Back to sign in</a>
+</div>

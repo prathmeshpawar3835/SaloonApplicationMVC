@@ -1,0 +1,84 @@
+@using SalonMitra.Web.Controllers
+@using SalonMitra.Infrastructure.Services
+@using SalonMitra.Infrastructure.Identity
+@inject SalonClock Clock
+@model AppointmentBoard
+@{ ViewData["Title"] = "Appointments"; string view = ViewBag.View; int step = view == "week" ? 7 : 1; var previous = view == "month" ? Model.Date.AddMonths(-1) : Model.Date.AddDays(-step); var next_ = view == "month" ? Model.Date.AddMonths(1) : Model.Date.AddDays(step); var canBill = User.IsInRole(Roles.Owner) || User.HasClaim(Permissions.ClaimType, Permissions.Billing); }
+<span data-live="appointments" hidden></span>
+<div class="d-flex flex-wrap gap-2 mb-3"><button type="button" class="btn btn-primary" data-modal="#bookDialog">New appointment</button><button type="button" class="btn btn-outline-secondary" data-modal="#walkDialog">Walk-in</button></div>
+@{ var queue = (List<Appointment>)ViewBag.Queue; }
+<div class="panel"><h2>Waiting now</h2>
+    @if (queue.Count == 0) { <div class="empty">Nobody is waiting.</div> }
+    @foreach (var (q, n) in queue.Select((q, n) => (q, n + 1)))
+    {
+        <div class="d-flex flex-wrap gap-2 align-items-center border-bottom py-2"><span class="pill">@n</span><div class="me-auto"><strong>@q.Customer?.FullName</strong> @(q.IsWalkIn ? "(walk-in)" : "")<div class="text-muted small">@string.Join(", ", q.Items.Select(i => i.Service?.Name)) · @q.Employee?.FullName · @Clock.ToLocal(q.StartUtc).ToString(Prefs.Time)</div></div>
+            <form asp-action="Status" method="post"><input type="hidden" name="id" value="@q.Id" /><input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" /><button class="btn btn-sm btn-primary" name="status" value="InProgress">Start</button></form></div>
+    }
+</div>
+<form method="get" class="datebar mb-3">
+    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-date="@previous.ToString("yyyy-MM-dd")" asp-route-view="@view">‹</a>
+    <input type="date" name="date" class="form-control" style="max-width:180px" value="@Model.Date.ToString("yyyy-MM-dd")" />
+    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-date="@next_.ToString("yyyy-MM-dd")" asp-route-view="@view">›</a>
+    <select name="view" class="form-select" style="max-width:110px"><option value="day" selected="@(view == "day")">Day</option><option value="week" selected="@(view == "week")">Week</option><option value="month" selected="@(view == "month")">Month</option></select>
+    <button class="btn btn-primary">Show</button>
+</form>
+<div class="panel">
+    <h2>@(view == "month" ? Model.Date.ToString("MMMM yyyy") : view == "week" ? "Week of " + Model.Date.ToString("dd MMMM") : Model.Date.ToString("dddd, dd MMMM"))</h2>
+    @if (Model.Rows.Count == 0) { <div class="empty">No appointments.</div> }
+    @{ DateOnly shown = default; }
+    @foreach (var a in Model.Rows)
+    {
+        var on = DateOnly.FromDateTime(Clock.ToLocal(a.StartUtc));
+        if (view != "day" && on != shown)
+        {
+            shown = on;
+            <h3 class="h6 mt-3">@on.ToString("dddd, dd MMM") · @Model.Rows.Count(r => DateOnly.FromDateTime(Clock.ToLocal(r.StartUtc)) == on)</h3>
+        }
+        <div class="d-flex flex-wrap gap-2 align-items-center border-bottom py-2">
+            <div class="me-auto"><strong>@Clock.ToLocal(a.StartUtc).ToString(Prefs.Time) - @Clock.ToLocal(a.EndUtc).ToString(Prefs.Time)</strong> · @a.Customer?.FullName
+                <div class="text-muted small">@string.Join(", ", a.Items.Select(i => i.Service?.Name)) with @a.Employee?.FullName · @a.Branch?.Name @a.Notes</div>@if (a.AdvancePaid > 0) { <span class="pill">Advance @(Prefs.Symbol)@a.AdvancePaid.ToString("N2")</span> }</div>
+            <span class="pill">@a.Status</span>
+            @foreach (var next in AppointmentService.NextStatuses(a.Status))
+            {
+                <form asp-action="Status" method="post" data-confirm="@(next is AppointmentStatus.Cancelled or AppointmentStatus.NoShow ? $"Mark as {next}?" : null)">
+                    <input type="hidden" name="id" value="@a.Id" /><input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" />
+                    <button class="btn btn-sm btn-outline-secondary" name="status" value="@next">@next</button>
+                </form>
+            }
+            @if (a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed)
+            {
+                <form asp-action="Reschedule" method="post" class="d-flex gap-1"><input type="hidden" name="id" value="@a.Id" /><input type="datetime-local" name="start" class="form-control form-control-sm" required aria-label="New time" /><button class="btn btn-sm btn-outline-secondary">Move</button></form>
+            }
+            @if (canBill && a.Status is AppointmentStatus.InProgress or AppointmentStatus.Completed)
+            {
+                <a class="btn btn-sm btn-primary" asp-controller="Billing" asp-action="Index" asp-route-appointmentId="@a.Id">Bill</a>
+            }
+        </div>
+    }
+</div>
+<dialog id="bookDialog" class="modal-form"><form asp-action="Book" method="post">
+    <div class="d-flex justify-content-between align-items-center"><h2>New appointment</h2><button type="button" class="btn-close" data-modal-close aria-label="Close"></button></div>
+    <div class="row g-2">
+        <div class="col-md-3"><label class="form-label">Branch</label><select name="branchId" class="form-select">@foreach (var b in Model.Branches) { <option value="@b.Id">@b.Name</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">Customer</label><select name="customerId" class="form-select" required><option value="">Choose</option>@foreach (var c in Model.Customers) { <option value="@c.Id">@c.FullName · @c.Mobile</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">Staff</label><select name="employeeId" class="form-select">@foreach (var e in Model.Staff) { <option value="@e.Id">@e.FullName (@e.Branch?.Name)</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">Date and time</label><input type="datetime-local" name="start" class="form-control" required /></div>
+    </div>
+    <div class="my-2">@foreach (var s in Model.Services) { <label class="me-3"><input type="checkbox" name="serviceIds" value="@s.Id" /> @s.Name <span class="text-muted small">(@s.DurationMinutes min)</span></label> }</div>
+    <input name="notes" class="form-control mb-2" placeholder="Notes" maxlength="500" />
+    <button class="btn btn-primary w-100">Book</button>
+</form></dialog>
+<dialog id="walkDialog" class="modal-form"><form asp-action="WalkIn" method="post">
+    <div class="d-flex justify-content-between align-items-center"><h2>Walk-in customer</h2><button type="button" class="btn-close" data-modal-close aria-label="Close"></button></div>
+    <p class="small text-muted">They join the waiting queue at the first free time left today.</p>
+    <div class="row g-2">
+        <div class="col-md-6"><label class="form-label">Branch</label><select name="branchId" class="form-select">@foreach (var b in Model.Branches) { <option value="@b.Id">@b.Name</option> }</select></div>
+        <div class="col-md-6"><label class="form-label">Staff</label><select name="employeeId" class="form-select"><option value="">Whoever is free first</option>@foreach (var e in Model.Staff) { <option value="@e.Id">@e.FullName (@e.Branch?.Name)</option> }</select></div>
+        <div class="col-12"><label class="form-label">Known customer</label><select name="customerId" class="form-select"><option value="">New customer</option>@foreach (var c in Model.Customers) { <option value="@c.Id">@c.FullName · @c.Mobile</option> }</select></div>
+        <div class="col-md-6"><label class="form-label">New customer's name</label><input name="name" class="form-control" maxlength="100" /></div>
+        <div class="col-md-6"><label class="form-label">Mobile</label><input name="mobile" class="form-control" inputmode="tel" /></div>
+    </div>
+    <div class="my-2">@foreach (var s in Model.Services) { <label class="me-3"><input type="checkbox" name="serviceIds" value="@s.Id" /> @s.Name <span class="text-muted small">(@s.DurationMinutes min)</span></label> }</div>
+    <input name="notes" class="form-control mb-2" placeholder="Notes" maxlength="500" />
+    <button class="btn btn-primary w-100">Add to queue</button>
+</form></dialog>

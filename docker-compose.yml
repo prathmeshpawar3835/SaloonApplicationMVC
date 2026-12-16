@@ -1,0 +1,26 @@
+# Copy .env.example to .env and fill it in. Not yet run by the author; test before relying on it.
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD}
+    volumes: [sqldata:/var/opt/mssql]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      retries: 10
+  web:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["8080:8080"]
+    environment:
+      ConnectionStrings__Default: "Server=db;Database=SalonMitra;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True"
+      Bootstrap__SuperAdminEmail: ${ADMIN_EMAIL}
+      Bootstrap__SuperAdminPassword: ${ADMIN_PASSWORD}
+      App__PublicUrl: ${PUBLIC_URL}
+    volumes: [appdata:/data]
+volumes:
+  sqldata:
+  appdata:

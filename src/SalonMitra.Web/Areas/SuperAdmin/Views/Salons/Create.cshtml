@@ -1,0 +1,18 @@
+@using SalonMitra.Web.Areas.SuperAdmin.Controllers
+@model SalonInput
+@{ ViewData["Title"] = "Register salon"; var plans = (List<SubscriptionPlan>)ViewBag.Plans; }
+<form asp-action="Create" method="post" class="panel">
+    <div asp-validation-summary="All" class="text-danger small"></div>
+    <div class="row g-2">
+        <div class="col-md-6"><label class="form-label" asp-for="Name"></label><input class="form-control" asp-for="Name" /></div>
+        <div class="col-md-6"><label class="form-label" asp-for="Slug"></label><input class="form-control" asp-for="Slug" placeholder="glow-studio" /></div>
+        <div class="col-md-6"><label class="form-label" asp-for="OwnerName"></label><input class="form-control" asp-for="OwnerName" /></div>
+        <div class="col-md-6"><label class="form-label" asp-for="OwnerEmail"></label><input class="form-control" asp-for="OwnerEmail" autocomplete="off" /></div>
+        <div class="col-md-6"><label class="form-label" asp-for="OwnerPassword"></label><input class="form-control" asp-for="OwnerPassword" autocomplete="new-password" /></div>
+        <div class="col-md-6"><label class="form-label" asp-for="BranchName"></label><input class="form-control" asp-for="BranchName" /></div>
+        <div class="col-md-6"><label class="form-label" asp-for="PlanId"></label>
+            <select class="form-select" asp-for="PlanId">@foreach (var p in plans) { <option value="@p.Id">@p.Name (@(Prefs.Symbol)@p.Price.ToString("N0"))</option> }</select></div>
+        <div class="col-md-6 align-self-end"><label><input asp-for="Trial" /> Start with the free trial</label></div>
+    </div>
+    <button class="btn btn-primary mt-3">Register salon</button>
+</form>

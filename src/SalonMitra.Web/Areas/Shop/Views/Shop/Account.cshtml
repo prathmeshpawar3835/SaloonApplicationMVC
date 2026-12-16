@@ -1,0 +1,17 @@
+@model Customer
+@{ ViewData["Title"] = "My profile"; string b = ViewBag.Base; int? photo = ViewBag.PhotoImage; }
+<div class="s-wrap" style="max-width:820px">
+    <div class="s-crumbs"><a href="@b">Home</a> / My profile</div><h1 style="margin-top:.6rem">My profile</h1>
+    <div class="s-box" style="display:grid;gap:1.2rem;margin-bottom:1.2rem">
+        <div style="display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap"><div class="s-avatar"><partial name="_Img" model="@(new ImgModel(photo, "profile", "Your picture", "96px"))" /></div>
+            <form method="post" action="@b/account/photo" enctype="multipart/form-data" style="flex:1;min-width:220px">@Html.AntiForgeryToken()<label class="s-label" for="ph">Profile picture (JPG, PNG or WEBP)</label><div style="display:flex;gap:.6rem;flex-wrap:wrap"><input class="s-input" style="flex:1" id="ph" type="file" name="photo" accept="image/png,image/jpeg,image/webp" required /><button class="s-btn s-btn-sm">Upload</button></div></form></div>
+    </div>
+    <form class="s-box" method="post" action="@b/account">@Html.AntiForgeryToken()
+        <div class="s-field"><label class="s-label" for="nm">Name</label><input class="s-input" id="nm" name="name" value="@Model.FullName" required maxlength="100" /></div>
+        <div class="s-field"><label class="s-label">Mobile number</label><input class="s-input" value="@Model.Mobile" disabled /><span class="s-small s-muted">To change your number, please ask the salon.</span></div>
+        <div class="s-field"><label class="s-label" for="em">Email</label><input class="s-input" id="em" name="email" type="email" value="@Model.Email" maxlength="150" /></div>
+        <label class="s-small"><input type="checkbox" name="marketing" value="true" checked="@Model.MarketingOptIn" /> Send me offers and reminders</label>
+        <div style="margin-top:1rem;display:flex;gap:.6rem;flex-wrap:wrap"><button class="s-btn">Save</button><a class="s-btn s-btn-ghost" href="@b/orders">My orders</a><a class="s-btn s-btn-ghost" href="/book/@(((Tenant)ViewBag.Salon).Slug)/mine">My bookings</a></div>
+    </form>
+    <form method="post" action="@b/logout" style="margin:1.2rem 0 3rem">@Html.AntiForgeryToken()<button class="s-btn s-btn-ghost">Sign out</button></form>
+</div>

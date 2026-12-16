@@ -1,0 +1,16 @@
+@model SalonMitra.Web.Areas.Shop.Controllers.ImgModel
+@{
+    // A picture at one fixed ratio. Products show whole (contain); other kinds fill the frame (cover). Missing pictures show an illustration.
+    var src = Model.Id is int id ? $"/media/{id}" : $"/img/shop/{Model.Kind}.svg";
+    var ratio = Model.Kind switch { "product" => "1 / 1", "style" => "4 / 5", "service" => "4 / 3", "branch" => "16 / 9", "banner" => "21 / 9", _ => "1 / 1" };
+}
+<span class="frame frame-@Model.Kind @Model.Css" style="aspect-ratio:@ratio">
+    @if (Model.Id is int pid)
+    {
+        <img src="@src?w=640" srcset="@src?w=320 320w, @src?w=480 480w, @src?w=640 640w, @src?w=960 960w, @src?w=1280 1280w" sizes="@Model.Sizes" alt="@Model.Alt" loading="@(Model.Eager ? "eager" : "lazy")" decoding="async" data-fallback="/img/shop/@(Model.Kind).svg" data-zoom="@(Model.Zoomable ? "1" : null)" />
+    }
+    else
+    {
+        <img src="@src" alt="" loading="lazy" decoding="async" />
+    }
+</span>

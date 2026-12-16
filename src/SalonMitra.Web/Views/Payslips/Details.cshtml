@@ -1,0 +1,14 @@
+@model Payslip
+@{ ViewData["Title"] = "Payslip"; var month = new DateOnly(Model.Year, Model.Month, 1).ToString("MMMM yyyy");
+   var lines = new (string, decimal)[] { ("Basic", Model.Basic), ("Allowance", Model.Allowance), ("Overtime", Model.Overtime), ("Commission", Model.Commission), ("Target incentive", Model.Incentive), ("Bonus", Model.Bonus), ("Unpaid leave", -Model.LeaveDeduction), ("Other deduction", -Model.OtherDeduction), ("Advance recovery", -Model.AdvanceRecovery) }; }
+<div class="panel" style="max-width:560px">
+    <h2>@Model.Employee?.FullName · @month <span class="pill">@Model.Status</span></h2>
+    <div class="text-muted small">@Model.Employee?.Designation · @Model.Employee?.Branch?.Name</div>
+    <div class="small my-2">Present @Model.DaysPresent.ToString("0.#") · Paid leave @Model.PaidLeaveDays.ToString("0.#") · Unpaid leave @Model.UnpaidLeaveDays.ToString("0.#") · Hours @Model.HoursWorked.ToString("0.##")</div>
+    <div class="totals">
+        @foreach (var (label, amount) in lines) { if (amount != 0) { <div><span>@label</span><span>@(Prefs.Symbol)@amount.ToString("N2")</span></div> } }
+        <div class="grand"><span>Net salary</span><span>@(Prefs.Symbol)@Model.Net.ToString("N2")</span></div>
+    </div>
+    @if (Model.PaidOn is not null) { <div class="small mt-2">Paid on @Model.PaidOn.Value.ToString(Prefs.Date) by @Model.PaidMode</div> }
+</div>
+<div class="d-flex gap-2 no-print"><a class="btn btn-primary" asp-action="Pdf" asp-route-id="@Model.Id">Download PDF</a><button type="button" class="btn btn-outline-secondary" data-print>Print</button></div>

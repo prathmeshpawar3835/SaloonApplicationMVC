@@ -1,0 +1,38 @@
+@using SalonMitra.Web.Areas.SuperAdmin.Controllers
+@inject SalonClock Clock
+@model RevenueScreen
+@{ ViewData["Title"] = "Subscription billing"; }
+<div class="panel table-responsive"><h2>Invoices and payments</h2>
+    <table class="table"><tr><th>Date</th><th>Salon</th><th>Plan</th><th>Total</th><th>Status</th><th></th></tr>
+        @foreach (var i in Model.Invoices)
+        {
+            <tr><td>@Clock.ToLocal(i.CreatedDate).ToString(Prefs.Date)</td><td><a asp-controller="SupportAccess" asp-action="Index" asp-route-id="@i.TenantId">@Model.Salons.GetValueOrDefault(i.TenantId)</a></td>
+                <td>@i.Plan?.Name · @i.Kind</td><td>₹@i.Total.ToString("N2")</td><td><span class="pill">@i.Status</span> <span class="small text-muted">@i.PaidBy</span></td>
+                <td>@if (i.Status == InvoicePaymentStatus.Pending)
+                    {
+                        <form asp-action="MarkPaid" method="post" class="d-flex gap-1" data-confirm="Record this as paid and activate the plan?"><input type="hidden" name="id" value="@i.Id" /><input name="reference" class="form-control form-control-sm" placeholder="Reference" /><button class="btn btn-sm btn-primary text-nowrap">Mark paid</button></form>
+                        <form asp-action="CancelInvoice" method="post"><input type="hidden" name="id" value="@i.Id" /><button class="btn btn-sm btn-link">Cancel</button></form>
+                    }</td></tr>
+        }
+    </table>
+    @if (Model.Invoices.Count == 0) { <div class="empty">No subscription invoices yet.</div> }
+</div>
+<div class="grid2">
+    <form asp-action="AddCoupon" method="post" class="panel"><h2>New plan coupon</h2>
+        <div class="row g-2">
+            <div class="col-12"><label class="form-label">Code</label><input name="code" class="form-control" required /></div>
+            <div class="col-6"><label class="form-label">Percent off</label><input type="number" name="percent" step="0.01" class="form-control" value="0" /></div>
+            <div class="col-6"><label class="form-label">Amount off</label><input type="number" name="amount" step="0.01" class="form-control" value="0" /></div>
+            <div class="col-6"><label class="form-label">From</label><input type="date" name="validFrom" class="form-control" required /></div>
+            <div class="col-6"><label class="form-label">To</label><input type="date" name="validTo" class="form-control" required /></div>
+            <div class="col-12"><label class="form-label">Maximum uses (blank = no limit)</label><input type="number" name="maxUses" class="form-control" /></div>
+        </div><button class="btn btn-primary mt-3">Add coupon</button>
+    </form>
+    <div class="panel table-responsive"><h2>Coupons</h2>
+        <table class="table"><tr><th>Code</th><th>Discount</th><th>Valid</th><th>Used</th><th></th></tr>
+            @foreach (var c in Model.Coupons) { <tr><td>@c.Code</td><td>@(c.Percent > 0 ? c.Percent.ToString("0.##") + "%" : "₹" + c.Amount.ToString("0.##"))</td><td>@c.ValidFrom.ToString(Prefs.DayMonth) - @c.ValidTo.ToString(Prefs.Date)</td><td>@c.Used@(c.MaxUses is int m ? $"/{m}" : "")</td>
+                <td><form asp-action="ToggleCoupon" method="post"><input type="hidden" name="id" value="@c.Id" /><button class="btn btn-sm btn-outline-secondary">@(c.IsActive ? "Turn off" : "Turn on")</button></form></td></tr> }
+        </table>
+        @if (Model.Coupons.Count == 0) { <div class="empty">No coupons.</div> }
+    </div>
+</div>

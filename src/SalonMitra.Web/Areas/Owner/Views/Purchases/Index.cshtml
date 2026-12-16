@@ -1,0 +1,31 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model PurchaseList
+@{ ViewData["Title"] = "Purchases"; }
+<div class="panel table-responsive">
+    <table class="table"><tr><th>Purchase</th><th>Supplier</th><th>Total</th><th>Balance</th><th>Status</th></tr>
+        @foreach (var p in Model.Purchases) { <tr><td><a asp-action="Details" asp-route-id="@p.Id">#@p.Id</a><div class="text-muted small">@p.Date.ToString(Prefs.Date) · @p.Branch?.Name</div></td><td>@p.Supplier?.Name<div class="text-muted small">@p.BillNumber</div></td><td>@(Prefs.Symbol)@p.Total.ToString("N2")</td><td>@(Prefs.Symbol)@p.Balance.ToString("N2")</td><td><span class="pill">@p.Status</span></td></tr> }
+    </table>
+    @if (Model.Purchases.Count == 0) { <div class="empty">No purchases yet.</div> }
+</div>
+<form asp-action="Order" method="post" class="panel">
+    <h2>New purchase order</h2>
+    <div class="row g-2 mb-2">
+        <div class="col-md-3"><label class="form-label">Branch</label><select name="branchId" class="form-select">@foreach (var b in Model.Branches) { <option value="@b.Id">@b.Name</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">Supplier</label><select name="supplierId" class="form-select">@foreach (var s in Model.Suppliers) { <option value="@s.Id">@s.Name</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">Supplier bill number</label><input name="billNumber" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Discount ₹</label><input type="number" step="0.01" min="0" name="discount" value="0" class="form-control" /></div>
+    </div>
+    <div class="table-responsive"><table class="table">
+        <tr><th>Product</th><th>Quantity</th><th>Cost each</th><th>GST %</th><th>Batch</th><th>Expiry</th></tr>
+        @for (var n = 0; n < 6; n++)
+        {
+            <tr><td><select name="rows[@n].ProductId" class="form-select" style="min-width:180px"><option value="0">-</option>@foreach (var p in Model.Products) { <option value="@p.Id">@p.Name</option> }</select></td>
+                <td><input type="number" step="0.01" min="0" name="rows[@n].Quantity" value="0" class="form-control" /></td>
+                <td><input type="number" step="0.01" min="0" name="rows[@n].UnitCost" value="0" class="form-control" /></td>
+                <td><input type="number" step="0.01" min="0" max="100" name="rows[@n].GstPercent" value="18" class="form-control" /></td>
+                <td><input name="rows[@n].BatchNumber" class="form-control" /></td>
+                <td><input type="date" name="rows[@n].ExpiryDate" class="form-control" /></td></tr>
+        }
+    </table></div>
+    <button class="btn btn-primary">Save order</button>
+</form>

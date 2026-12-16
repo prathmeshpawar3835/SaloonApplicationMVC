@@ -1,0 +1,102 @@
+@inject SalonMitra.Web.Infrastructure.ThemeService Themes
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
+@{
+    var theme = await Themes.GetAsync();
+    var salon = (Tenant)ViewBag.Salon;
+    var me = ViewBag.Me as Customer;
+    var branch = ViewBag.Branch as Branch;
+    var branches = (List<Branch>)ViewBag.Branches;
+    string b = ViewBag.Base;
+    var cartCount = (decimal)ViewBag.CartCount;
+    string Active(string part) => Context.Request.Path.Value!.EndsWith(part, StringComparison.OrdinalIgnoreCase) ? "on" : "";
+    var here = Context.Request.Path.Value!.TrimEnd('/');
+    bool Home() => here.Equals(b, StringComparison.OrdinalIgnoreCase);
+}
+<!DOCTYPE html>
+<html lang="@Prefs.Current.Language" data-mode="@theme.Mode">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>@ViewData["Title"] · @salon.Name</title>
+    <meta name="description" content="@(salon.Name): book services and shop grooming products online." />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@500;600;700&display=swap" />
+    <style>:root{--brand:@theme.PrimaryColor;--side:@theme.SidebarColor;--bg:@theme.BackgroundColor;--ink:@theme.TextColor;--button:@theme.ButtonColor;--button-text:@theme.ButtonTextColor;--radius:@(theme.BorderRadius)px;--font:'@theme.FontFamily';}</style>
+    <link rel="stylesheet" href="~/css/shop.css" asp-append-version="true" />
+    <link rel="icon" href="@(theme.FaviconFileId is int icon ? $"/files/{icon}" : "/icons/icon.svg")" />
+    <meta name="theme-color" content="@theme.SidebarColor" />
+</head>
+<body class="shop" data-need-branch="@(branch is null && branches.Count > 1 ? "1" : "0")" data-base="@b">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="s-head" id="head">
+        <div class="s-wrap s-head-in">
+            <a class="s-brand" href="@b">@if (ViewBag.Logo is int logo) { <img src="/files/@logo" alt="" /> } else { <span class="s-mark"><svg class="icon"><use href="/icons/ui.svg#scissors"></use></svg></span> }<span>@salon.Name</span></a>
+            <nav class="s-nav" aria-label="Main">
+                <a class="@(Home() ? "on" : "")" href="@b">Home</a>
+                <a class="@Active("/styles")" href="@b/styles">Hairstyles</a>
+                <a class="@Active("/services")" href="@b/services">Services</a>
+                <a class="@Active("/products")" href="@b/products">Shop</a>
+                <a href="/book/@salon.Slug">Book a visit</a>
+            </nav>
+            <form class="s-search" method="get" action="@b/products" role="search"><svg class="icon"><use href="/icons/ui.svg#search"></use></svg><input name="q" type="search" placeholder="Search products" aria-label="Search products" value="@Context.Request.Query["q"]" /></form>
+            <button type="button" class="s-pill" data-branch-open aria-label="Choose branch"><svg class="icon"><use href="/icons/ui.svg#pin"></use></svg><span>@(branch?.Name ?? "Choose branch")</span><svg class="icon sm"><use href="/icons/ui.svg#chevron"></use></svg></button>
+            <a class="s-icon" href="@b/cart" aria-label="Cart, @cartCount.ToString("0.##") items" data-cart><svg class="icon"><use href="/icons/ui.svg#cart"></use></svg><span class="s-badge" data-cart-count hidden="@(cartCount == 0)">@cartCount.ToString("0.##")</span></a>
+            @if (me is not null)
+            {
+                <a class="s-icon" href="@b/account" aria-label="My profile"><svg class="icon"><use href="/icons/ui.svg#user"></use></svg></a>
+            }
+            else { <a class="s-signin" href="@b/login">Sign in</a> }
+        </div>
+    </header>
+
+    <main id="main">
+        <div class="s-toasts" aria-live="polite">
+            @if (TempData["Success"] is string ok) { <div class="s-toast ok" role="status">@ok</div> }
+            @if (TempData["Error"] is string error) { <div class="s-toast bad" role="alert">@error</div> }
+        </div>
+        @RenderBody()
+    </main>
+
+    <footer class="s-foot">
+        <div class="s-wrap s-foot-in">
+            <div><strong class="s-foot-brand">@salon.Name</strong><p>Style. Manage. Grow. Book a visit or take the products home.</p>
+                @if (salon.Phone is not null) { <p><a href="tel:@salon.Phone">@salon.Phone</a></p> }@if (salon.Email is not null) { <p><a href="mailto:@salon.Email">@salon.Email</a></p> }</div>
+            <div><h3>Visit</h3>@foreach (var br in branches) { <p><strong>@br.Name</strong><br />@(br.Address ?? "")<br /><small>@br.OpensAt.ToString("hh:mm tt") to @br.ClosesAt.ToString("hh:mm tt")</small></p> }</div>
+            <div><h3>Explore</h3><p><a href="@b/styles">Hairstyles</a></p><p><a href="@b/services">Services</a></p><p><a href="@b/products">Shop</a></p><p><a href="/book/@salon.Slug">Book online</a></p><p><a href="/book/@salon.Slug/terms">Terms and cancellation</a></p><p><a href="/book/@salon.Slug/privacy">Privacy</a></p></div>
+        </div>
+        <div class="s-wrap s-foot-base"><span>© @DateTime.Now.Year @salon.Name</span><span class="s-lang"><partial name="_Language" /></span></div>
+    </footer>
+
+    <nav class="s-bottom" aria-label="Quick links">
+        <a class="@(Home() ? "on" : "")" href="@b"><svg class="icon"><use href="/icons/ui.svg#home"></use></svg><span>Home</span></a>
+        <a class="@Active("/products")" href="@b/products"><svg class="icon"><use href="/icons/ui.svg#package"></use></svg><span>Shop</span></a>
+        <a class="@Active("/cart")" href="@b/cart"><svg class="icon"><use href="/icons/ui.svg#cart"></use></svg><span>Cart</span>@if (cartCount > 0) { <i class="s-badge">@cartCount.ToString("0.##")</i> }</a>
+        <a class="@Active("/orders")" href="@b/orders"><svg class="icon"><use href="/icons/ui.svg#invoices"></use></svg><span>Orders</span></a>
+        <a class="@Active("/account")" href="@(me is null ? b + "/login" : b + "/account")"><svg class="icon"><use href="/icons/ui.svg#user"></use></svg><span>@(me is null ? "Sign in" : "Profile")</span></a>
+    </nav>
+
+    <dialog id="branch-dialog" class="s-modal" aria-labelledby="branch-title">
+        <div class="s-modal-head"><h2 id="branch-title">Choose your branch</h2><button type="button" class="s-x" data-branch-close aria-label="Close"><svg class="icon"><use href="/icons/ui.svg#x"></use></svg></button></div>
+        <p class="s-muted">Products and services shown here are the ones available at the branch you pick.</p>
+        <div class="s-branch-tools">
+            <button type="button" class="s-btn s-btn-soft" data-locate><svg class="icon"><use href="/icons/ui.svg#pin"></use></svg>Use my location</button>
+            <input type="search" class="s-input" data-branch-search placeholder="Search by city, area or branch" aria-label="Search branches" />
+        </div>
+        <p class="s-muted s-small" data-locate-note>Your position is used only to sort this list and is not saved.</p>
+        <div class="s-branch-list" data-branch-list>
+            @foreach (var br in branches)
+            {
+                <form method="post" action="@b/branch" class="s-branch-card">@Html.AntiForgeryToken()<input type="hidden" name="branchId" value="@br.Id" /><input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                    <div class="s-branch-body"><strong>@br.Name</strong><span class="s-muted">@br.Address</span></div><button class="s-btn">Select branch</button></form>
+            }
+        </div>
+    </dialog>
+    <template id="branch-card">
+        <form method="post" action="@b/branch" class="s-branch-card">@Html.AntiForgeryToken()<input type="hidden" name="branchId" /><input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+            <span class="s-branch-img"></span>
+            <div class="s-branch-body"><strong data-n></strong><span class="s-muted" data-a></span><span class="s-small" data-h></span><span class="s-dist" data-d hidden></span></div>
+            <button class="s-btn">Select branch</button></form>
+    </template>
+    <dialog id="lightbox" class="s-lightbox" aria-label="Picture"><button type="button" class="s-x" data-lightbox-close aria-label="Close"><svg class="icon"><use href="/icons/ui.svg#x"></use></svg></button><img alt="" /></dialog>
+    <script src="~/js/shop.js" asp-append-version="true" defer></script>
+</body>
+</html>

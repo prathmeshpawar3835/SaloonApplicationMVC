@@ -1,0 +1,30 @@
+@using SalonMitra.Web.Controllers
+@model CheckoutScreen
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Test payment for @Model.Name</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>:root{--brand:#D4AF77;--side:#151820;--bg:#F8F6F2;--ink:#1F2430;--button:#D4AF77;--button-text:#151820;--accent:#16836B;--radius:14px;--font:'Inter';}</style>
+</head>
+<body class="guest">
+<main>
+    <div class="panel text-center">
+        <p class="pill warn">TEST MODE: dummy gateway. No real money moves.</p>
+        <h1 class="h4">@Model.Name</h1>
+        <p class="text-muted">@Model.Description</p>
+        <p class="h3">₹@Model.Amount.ToString("N2")</p>
+        <form method="post" action="/pay/dummy" class="d-grid gap-2">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="orderId" value="@Model.OrderId" /><input type="hidden" name="back" value="@Model.ReturnUrl" />
+            <button class="btn btn-primary" name="outcome" value="pay">Pay successfully</button>
+            <button class="btn btn-outline-danger" name="outcome" value="fail">Make the payment fail</button>
+            <button class="btn btn-outline-secondary" name="outcome" value="cancel">Cancel</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

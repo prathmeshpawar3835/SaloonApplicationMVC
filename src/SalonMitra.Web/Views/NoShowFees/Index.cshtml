@@ -1,0 +1,49 @@
+@using SalonMitra.Web.Controllers
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model NoShowPage
+@{ ViewData["Title"] = "Deposits and no-show fees"; var owner = User.IsInRole("Owner"); }
+<p class="text-muted">
+    @if (Model.Salon.NoShowFee > 0)
+    {
+        <text>A customer who does not come is charged <b>@(Prefs.Symbol)@Model.Salon.NoShowFee.ToString("0.##")</b>@(Model.Salon.ChargeLateCancel ? ", and so is one whose booking is cancelled inside the notice period" : "").
+        The fee comes from their deposit first, then their wallet, and the rest is added to what they owe.</text>
+    }
+    else { <text>No-show fees are switched off. Set a fee in Settings › Booking to use them.</text> }
+    @if (owner) { <a asp-area="Owner" asp-controller="Settings" asp-action="Index">Open settings</a> }
+</p>
+<div class="grid2">
+    <div class="panel table-responsive">
+        <h2>Fees charged</h2>
+        <table class="table align-middle">
+            <thead><tr><th>Customer</th><th>Why</th><th class="text-end">Fee</th><th>Paid from</th><th></th></tr></thead>
+            @foreach (var f in Model.Fees)
+            {
+                <tr class="@(f.Status == SalonMitra.Domain.Entities.NoShowFeeStatus.Waived ? "text-muted" : "")">
+                    <td><a asp-controller="Customers" asp-action="Ledger" asp-route-id="@f.CustomerId">@f.Customer?.FullName</a><div class="small text-muted">@f.CreatedDate.ToString("dd MMM yyyy")</div></td>
+                    <td>@f.Reason</td>
+                    <td class="text-end">@f.Amount.ToString("N2")</td>
+                    <td class="small">@if (f.FromDeposit > 0) { <div>Deposit @f.FromDeposit.ToString("N2")</div> }@if (f.FromWallet > 0) { <div>Wallet @f.FromWallet.ToString("N2")</div> }@if (f.Owed > 0) { <div>Owed @f.Owed.ToString("N2")</div> }</td>
+                    <td>
+                        @if (f.Status == SalonMitra.Domain.Entities.NoShowFeeStatus.Waived) { <span class="badge text-bg-secondary">Waived</span> }
+                        else if (owner) { <form asp-action="Waive" method="post" class="d-flex gap-1"><input type="hidden" name="id" value="@f.Id" /><input name="note" class="form-control form-control-sm" placeholder="Reason" maxlength="200" /><button class="btn btn-sm btn-outline-danger" data-confirm="Waive this fee and give the money back to the customer's wallet?">Waive</button></form> }
+                    </td>
+                </tr>
+            }
+        </table>
+        @if (Model.Fees.Count == 0) { <div class="empty">No fees charged yet.</div> }
+    </div>
+    <form asp-action="Deposit" method="post" class="panel">
+        <h2>Take a deposit</h2>
+        <p class="text-muted small">Money taken now towards a booking. It is deducted from the bill, or kept against the fee if the customer does not come.</p>
+        <label class="form-label">Booking</label>
+        <select class="form-select mb-2" name="appointmentId" required>
+            <option value="">Choose</option>
+            @foreach (var a in Model.Upcoming) { <option value="@a.Id">@Clock.ToLocal(a.StartUtc).ToString("dd MMM hh:mm tt") · @a.Customer?.FullName@(a.AdvancePaid > 0 ? $" (has {a.AdvancePaid:0.##})" : "")</option> }
+        </select>
+        <label class="form-label">Amount (@Prefs.Symbol)</label><input class="form-control mb-2" type="number" name="amount" min="1" step="0.01" required />
+        <label class="form-label">Paid by</label>
+        <select class="form-select mb-3" name="mode">@foreach (var m in PaymentModes.Money) { <option>@m</option> }</select>
+        <button class="btn btn-primary">Take deposit</button>
+    </form>
+</div>

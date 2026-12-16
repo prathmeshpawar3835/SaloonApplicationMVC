@@ -1,0 +1,9 @@
+@using SalonMitra.Web.Infrastructure
+@* Three links; the current language is marked. Works without signing in. *@
+@{ var back = Context.Request.Path + Context.Request.QueryString; var current = SalonMitra.Infrastructure.Services.Prefs.Current.Language; }
+<span class="lang-switch no-print" role="group" aria-label="Language">
+    @foreach (var l in SalonMitra.Infrastructure.Services.Prefs.Languages)
+    {
+        <a href="/lang/@l.Code?returnUrl=@Uri.EscapeDataString(back)" class="@(l.Code == current ? "on" : "")" lang="@l.Code" hreflang="@l.Code" aria-current="@(l.Code == current ? "true" : null)" data-lang-link>@l.Name</a>
+    }
+</span>

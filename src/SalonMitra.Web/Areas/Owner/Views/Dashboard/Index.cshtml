@@ -1,0 +1,75 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model OwnerDashboard
+@{ ViewData["Title"] = "Dashboard"; }
+@foreach (var a in (List<Announcement>)ViewBag.Announcements) { <div class="alert alert-info"><strong>@a.Title</strong> @a.Body</div> }
+@{ var first = (User.FindFirst("full_name")?.Value ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(); var hour = DateTime.Now.Hour; }
+<section class="welcome">
+    <div>
+        <h2>@(hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening")@(first is null ? "" : ", " + first)</h2>
+        <p>@Model.Upcoming upcoming appointment@(Model.Upcoming == 1 ? "" : "s") and @Model.PresentToday of @Model.ActiveStaff staff in today. Here is how the salon is doing.</p>
+        <div class="actions">
+            <a class="btn btn-light btn-sm" asp-area="" asp-controller="Billing" asp-action="Index">New bill</a>
+            <a class="btn btn-sm" asp-area="" asp-controller="Appointments" asp-action="Index">Appointments</a>
+            <a class="btn btn-sm" asp-area="" asp-controller="Customers" asp-action="Index">Customers</a>
+        </div>
+    </div>
+    <img class="art" src="/img/salon-art.svg" alt="" loading="lazy" />
+</section>
+<form method="get" class="panel row g-2 align-items-end mx-0">
+    <div class="col-6 col-md-3"><label class="form-label">From</label><input type="date" name="from" class="form-control" value="@Model.From.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-6 col-md-3"><label class="form-label">To</label><input type="date" name="to" class="form-control" value="@Model.To.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-8 col-md-4"><label class="form-label">Branch</label><select name="branchId" class="form-select"><option value="">All branches</option>@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select></div>
+    <div class="col-4 col-md-2"><button class="btn btn-primary w-100">Show</button></div>
+</form>
+@if (Model.Subscription is { Current: { } plan } sub)
+{
+    var left = plan.EndsOn is DateOnly e ? e.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber : (int?)null;
+    <div class="panel d-flex flex-wrap gap-2 align-items-center py-2 @(left is <= 7 ? "border-warning" : "")">
+        <span class="me-auto">Subscription: <strong>@plan.Plan?.Name</strong> @(plan.IsTrial ? "(trial)" : "") · @(plan.EndsOn is DateOnly end ? (left >= 0 ? $"{left} days left, ends {end.ToString(Prefs.DayMonth)}" : $"ended {end.ToString(Prefs.DayMonth)}") : "no end date")</span>
+        <a class="btn btn-sm btn-outline-secondary" asp-controller="Subscription" asp-action="Index">Plans and renewal</a>
+    </div>
+}
+<div class="stats">
+    <div class="stat"><span class="ico"><svg class="icon"><use href="/icons/ui.svg#billing"></use></svg></span><span>Today's sales</span><b>@(Prefs.Symbol)@Model.Today.ToString("N2")</b></div>
+    <div class="stat"><span class="ico"><svg class="icon"><use href="/icons/ui.svg#chart"></use></svg></span><span>This month</span><b>@(Prefs.Symbol)@Model.Month.ToString("N2")</b></div>
+    <div class="stat"><span class="ico"><svg class="icon"><use href="/icons/ui.svg#wallet"></use></svg></span><span>This year</span><b>@(Prefs.Symbol)@Model.Year.ToString("N2")</b></div>
+    <div class="stat"><span class="ico"><svg class="icon"><use href="/icons/ui.svg#calendar"></use></svg></span><span>Upcoming appointments</span><b>@Model.Upcoming</b></div>
+</div>
+<h2 class="h6 text-muted mt-3">For @Model.From.ToString(Prefs.DayMonth) to @Model.To.ToString(Prefs.DayMonth)</h2>
+<div class="stats">
+    <div class="stat"><span>Sales</span><b>@(Prefs.Symbol)@Model.Revenue.ToString("N2")</b></div>
+    <div class="stat"><span>Unpaid on these bills</span><b>@(Prefs.Symbol)@Model.Outstanding.ToString("N2")</b></div>
+    <div class="stat"><span>Invoices</span><b>@Model.Invoices</b></div>
+    <div class="stat"><span>Appointments</span><b>@Model.Appointments</b></div>
+    <div class="stat"><span>Completed</span><b>@Model.Completed</b></div>
+    <div class="stat"><span>Still to do</span><b>@Model.Pending</b></div>
+    <div class="stat"><span>New customers</span><b>@Model.NewCustomers</b></div>
+    <div class="stat"><span>Walk-in bills</span><b>@Model.WalkInBills</b></div>
+    <div class="stat"><span>Returning customers</span><b>@Model.Returning</b></div>
+    <div class="stat"><span>Staff in today</span><b>@Model.PresentToday of @Model.ActiveStaff</b></div>
+    <div class="stat"><span>Expenses</span><b>@(Prefs.Symbol)@Model.Expenses.ToString("N2")</b></div>
+    <div class="stat"><span>Gross profit</span><b>@(Prefs.Symbol)@Model.GrossProfit.ToString("N2")</b></div>
+    <div class="stat"><span>Net profit</span><b class="@(Model.NetProfit < 0 ? "text-danger" : "")">@(Prefs.Symbol)@Model.NetProfit.ToString("N2")</b></div>
+    <div class="stat"><span>Cash</span><b>@(Prefs.Symbol)@Model.ByMode.Where(m => m.Label == "Cash").Sum(m => m.Value).ToString("N2")</b></div>
+    <div class="stat"><span>UPI</span><b>@(Prefs.Symbol)@Model.ByMode.Where(m => m.Label == "Upi").Sum(m => m.Value).ToString("N2")</b></div>
+    <div class="stat"><span>Card</span><b>@(Prefs.Symbol)@Model.ByMode.Where(m => m.Label == "Card").Sum(m => m.Value).ToString("N2")</b></div>
+</div>
+<div class="grid2">
+    <div class="panel"><h2>Sales, last 7 days</h2><partial name="_Bars" model="Model.Trend" /></div>
+    <div class="panel"><h2>Collections by payment mode</h2><partial name="_Bars" model="Model.ByMode" /></div>
+    <div class="panel"><h2>Top services</h2><partial name="_Bars" model="Model.TopServices" /></div>
+    <div class="panel"><h2>Top staff</h2><partial name="_Bars" model="Model.TopStaff" /></div>
+    <div class="panel"><h2>Branch comparison</h2><partial name="_Bars" model="Model.ByBranch" /></div>
+    <div class="panel"><h2>Birthdays this week</h2>
+        @if (Model.Birthdays.Count == 0) { <div class="empty">No birthdays in the next 7 days.</div> }
+        else { <ul class="mb-0">@foreach (var b in Model.Birthdays) { <li>@b</li> }</ul> }
+    </div>
+    <div class="panel"><h2>Memberships ending soon</h2>
+        @if (Model.MembershipsEnding.Count == 0) { <div class="empty">None end in the next 14 days.</div> }
+        else { <ul class="mb-0">@foreach (var m in Model.MembershipsEnding) { <li>@m</li> }</ul> }
+    </div>
+    <div class="panel"><h2>Low stock</h2>
+        @if (Model.LowStock.Count == 0) { <div class="empty">Nothing is running low.</div> }
+        else { <ul class="mb-0">@foreach (var l in Model.LowStock) { <li>@l</li> }</ul> }
+    </div>
+</div>

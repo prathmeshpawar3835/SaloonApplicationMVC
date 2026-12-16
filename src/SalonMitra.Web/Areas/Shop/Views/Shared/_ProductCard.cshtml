@@ -1,0 +1,15 @@
+@model ProductCard
+@{ var p = Model.Product; string b = ViewBag.Base; var can = (bool)ViewBag.CanOrder; var state = Model.Stock <= 0 ? "out" : Model.Stock <= 5 ? "low" : "in"; }
+<div class="s-card">
+    <a class="frame-wrap" href="@b/product/@p.Id" tabindex="-1" aria-hidden="true">@if (p.IsFeatured) { <span class="s-tag">Featured</span> }<partial name="_Img" model="@(new ImgModel(Model.ImageId, "product", p.Name, "(min-width: 992px) 20vw, 50vw"))" /></a>
+    <div class="s-card-body">
+        @if (p.Category is not null) { <span class="s-card-cat">@p.Category</span> }
+        <h3><a href="@b/product/@p.Id" style="text-decoration:none">@p.Name</a></h3>
+        <div class="s-price">@Prefs.Symbol@p.SellingPrice.ToString("0.##")</div>
+        <span class="s-stock @state">@ShopService.StockText(Model.Stock)</span>
+        <div class="s-card-acts">
+            <form method="post" action="@b/cart/add">@Html.AntiForgeryToken()<input type="hidden" name="productId" value="@p.Id" /><input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" /><button class="s-btn s-btn-sm" disabled="@(Model.Stock <= 0 || !can)"><svg class="icon sm"><use href="/icons/ui.svg#cart"></use></svg>Add to cart</button></form>
+            <a class="s-btn s-btn-ghost s-btn-sm" href="@b/product/@p.Id">Details</a>
+        </div>
+    </div>
+</div>

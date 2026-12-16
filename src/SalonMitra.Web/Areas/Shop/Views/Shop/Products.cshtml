@@ -1,0 +1,29 @@
+@model ProductsScreen
+@{ ViewData["Title"] = "Shop"; string b = ViewBag.Base; var branch = ViewBag.Branch as Branch; var pages = (int)Math.Ceiling(Model.Total / (double)ProductsScreen.PageSize);
+   string Page(int p) => $"{b}/products?q={Uri.EscapeDataString(Model.Q ?? "")}&category={Uri.EscapeDataString(Model.Category ?? "")}&sort={Model.Sort}&min={Model.Min}&max={Model.Max}&inStock={Model.InStock.ToString().ToLower()}&page={p}"; }
+<div class="s-wrap">
+    <div class="s-crumbs"><a href="@b">Home</a> / Shop @(branch is null ? "" : "· " + branch.Name)</div>
+    @if (branch is null)
+    {
+        <div class="s-empty" style="margin:2rem 0"><svg class="icon"><use href="/icons/ui.svg#pin"></use></svg><h2>Choose your branch</h2><p>Each branch sells its own range and stock.</p><button type="button" class="s-btn" data-branch-open>Choose branch</button></div>
+    }
+    else
+    {
+        <div class="s-layout">
+            <form class="s-filters" method="get" action="@b/products">
+                <h3>Search</h3><input class="s-input" name="q" value="@Model.Q" placeholder="Name or category" aria-label="Search products" />
+                <h3>Category</h3><select class="s-select" name="category" aria-label="Category"><option value="">All categories</option>@foreach (var c in Model.Categories) { <option value="@c" selected="@(c == Model.Category)">@c</option> }</select>
+                <h3>Price</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem"><input class="s-input" type="number" min="0" name="min" value="@Model.Min" placeholder="Min" aria-label="Minimum price" /><input class="s-input" type="number" min="0" name="max" value="@Model.Max" placeholder="Max" aria-label="Maximum price" /></div>
+                <label><input type="checkbox" name="inStock" value="true" checked="@Model.InStock" /> In stock only</label>
+                <h3>Sort by</h3><select class="s-select" name="sort" aria-label="Sort"><option value="featured" selected="@(Model.Sort == "featured")">Featured</option><option value="low" selected="@(Model.Sort == "low")">Price: low to high</option><option value="high" selected="@(Model.Sort == "high")">Price: high to low</option><option value="name" selected="@(Model.Sort == "name")">Name</option></select>
+                <button class="s-btn">Apply</button><a class="s-more" href="@b/products">Clear all</a>
+            </form>
+            <div>
+                <div class="s-toolbar"><h1 style="font-size:1.8rem;margin:0">Shop</h1><span class="s-muted">@Model.Total @(Model.Total == 1 ? "product" : "products")</span></div>
+                @if (Model.Items.Count > 0) { <div class="s-grid">@foreach (var p in Model.Items) { <partial name="_ProductCard" model="p" /> }</div> }
+                else { <div class="s-empty"><svg class="icon"><use href="/icons/ui.svg#search"></use></svg><p>No products match. Try clearing the filters.</p></div> }
+                @if (pages > 1) { <nav class="s-pages" aria-label="Pages">@for (var p = 1; p <= pages; p++) { if (p == Model.Page) { <span class="on" aria-current="page">@p</span> } else { <a href="@Page(p)">@p</a> } }</nav> }
+            </div>
+        </div>
+    }
+</div>

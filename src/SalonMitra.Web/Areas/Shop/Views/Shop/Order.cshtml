@@ -1,0 +1,23 @@
+@model ShopOrder
+@{ ViewData["Title"] = "Order " + Model.Number; string b = ViewBag.Base; bool placed = ViewBag.Placed; var branch = ViewBag.Branch2 as Branch; }
+<div class="s-wrap" style="max-width:820px">
+    @if (placed)
+    {
+        <div style="text-align:center;padding:2.4rem 0 1rem"><div class="s-tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7" /></svg></div><h1>Thank you, your order is placed</h1><p class="s-muted">Order <b>@Model.Number</b>. The salon will confirm it and let you know when it is ready to collect.</p></div>
+    }
+    else { <div class="s-crumbs"><a href="@b">Home</a> / <a href="@b/orders">Orders</a> / @Model.Number</div><h1 style="margin-top:.6rem">Order @Model.Number</h1> }
+    <div class="s-box" style="margin:1.2rem 0">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.6rem"><span class="s-status @Model.Status">@Model.Status</span><span class="s-muted s-small">@Model.CreatedDate.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</span></div>
+        @if (Model.StatusNote is not null) { <p class="s-small s-muted">@Model.StatusNote</p> }
+        <div class="s-steps" style="margin-bottom:0">@foreach (var step in new[] { ShopOrderStatus.Placed, ShopOrderStatus.Confirmed, ShopOrderStatus.Ready, ShopOrderStatus.Completed }) { <span class="s-step @(Model.Status != ShopOrderStatus.Cancelled && Model.Status >= step ? "on" : "")">@step</span> }</div>
+        <hr style="border:0;border-top:1px solid var(--line)" />
+        @foreach (var l in Model.Lines) { <div class="s-sum" style="margin-bottom:.4rem"><div><span>@l.Quantity.ToString("0.##") × @l.Name</span><span>@Prefs.Symbol@l.Total.ToString("N2")</span></div></div> }
+        <div class="s-sum"><div class="grand"><span>Total</span><span>@Prefs.Symbol@Model.Total.ToString("N2")</span></div></div>
+        <p class="s-small s-muted" style="margin-top:.8rem">Collect and pay at <b>@ViewBag.BranchName</b>@(branch is null ? "" : $", open {branch.OpensAt:hh:mm tt} to {branch.ClosesAt:hh:mm tt}").</p>
+        @if (Model.Status is ShopOrderStatus.Placed or ShopOrderStatus.Confirmed)
+        {
+            <form method="post" action="@b/order/@Model.Id/cancel" data-confirm="Cancel this order?">@Html.AntiForgeryToken()<button class="s-btn s-btn-ghost s-btn-sm">Cancel order</button></form>
+        }
+    </div>
+    <a class="s-btn" href="@b/products">Continue shopping</a> <a class="s-btn s-btn-ghost" href="@b/orders">All my orders</a>
+</div>

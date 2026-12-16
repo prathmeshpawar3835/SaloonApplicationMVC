@@ -1,0 +1,30 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model PayrollScreen
+@{ ViewData["Title"] = "Payroll"; }
+<form method="get" class="d-flex gap-2 mb-3"><input type="number" name="month" min="1" max="12" value="@Model.Month" class="form-control" style="max-width:90px" /><input type="number" name="year" value="@Model.Year" class="form-control" style="max-width:110px" /><button class="btn btn-outline-secondary">Show</button></form>
+<form asp-action="Generate" method="post" class="mb-3"><input type="hidden" name="year" value="@Model.Year" /><input type="hidden" name="month" value="@Model.Month" /><button class="btn btn-primary">Generate payslips for @Model.Month/@Model.Year</button></form>
+<div class="panel table-responsive">
+    <table class="table"><tr><th>Staff</th><th>Commission</th><th>Net</th><th>Status</th><th>Bonus / deduction</th><th></th></tr>
+        @foreach (var p in Model.Payslips)
+        {
+            <tr><td><a asp-area="" asp-controller="Payslips" asp-action="Details" asp-route-id="@p.Id">@p.Employee?.FullName</a></td><td>@(Prefs.Symbol)@p.Commission.ToString("N2")</td><td>@(Prefs.Symbol)@p.Net.ToString("N2")</td><td><span class="pill">@p.Status</span></td>
+                <td>@if (p.Status == PayslipStatus.Draft) { <form asp-action="Adjust" method="post" class="d-flex gap-1"><input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="year" value="@Model.Year" /><input type="hidden" name="month" value="@Model.Month" /><input type="number" step="0.01" min="0" name="bonus" value="@p.Bonus.ToString("0.##")" class="form-control form-control-sm" style="width:90px" title="Bonus" /><input type="number" step="0.01" min="0" name="deduction" value="@p.OtherDeduction.ToString("0.##")" class="form-control form-control-sm" style="width:90px" title="Deduction" /><button class="btn btn-sm btn-outline-secondary">Save</button></form> }</td>
+                <td><div class="d-flex gap-1">
+                    @if (p.Status == PayslipStatus.Draft)
+                    {
+                        <form asp-action="Approve" method="post" data-confirm="Approve? It cannot be changed afterwards."><input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="year" value="@Model.Year" /><input type="hidden" name="month" value="@Model.Month" /><button class="btn btn-sm btn-primary">Approve</button></form>
+                        <form asp-action="Delete" method="post" data-confirm="Remove this draft?"><input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="year" value="@Model.Year" /><input type="hidden" name="month" value="@Model.Month" /><button class="btn btn-sm btn-outline-danger">Remove</button></form>
+                    }
+                    else if (p.Status == PayslipStatus.Approved)
+                    {
+                        <form asp-action="Pay" method="post" class="d-flex gap-1" data-confirm="Mark this salary as paid?"><input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="year" value="@Model.Year" /><input type="hidden" name="month" value="@Model.Month" /><select name="mode" class="form-select form-select-sm">@foreach (var m in PaymentModes.Money) { <option>@m</option> }</select><button class="btn btn-sm btn-primary">Paid</button></form>
+                    }
+                </div></td></tr>
+        }
+    </table>
+    @if (Model.Payslips.Count == 0) { <div class="empty">No payslips for this month.</div> }
+</div>
+<form asp-action="Advance" method="post" class="panel"><h2>Salary advance</h2>
+    <div class="d-flex flex-wrap gap-2"><select name="employeeId" class="form-select" style="max-width:240px">@foreach (var e in Model.Staff) { <option value="@e.Id">@e.FullName</option> }</select><input type="number" step="0.01" min="0.01" name="amount" class="form-control" style="max-width:160px" required /><button class="btn btn-primary">Record</button></div>
+    @foreach (var a in Model.Advances) { <div class="small text-muted mt-1">@a.Employee?.FullName: @(Prefs.Symbol)@((a.Amount - a.Recovered).ToString("N2")) still to recover (given @a.Date.ToString(Prefs.DayMonth))</div> }
+</form>

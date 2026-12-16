@@ -1,0 +1,28 @@
+@using SalonMitra.Infrastructure.Services
+@model ConsentRecord
+@{ ViewData["Title"] = Model.Title; var questions = ConsentService.QuestionList(Model.Questions); }
+<div class="panel mx-auto" style="max-width:640px">
+    <div class="text-muted">@ViewBag.Salon</div>
+    <h1 class="h4">@Model.Title</h1>
+    <p>For @Model.Customer?.FullName</p>
+    @if (Model.Status == ConsentStatus.Signed) { <div class="alert alert-success">Thank you. This form was signed by @Model.SignedName. You do not need to do anything else.</div> }
+    else if (Model.Status == ConsentStatus.Declined) { <div class="alert alert-secondary">You chose not to sign this form. Please speak to the salon.</div> }
+    else if (Model.Status == ConsentStatus.Voided) { <div class="alert alert-secondary">The salon cancelled this form.</div> }
+    else
+    {
+        <div style="white-space:pre-wrap" class="mb-3">@Model.Body</div>
+        <form method="post">
+            @for (var n = 0; n < questions.Length; n++)
+            {
+                <fieldset class="mb-2"><legend class="fs-6">@questions[n]</legend>
+                    <label class="me-3"><input type="radio" name="answers[@n]" value="Y" required /> Yes</label>
+                    <label><input type="radio" name="answers[@n]" value="N" required /> No</label>
+                </fieldset>
+            }
+            <label class="d-block my-3"><input type="checkbox" name="agreed" value="true" /> I have read this and I agree.</label>
+            <label class="form-label">Type your full name to sign</label>
+            <input class="form-control mb-3" name="signedName" maxlength="100" autocomplete="name" />
+            <div class="d-flex gap-2"><button class="btn btn-primary">Sign</button><button class="btn btn-outline-secondary" name="decline" value="true" formnovalidate>I do not agree</button></div>
+        </form>
+    }
+</div>

@@ -1,0 +1,29 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model CatalogueScreen
+@{ ViewData["Title"] = "Categories and gallery"; }
+<p><a asp-controller="Services" asp-action="Index">‹ Services</a></p>
+<div class="grid2">
+    @foreach (var kind in CatalogueController.Kinds)
+    {
+        <div class="panel"><h2>@(char.ToUpper(kind[0]) + kind[1..]) categories</h2>
+            @foreach (var c in Model.Categories.Where(x => x.Kind == kind))
+            {
+                <div class="d-flex gap-2 border-bottom py-1">
+                    <form asp-action="RenameCategory" method="post" class="d-flex gap-2 flex-grow-1"><input type="hidden" name="id" value="@c.Id" /><input name="name" value="@c.Name" class="form-control form-control-sm" maxlength="60" required aria-label="Category name" /><button class="btn btn-sm btn-outline-secondary">Rename</button></form>
+                    <form asp-action="RemoveCategory" method="post" data-confirm="Remove this category?"><input type="hidden" name="id" value="@c.Id" /><button class="btn btn-sm btn-link text-danger">Remove</button></form>
+                </div>
+            }
+            <form asp-action="AddCategory" method="post" class="d-flex gap-2 mt-2"><input type="hidden" name="kind" value="@kind" /><input name="name" class="form-control" placeholder="New category" maxlength="60" required aria-label="New @kind category" /><button class="btn btn-primary">Add</button></form>
+        </div>
+    }
+    <div class="panel"><h2>Booking page gallery</h2>
+        <div class="gallery">
+            @foreach (var f in Model.Gallery)
+            {
+                <form asp-action="RemovePicture" method="post" data-confirm="Remove this picture?"><img src="/files/@f.Id" alt="@f.Name" /><input type="hidden" name="id" value="@f.Id" /><button class="btn btn-sm btn-link text-danger">Remove</button></form>
+            }
+        </div>
+        @if (Model.Gallery.Count == 0) { <div class="empty">No pictures yet.</div> }
+        <form asp-action="Upload" method="post" enctype="multipart/form-data" class="d-flex gap-2 mt-2"><input type="file" name="image" class="form-control" accept="image/png,image/jpeg,image/webp" required aria-label="Gallery picture" /><button class="btn btn-primary">Upload</button></form>
+    </div>
+</div>

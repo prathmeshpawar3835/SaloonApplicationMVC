@@ -1,0 +1,59 @@
+@using SalonMitra.Web.Controllers
+@using SalonMitra.Domain.Entities
+@model WaitlistPage
+@{ ViewData["Title"] = "Waiting list"; }
+<p class="text-muted">Customers who want a day or time that is full. When a slot opens (a cancellation, or a change of staff hours) the matching free times show here and you are notified.</p>
+<div class="grid2">
+    <div class="panel table-responsive">
+        <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+            @if (Model.Branches.Count > 1)
+            {
+                <form method="get" class="d-flex gap-2"><select name="branchId" class="form-select form-select-sm" aria-label="Branch" data-autosubmit>@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select><button class="btn btn-sm btn-outline-secondary">Show</button></form>
+            }
+            <a class="btn btn-sm @(!Model.All ? "btn-primary" : "btn-outline-secondary")" asp-action="Index" asp-route-branchId="@Model.BranchId">Waiting now</a>
+            <a class="btn btn-sm @(Model.All ? "btn-primary" : "btn-outline-secondary")" asp-action="Index" asp-route-branchId="@Model.BranchId" asp-route-all="true">With recent history</a>
+        </div>
+        <table class="table align-middle">
+            <thead><tr><th>Customer</th><th>Wants</th><th>Free times that fit</th><th></th></tr></thead>
+            @foreach (var r in Model.Rows)
+            {
+                var e = r.Entry;
+                <tr>
+                    <td>@e.Customer?.FullName<div class="text-muted small">@e.Customer?.Mobile@(e.AddedOnline ? " · online" : "")</div></td>
+                    <td>@e.Service?.Name<div class="text-muted small">@e.Date.ToString(Prefs.DayMonth), @e.FromTime.ToString(Prefs.Time) to @e.ToTime.ToString(Prefs.Time)@(e.Employee is null ? "" : " · " + e.Employee.FullName)</div>@if (e.Notes is { Length: > 0 }) { <div class="small">@e.Notes</div> }</td>
+                    <td>
+                        @if (e.Status != WaitlistStatus.Waiting) { <span class="badge text-bg-secondary">@e.Status</span> }
+                        else if (r.Expired) { <span class="badge text-bg-secondary">Day passed</span> }
+                        else if (r.Matches.Count == 0) { <span class="text-muted small">Nothing free yet</span> }
+                        else
+                        {
+                            <div class="d-flex flex-wrap gap-1">
+                            @foreach (var s in r.Matches.Take(8))
+                            {
+                                <form asp-action="Book" method="post"><input type="hidden" name="id" value="@e.Id" /><input type="hidden" name="time" value="@s.Time.ToString("HH:mm")" /><input type="hidden" name="employeeId" value="@s.EmployeeId" /><input type="hidden" name="branchId" value="@Model.BranchId" />
+                                <button class="btn btn-sm btn-outline-success" data-confirm="Book @e.Customer?.FullName at @s.Time.ToString(Prefs.Time)?">@s.Time.ToString(Prefs.Time)</button></form>
+                            }
+                            </div>
+                        }
+                    </td>
+                    <td>@if (e.Status == WaitlistStatus.Waiting) { <form asp-action="Cancel" method="post"><input type="hidden" name="id" value="@e.Id" /><input type="hidden" name="branchId" value="@Model.BranchId" /><button class="btn btn-sm btn-link text-danger" data-confirm="Remove from the waiting list?">Remove</button></form> }</td>
+                </tr>
+            }
+        </table>
+        @if (Model.Rows.Count == 0) { <div class="empty">Nobody is waiting.</div> }
+    </div>
+    <form asp-action="Add" method="post" class="panel">
+        <h2>Add to the waiting list</h2>
+        <input type="hidden" name="branchId" value="@Model.BranchId" />
+        <label class="form-label">Customer</label>
+        <select class="form-select mb-2" name="customerId" required><option value="">Choose</option>@foreach (var c in Model.Customers) { <option value="@c.Id">@c.FullName · @c.Mobile</option> }</select>
+        <label class="form-label">Service</label>
+        <select class="form-select mb-2" name="serviceId" required><option value="">Choose</option>@foreach (var s in Model.Services) { <option value="@s.Id">@s.Name</option> }</select>
+        <label class="form-label">Staff (optional)</label>
+        <select class="form-select mb-2" name="employeeId"><option value="">Anyone</option>@foreach (var s in Model.Staff) { <option value="@s.Id">@s.FullName</option> }</select>
+        <label class="form-label">Day</label><input class="form-control mb-2" type="date" name="date" min="@Model.Today.ToString("yyyy-MM-dd")" value="@Model.Today.ToString("yyyy-MM-dd")" required />
+        <div class="row g-2 mb-2"><div class="col-6"><label class="form-label">From</label><input class="form-control" type="time" name="from" value="10:00" required /></div><div class="col-6"><label class="form-label">Until</label><input class="form-control" type="time" name="to" value="19:00" required /></div></div>
+        <label class="form-label">Note (optional)</label><input class="form-control mb-3" name="notes" maxlength="300" />
+        <button class="btn btn-primary">Add to the list</button>
+    </form>
+</div>

@@ -1,0 +1,17 @@
+@inject SalonClock Clock
+@model SubscriptionInvoice
+@{ ViewData["Title"] = $"Subscription invoice SM-{Model.Id:000000}"; var salon = (Tenant)ViewBag.Salon; }
+<div class="panel" style="max-width:640px">
+    <h2>SalonMitra · SM-@Model.Id.ToString("000000")</h2>
+    <p class="mb-2">Billed to <strong>@salon.Name</strong> (@salon.Code)<br />@salon.Address @(salon.GstNumber is null ? "" : $"· GSTIN {salon.GstNumber}")</p>
+    <p class="text-muted">@Clock.ToLocal(Model.CreatedDate).ToString(Prefs.Date) · @Model.Kind · <span class="pill">@Model.Status</span></p>
+    <div class="totals">
+        <div><span>@Model.Plan?.Name</span><span>@Model.Price.ToString("N2")</span></div>
+        @if (Model.Credit > 0) { <div><span>Unused days credit</span><span>-@Model.Credit.ToString("N2")</span></div> }
+        @if (Model.Discount > 0) { <div><span>Coupon @Model.CouponCode</span><span>-@Model.Discount.ToString("N2")</span></div> }
+        <div><span>Tax</span><span>@Model.Tax.ToString("N2")</span></div>
+        <div class="grand"><span>Total</span><span>₹@Model.Total.ToString("N2")</span></div>
+    </div>
+    @if (Model.PaidUtc is DateTime paid) { <p class="small text-muted mt-2 mb-0">Paid @Clock.ToLocal(paid).ToString(Prefs.Date) by @Model.PaidBy @Model.Reference</p> }
+</div>
+<button type="button" class="btn btn-outline-secondary no-print" data-print>Print</button>

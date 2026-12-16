@@ -1,0 +1,16 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: windows-latest   # integration and UI tests use SQL Server Express and Microsoft Edge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - run: dotnet build -c Release
+      - run: dotnet test tests/SalonMitra.UnitTests -c Release --no-build
+      # The remaining suites need a SQL Server; set SALONMITRA_TEST_SERVER to its address.
+      - run: dotnet test tests/SalonMitra.IntegrationTests -c Release --no-build
+        env: { SALONMITRA_TEST_SERVER: "(localdb)\\MSSQLLocalDB" }
+      - run: dotnet test tests/SalonMitra.SecurityTests -c Release --no-build
+        env: { SALONMITRA_TEST_SERVER: "(localdb)\\MSSQLLocalDB" }

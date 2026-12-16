@@ -1,0 +1,24 @@
+@using SalonMitra.Web.Controllers
+@model IReadOnlyList<SalonCard>
+@{ ViewData["Title"] = "Discover salons"; }
+<div class="panel mb-3">
+    <h1 class="h4">Find a salon and book online</h1>
+    <form method="get" class="row g-2">
+        <div class="col-md-5"><input class="form-control" name="q" value="@ViewBag.Q" placeholder="Salon name" aria-label="Salon name" /></div>
+        <div class="col-md-4"><select class="form-select" name="city" aria-label="City"><option value="">All cities</option>@foreach (var c in (List<string>)ViewBag.Cities) { <option value="@c" selected="@(c == ViewBag.City)">@c</option> }</select></div>
+        <div class="col-md-3"><button class="btn btn-primary w-100">Search</button></div>
+    </form>
+</div>
+<div class="grid3">
+    @foreach (var s in Model)
+    {
+        <div class="panel">
+            <h2 class="h5">@s.Name</h2>
+            <div class="text-muted small">@(s.City ?? "")</div>
+            <div class="my-2">@if (s.Reviews > 0) { <span>@s.Rating.ToString("0.0") ★</span> <span class="text-muted small">(@s.Reviews ratings)</span> } else { <span class="text-muted small">No ratings yet</span> }</div>
+            <div class="small text-muted mb-2">@s.Services services@(s.From is decimal f ? $" · from {f:0.##}" : "")</div>
+            <a class="btn btn-primary btn-sm" href="/book/@s.Slug">View and book</a>
+        </div>
+    }
+</div>
+@if (Model.Count == 0) { <div class="empty">No salons match. Salons appear here when their owner turns on the listing.</div> }

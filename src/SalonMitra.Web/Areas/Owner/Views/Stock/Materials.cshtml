@@ -1,0 +1,19 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model MaterialsScreen
+@{ ViewData["Title"] = $"Materials: {Model.Service.Name}"; }
+<div class="panel">
+    <p class="text-muted">These are taken from stock each time the service is billed. Material cost per service: @(Prefs.Symbol)@Model.Cost.ToString("N2")</p>
+    <table class="table"><tr><th>Product</th><th>Used each time</th><th></th></tr>
+        @foreach (var m in Model.Materials)
+        {
+            <tr><td>@m.Product?.Name</td><td>@m.Amount.ToString("0.##") @m.Product?.Unit</td>
+                <td><form asp-action="SaveMaterial" method="post"><input type="hidden" name="serviceId" value="@Model.Service.Id" /><input type="hidden" name="productId" value="@m.ProductId" /><button class="btn btn-sm btn-outline-danger" name="amount" value="0">Remove</button></form></td></tr>
+        }
+    </table>
+    <form asp-action="SaveMaterial" method="post" class="d-flex flex-wrap gap-2">
+        <input type="hidden" name="serviceId" value="@Model.Service.Id" />
+        <select name="productId" class="form-select" style="max-width:300px">@foreach (var p in Model.Products) { <option value="@p.Id">@p.Name (@p.Unit)</option> }</select>
+        <input type="number" step="0.01" min="0.01" name="amount" class="form-control" style="max-width:140px" placeholder="Amount" required />
+        <button class="btn btn-primary">Add or change</button>
+    </form>
+</div>

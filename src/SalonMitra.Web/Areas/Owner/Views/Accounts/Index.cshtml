@@ -1,0 +1,39 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model AccountsScreen
+@{ ViewData["Title"] = "Expenses and cash"; var c = Model.Cash; }
+<form method="get" class="d-flex gap-2 mb-3"><select name="branchId" class="form-select" style="max-width:220px">@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select><input type="month" name="month" value="@Model.Month.ToString("yyyy-MM")" class="form-control" style="max-width:180px" /><button class="btn btn-outline-secondary">Show</button></form>
+<div class="panel"><h2>Today's cash register</h2>
+    @if (c.Day is null)
+    {
+        <form asp-action="Open" method="post" class="d-flex gap-2"><input type="hidden" name="branchId" value="@Model.BranchId" /><input type="number" step="0.01" min="0" name="opening" class="form-control" style="max-width:180px" placeholder="Opening cash" required /><button class="btn btn-primary">Open register</button></form>
+    }
+    else
+    {
+        <div class="totals" style="max-width:360px">
+            <div><span>Opening</span><span>@(Prefs.Symbol)@c.Day.Opening.ToString("N2")</span></div><div><span>Cash sales less refunds</span><span>@(Prefs.Symbol)@c.Sales.ToString("N2")</span></div>
+            <div><span>Cash expenses</span><span>-@(Prefs.Symbol)@c.Expenses.ToString("N2")</span></div><div><span>Supplier payments</span><span>-@(Prefs.Symbol)@c.Suppliers.ToString("N2")</span></div>
+            <div><span>Salaries</span><span>-@(Prefs.Symbol)@c.Salaries.ToString("N2")</span></div><div><span>Deposits and withdrawals</span><span>@(Prefs.Symbol)@c.Other.ToString("N2")</span></div>
+            <div class="grand"><span>Expected in drawer</span><span>@(Prefs.Symbol)@c.Expected.ToString("N2")</span></div>
+        </div>
+        if (c.Day.Counted is null)
+        {
+            <form asp-action="Entry" method="post" class="d-flex flex-wrap gap-2 mt-3"><input type="hidden" name="branchId" value="@Model.BranchId" /><input type="number" step="0.01" name="amount" class="form-control" style="max-width:220px" placeholder="+ put in, - take out" required /><input name="reason" class="form-control" style="max-width:260px" placeholder="Reason" required /><button class="btn btn-outline-secondary">Record</button></form>
+            <form asp-action="Close" method="post" class="d-flex flex-wrap gap-2 mt-2" data-confirm="Close today's register?"><input type="hidden" name="branchId" value="@Model.BranchId" /><input type="number" step="0.01" min="0" name="counted" class="form-control" style="max-width:220px" placeholder="Cash counted" required /><input name="note" class="form-control" style="max-width:260px" placeholder="Note" /><button class="btn btn-primary">Close register</button></form>
+        }
+        else { <p class="mt-2">Closed. Counted @(Prefs.Symbol)@c.Day.Counted.Value.ToString("N2"), difference @(Prefs.Symbol)@((c.Day.Counted.Value - (c.Day.Expected ?? 0)).ToString("N2")). @c.Day.Note</p> }
+    }
+</div>
+<div class="panel table-responsive"><h2>Expenses, @Model.Month.ToString("MMMM yyyy") · @(Prefs.Symbol)@Model.Expenses.Where(e => e.Status == ExpenseStatus.Approved).Sum(e => e.Amount).ToString("N2")</h2>
+    <table class="table"><tr><th>Date</th><th>Category</th><th>Mode</th><th>Amount</th><th></th></tr>
+        @foreach (var e in Model.Expenses) { <tr><td>@e.Date.ToString(Prefs.DayMonth)</td><td>@e.Category @(e.Monthly ? "(monthly)" : "")<div class="text-muted small">@e.Note @if (e.AttachmentFileId is int file && User.IsInRole("Owner")) { <a href="/files/@file">Attachment</a> }</div>
+            @if (e.Status != ExpenseStatus.Approved) { <span class="pill">@e.Status</span> }
+            @if (e.Status == ExpenseStatus.Pending && User.IsInRole("Owner")) { <form asp-action="DecideExpense" method="post" class="d-flex gap-1 mt-1"><input type="hidden" name="id" value="@e.Id" /><input type="hidden" name="branchId" value="@Model.BranchId" /><button class="btn btn-sm btn-outline-success" name="status" value="Approved">Approve</button><button class="btn btn-sm btn-outline-danger" name="status" value="Rejected">Reject</button></form> }</td><td>@e.Mode</td><td>@(Prefs.Symbol)@e.Amount.ToString("N2")</td><td><form asp-action="DeleteExpense" method="post" data-confirm="Remove this expense?"><input type="hidden" name="id" value="@e.Id" /><input type="hidden" name="branchId" value="@Model.BranchId" /><button class="btn btn-sm btn-link text-danger">Remove</button></form></td></tr> }
+    </table>
+    <form asp-action="PostMonthly" method="post"><input type="hidden" name="branchId" value="@Model.BranchId" /><button class="btn btn-sm btn-outline-secondary">Add last month's monthly expenses</button></form>
+</div>
+<form asp-action="AddExpense" method="post" enctype="multipart/form-data" class="panel"><h2>New expense</h2><input type="hidden" name="branchId" value="@Model.BranchId" />
+    <div class="row g-2"><div class="col-md-2"><input type="date" name="date" class="form-control" required /></div><div class="col-md-3"><input name="category" class="form-control" placeholder="Category, e.g. Rent" required list="expenseCategories" /><datalist id="expenseCategories">@foreach (var c in Model.Categories) { <option value="@c"></option> }</datalist></div><div class="col-md-2"><input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="Amount" required /></div><div class="col-md-2"><select name="mode" class="form-select">@foreach (var m in PaymentModes.Money) { <option>@m</option> }</select></div><div class="col-md-3"><input name="note" class="form-control" placeholder="Note" /></div></div>
+    <label class="form-label mt-2">Bill or receipt (PDF or picture)</label><input type="file" name="attachment" class="form-control" accept=".pdf,image/png,image/jpeg,image/webp" style="max-width:360px" />
+    <label class="my-2 d-block"><input type="checkbox" name="monthly" value="true" /> Repeats every month</label>
+    <button class="btn btn-primary">Save expense</button>
+</form>

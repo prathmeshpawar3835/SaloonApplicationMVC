@@ -1,0 +1,21 @@
+@using SalonMitra.Web.Areas.SuperAdmin.Controllers
+@inject SalonClock Clock
+@model ReconScreen
+@{ ViewData["Title"] = "Payment reconciliation"; }
+<div class="stats">
+    <div class="stat"><span>Paid orders</span><b>@Model.Paid</b></div>
+    <div class="stat"><span>Paid total</span><b>@(Prefs.Symbol)@Model.PaidTotal.ToString("N2")</b></div>
+    <div class="stat"><span>Failed</span><b>@Model.Failed</b></div>
+    <div class="stat"><span>Waiting</span><b>@Model.Open</b></div>
+</div>
+<div class="panel table-responsive"><h2>Needs a look</h2>
+    <p class="small text-muted">The last 300 gateway orders, checked against the plans and bills they should have paid for.</p>
+    <table class="table"><tr><th>When</th><th>Order</th><th>For</th><th>Amount</th><th>Problem</th><th></th></tr>
+        @foreach (var r in Model.Rows)
+        {
+            <tr><td>@Clock.ToLocal(r.Order.CreatedDate).ToString(Prefs.ShortDateTime)</td><td class="small text-break">@r.Order.ProviderOrderId</td><td>@r.Order.Purpose</td><td>@(Prefs.Symbol)@r.Order.Amount.ToString("N2")</td><td>@r.Issue</td>
+                <td>@if (r.CanFix) { <form asp-action="ReApply" method="post" data-confirm="Activate this plan now?"><input type="hidden" name="orderId" value="@r.Order.Id" /><button class="btn btn-sm btn-primary">Activate</button></form> }</td></tr>
+        }
+    </table>
+    @if (Model.Rows.Count == 0) { <div class="empty">Everything matches.</div> }
+</div>

@@ -1,0 +1,8 @@
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model List<AuditLog>
+@{ ViewData["Title"] = "Activity log"; int pageNo = ViewBag.Page; int total = ViewBag.Total; }
+<div class="panel table-responsive"><table class="table"><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr>
+    @foreach (var a in Model) { <tr><td>@Clock.ToLocal(a.CreatedDate).ToString(Prefs.DateTime)</td><td>@a.UserName</td><td>@a.Action</td><td>@a.Details</td></tr> }</table>
+    @if (pageNo > 1) { <a asp-action="Audit" asp-route-page="@(pageNo - 1)">Newer</a> } @if (pageNo * 50 < total) { <a class="ms-3" asp-action="Audit" asp-route-page="@(pageNo + 1)">Older</a> }
+</div>

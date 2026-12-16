@@ -1,0 +1,27 @@
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model List<Invoice>
+@{ ViewData["Title"] = "Invoices"; }
+<form method="get" class="panel row g-2 align-items-end mx-0">
+    <div class="col-12 col-md-3"><label class="form-label">Number, name or mobile</label><input name="q" value="@ViewBag.Q" class="form-control" /></div>
+    <div class="col-6 col-md-2"><label class="form-label">Status</label><select name="status" class="form-select"><option value="">Any</option>@foreach (var st in Enum.GetValues<InvoiceStatus>()) { <option selected="@((InvoiceStatus?)ViewBag.Status == st)">@st</option> }</select></div>
+    <div class="col-6 col-md-2"><label class="form-label">From</label><input type="date" name="from" class="form-control" value="@(((DateOnly?)ViewBag.From)?.ToString("yyyy-MM-dd"))" /></div>
+    <div class="col-6 col-md-2"><label class="form-label">To</label><input type="date" name="to" class="form-control" value="@(((DateOnly?)ViewBag.To)?.ToString("yyyy-MM-dd"))" /></div>
+    <div class="col-6 col-md-2"><label><input type="checkbox" name="due" value="true" checked="@((bool)ViewBag.Due)" /> Unpaid only</label></div>
+    <div class="col-12 col-md-1"><button class="btn btn-primary w-100">Filter</button></div>
+</form>
+<div class="panel table-responsive">
+    <table class="table"><tr><th>Invoice</th><th>Customer</th><th>Total</th><th>Balance</th><th>Status</th></tr>
+        @foreach (var i in Model)
+        {
+            <tr><td><a asp-action="Invoice" asp-route-id="@i.Id">@i.Number</a><div class="text-muted small">@Clock.ToLocal(i.CreatedDate).ToString(Prefs.DateTime) · @i.Branch?.Name</div></td>
+                <td>@(i.Customer?.FullName ?? "Walk-in")</td><td>@(Prefs.Symbol)@i.Total.ToString("N2")</td><td>@(Prefs.Symbol)@(i.Status == InvoiceStatus.Refunded ? "0.00" : i.Balance.ToString("N2"))</td><td><span class="pill">@i.Status</span></td></tr>
+        }
+    </table>
+    @if (Model.Count == 0) { <div class="empty">No invoices yet.</div> }
+</div>
+@{ int pg = ViewBag.Page; int all = ViewBag.Total; }
+<div class="d-flex justify-content-between small"><span>@all invoices</span><span>
+    @if (pg > 1) { <a asp-action="History" asp-route-q="@ViewBag.Q" asp-route-status="@ViewBag.Status" asp-route-from="@(((DateOnly?)ViewBag.From)?.ToString("yyyy-MM-dd"))" asp-route-to="@(((DateOnly?)ViewBag.To)?.ToString("yyyy-MM-dd"))" asp-route-due="@ViewBag.Due" asp-route-page="@(pg - 1)">Previous</a> }
+    @if (pg * 25 < all) { <a class="ms-3" asp-action="History" asp-route-q="@ViewBag.Q" asp-route-status="@ViewBag.Status" asp-route-from="@(((DateOnly?)ViewBag.From)?.ToString("yyyy-MM-dd"))" asp-route-to="@(((DateOnly?)ViewBag.To)?.ToString("yyyy-MM-dd"))" asp-route-due="@ViewBag.Due" asp-route-page="@(pg + 1)">Next</a> }
+</span></div>

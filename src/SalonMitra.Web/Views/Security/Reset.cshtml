@@ -1,0 +1,9 @@
+@model (string Email, string Code)
+@{ ViewData["Title"] = "New password"; }
+<form asp-action="Reset" method="post" class="panel">
+    <h2>Choose a new password</h2>
+    <div asp-validation-summary="All" class="text-danger small"></div>
+    <input type="hidden" name="email" value="@Model.Email" /><input type="hidden" name="code" value="@Model.Code" />
+    <input type="password" name="password" class="form-control mb-3" minlength="10" required autocomplete="new-password" />
+    <button class="btn btn-primary w-100">Save</button>
+</form>

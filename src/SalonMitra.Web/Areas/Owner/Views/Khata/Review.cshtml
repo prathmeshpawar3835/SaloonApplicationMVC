@@ -1,0 +1,91 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@using SalonMitra.Domain.Entities
+@model KhataReview
+@{
+    var pg = Model.Page;
+    ViewData["Title"] = "Khata: " + pg.Label;
+    var draft = pg.Status == KhataStatus.Draft;
+    string Tone(int c) => c >= 80 ? "text-bg-success" : c >= 55 ? "text-bg-warning" : "text-bg-danger";
+}
+<p><a asp-action="Index">‹ Old khata and udhar</a></p>
+<div class="stats">
+    <div class="stat"><span>Page</span><b>@pg.Label</b></div>
+    <div class="stat"><span>Dues on this page</span><b>@(Prefs.Symbol)@Model.TotalDue.ToString("N2")</b></div>
+    <div class="stat"><span>Payments on this page</span><b>@(Prefs.Symbol)@Model.TotalPaid.ToString("N2")</b></div>
+    <div class="stat"><span>Status</span><b>@(pg.Status switch { KhataStatus.Draft => "To check", KhataStatus.Posted => "Posted", _ => "Undone" })</b></div>
+</div>
+@if (pg.Note is { Length: > 0 } && draft) { <div class="alert alert-warning">@pg.Note</div> }
+<div class="row g-3">
+    @if (pg.FileId is int fileId)
+    {
+        <div class="col-xl-4">
+            <div class="panel" style="position:sticky;top:.5rem">
+                <h2>The page</h2>
+                <a href="/files/@fileId" target="_blank"><img src="/files/@fileId" alt="The khata page that was uploaded" style="max-width:100%;max-height:75vh;object-fit:contain;border:1px solid #ddd" /></a>
+                <p class="text-muted small mt-2 mb-0">Compare each line on the right with the picture. Engine: @pg.Engine.</p>
+            </div>
+        </div>
+    }
+    <div class="@(pg.FileId is null ? "col-12" : "col-xl-8")">
+        <form asp-action="Save" asp-route-id="@pg.Id" method="post" class="panel table-responsive">
+            @if (draft)
+            {
+                <p class="text-muted small">Green lines are likely right, amber need a look, red are doubtful. Tick the lines to post. A line with a customer picked goes to that customer; with none picked it makes a new customer from the name and mobile.</p>
+            }
+            <table class="table align-middle">
+                <thead><tr>@if (draft) { <th>Post</th> }<th>Name and mobile</th><th>Date</th><th>Amount</th><th>Kind</th><th>Customer</th><th>Sure</th></tr></thead>
+                <tbody>
+                @{ var i = 0; }
+                @foreach (var v in Model.Rows)
+                {
+                    var r = v.Row;
+                    if (draft && r.Status == KhataRowStatus.Pending)
+                    {
+                        var ready = r.Confidence >= 70 && r.Amount > 0 && (r.CustomerId != null || (r.Name.Length > 1 && (r.Mobile?.Length ?? 0) == 10));
+                        <tr>
+                            <td><input type="hidden" name="rows[@i].Id" value="@r.Id" /><input type="checkbox" name="rows[@i].Post" value="true" checked="@ready" /><input type="hidden" name="rows[@i].Post" value="false" /></td>
+                            <td style="min-width:200px"><input class="form-control form-control-sm mb-1" name="rows[@i].Name" value="@r.Name" maxlength="120" placeholder="Name" /><input class="form-control form-control-sm" name="rows[@i].Mobile" value="@r.Mobile" maxlength="20" inputmode="tel" placeholder="Mobile (for a new customer)" />@if (r.RawText is { Length: > 0 }) { <div class="text-muted small mt-1">Read as: @r.RawText</div> }</td>
+                            <td><input class="form-control form-control-sm" type="date" name="rows[@i].Date" value="@r.EntryDate?.ToString("yyyy-MM-dd")" /></td>
+                            <td><input class="form-control form-control-sm" style="width:7rem" type="number" step="0.01" min="0" name="rows[@i].Amount" value="@(r.Amount == 0 ? "" : r.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                            <td><select class="form-select form-select-sm" name="rows[@i].IsPayment"><option value="false" selected="@(!r.IsPayment)">Due</option><option value="true" selected="@r.IsPayment">Payment</option></select></td>
+                            <td style="min-width:200px"><select class="form-select form-select-sm" name="rows[@i].CustomerId"><option value="">New customer</option>@foreach (var o in v.Candidates) { <option value="@o.Id" selected="@(r.CustomerId == o.Id)">@o.Label@(o.Score is > 0 and < 100 ? $" ({o.Score}%)" : "")</option>}</select></td>
+                            <td><span class="badge @Tone(r.Confidence)">@r.Confidence%</span></td>
+                        </tr>
+                        i++;
+                    }
+                    else
+                    {
+                        <tr class="@(r.Status == KhataRowStatus.Skipped ? "text-muted" : "")">
+                            @if (draft) { <td></td> }
+                            <td>@r.Name<div class="text-muted small">@r.Mobile</div></td>
+                            <td>@r.EntryDate?.ToString(Prefs.Date)</td>
+                            <td>@(Prefs.Symbol)@r.Amount.ToString("N2")</td>
+                            <td>@(r.IsPayment ? "Payment" : "Due")</td>
+                            <td>@if (r.CustomerId is int cid) { <a asp-area="" asp-controller="Customers" asp-action="Ledger" asp-route-id="@cid">Open ledger</a> }</td>
+                            <td>@(r.Status == KhataRowStatus.Posted ? "Posted" : r.Status == KhataRowStatus.Skipped ? "Skipped" : "")</td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+            @if (Model.Rows.Count == 0) { <div class="empty">No lines yet. Add some below.</div> }
+            @if (draft)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <button class="btn btn-primary" name="act" value="post" data-confirm="Post the ticked lines to the customers' ledgers? You can undo the whole page later.">Post ticked lines</button>
+                    <button class="btn btn-outline-primary" name="act" value="save">Save changes</button>
+                    <button class="btn btn-outline-secondary" name="act" value="more">Add 5 lines</button>
+                    <button class="btn btn-outline-secondary ms-auto" name="act" value="finish" data-confirm="Finish this page? Lines that are not posted will be skipped.">Finish page</button>
+                </div>
+            }
+        </form>
+        @if (pg.Status == KhataStatus.Posted)
+        {
+            <form asp-action="Undo" asp-route-id="@pg.Id" method="post" class="mt-2"><button class="btn btn-outline-danger" data-confirm="Undo this page? Opposite entries are added to each customer's ledger.">Undo this page</button></form>
+        }
+        @if (!string.IsNullOrWhiteSpace(pg.RawText) && draft)
+        {
+            <details class="mt-3"><summary>Text the reader found</summary><pre class="small">@pg.RawText</pre></details>
+        }
+    </div>
+</div>

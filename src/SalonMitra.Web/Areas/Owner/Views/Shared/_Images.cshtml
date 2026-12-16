@@ -1,0 +1,19 @@
+@model (string Kind, int ItemId, IEnumerable<ItemImage> Images)
+@{
+    var (kind, itemId, images) = Model;
+    var ratio = ImageService.Ratio(kind) is (int w, int h) ? $"{w} / {h}" : "1 / 1";
+    var single = kind is "service" or "branch";
+    var list = images.Where(i => i.Kind == kind && i.ItemId == itemId).OrderBy(i => i.SortOrder).ToList();
+}
+<div class="imgs" data-images data-kind="@kind" data-item="@itemId" data-ratio="@(ImageService.Ratio(kind) is (int rw, int rh) ? rw + ":" + rh : "")" data-max="@(single ? 1 : kind == "banner" ? 6 : 8)">
+    <div class="imgs-list">
+        @foreach (var i in list)
+        {
+            <figure class="img-tile" data-id="@i.Id" data-fx="@i.FocalX" data-fy="@i.FocalY" data-zoom="@i.Zoom" data-alt="@i.Alt">
+                <span class="img-frame" style="aspect-ratio:@ratio"><img src="/media/@i.Id?w=480" alt="@i.Alt" loading="lazy" /></span>
+                <figcaption><button type="button" class="btn btn-sm btn-outline-secondary" data-img-edit>@(kind == "product" ? "Details" : "Crop") </button><button type="button" class="btn btn-sm btn-outline-danger" data-img-delete aria-label="Delete picture"><svg class="icon" style="width:14px;height:14px"><use href="/icons/ui.svg#trash"></use></svg></button></figcaption>
+            </figure>
+        }
+    </div>
+    <label class="dropzone" data-drop tabindex="0" role="button"><svg class="icon"><use href="/icons/ui.svg#upload"></use></svg><b>Drop pictures here</b><span>or click to choose (JPG, PNG or WEBP, up to 10 MB)</span><input type="file" accept="image/png,image/jpeg,image/webp" @(single ? "" : "multiple") hidden /></label>
+</div>

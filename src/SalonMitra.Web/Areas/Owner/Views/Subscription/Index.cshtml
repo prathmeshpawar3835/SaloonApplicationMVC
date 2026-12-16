@@ -1,0 +1,76 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@inject SalonClock Clock
+@model SubscriptionScreen
+@{ ViewData["Title"] = "Subscription"; var current = Model.Status.Current; }
+<div class="panel">
+    <h2>Current plan</h2>
+    @if (current is null) { <div class="empty">No subscription yet. Choose a plan below.</div> }
+    else
+    {
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <div class="me-auto"><div class="h4 mb-0">@current.Plan?.Name @(current.IsTrial ? "(free trial)" : "")</div>
+                <div class="text-muted">@current.StartsOn.ToString(Prefs.Date) to @(current.EndsOn?.ToString(Prefs.Date) ?? "lifetime") · <span class="pill">@Model.Status.State</span>@(current.CancelledOn is null ? "" : " · will not renew")</div></div>
+            @if (current.EndsOn is not null)
+            {
+                <form asp-action="Cancel" method="post" data-confirm="@(current.CancelledOn is null ? "Stop at the end of this term?" : "Keep this subscription?")"><button class="btn btn-sm btn-outline-secondary">@(current.CancelledOn is null ? "Cancel renewal" : "Keep renewing")</button></form>
+            }
+        </div>
+    }
+</div>
+<div class="stats">
+    @foreach (var u in Model.Usage)
+    {
+        <div class="stat"><span>@u.Label</span><b>@u.Used <small class="text-muted">/ @(u.Limit?.ToString() ?? "unlimited")</small></b></div>
+    }
+</div>
+@if (Model.Quote is { } q)
+{
+    <form asp-action="Order" method="post" class="panel">
+        <h2>@q.Kind to @q.Plan.Name</h2>
+        <input type="hidden" name="planId" value="@q.Plan.Id" /><input type="hidden" name="coupon" value="@q.CouponCode" />
+        <div class="totals" style="max-width:360px">
+            <div><span>Price</span><span>@(Prefs.Symbol)@q.Price.ToString("N2")</span></div>
+            @if (q.Credit > 0) { <div><span>Unused days credit</span><span>-@q.Credit.ToString("N2")</span></div> }
+            @if (q.Discount > 0) { <div><span>Coupon @q.CouponCode</span><span>-@q.Discount.ToString("N2")</span></div> }
+            <div><span>Tax @q.Plan.TaxPercent.ToString("0.##")%</span><span>@q.Tax.ToString("N2")</span></div>
+            <div class="grand"><span>To pay</span><span>@(Prefs.Symbol)@q.Total.ToString("N2")</span></div>
+        </div>
+        <p class="text-muted small mt-2">Runs @q.StartsOn.ToString(Prefs.Date) to @(q.EndsOn?.ToString(Prefs.Date) ?? "lifetime").</p>
+        <button class="btn btn-primary">@(Model.CanPayOnline && q.Total > 0 ? "Pay online" : "Request this plan")</button>
+    </form>
+}
+<div class="stats">
+    @foreach (var p in Model.Plans)
+    {
+        <form method="get" asp-action="Index" class="stat">
+            <span>@p.Name @if (p.IsRecommended) { <em class="pill">Recommended</em> }</span>
+            <b>@(Prefs.Symbol)@p.Price.ToString("N0")</b>
+            <div class="small text-muted">@(p.ValidityDays is int d ? $"{d} days" : "Lifetime") · @(p.MaxBranches?.ToString() ?? "∞") branches · @(p.MaxStaff?.ToString() ?? "∞") staff</div>
+            <div class="small text-muted mb-2">@p.Description</div>
+            <input type="hidden" name="planId" value="@p.Id" />
+            <input name="coupon" class="form-control form-control-sm mb-2" placeholder="Coupon code" />
+            <button class="btn btn-sm btn-primary w-100">@(p.Id == current?.PlanId ? "Renew" : "Choose")</button>
+        </form>
+    }
+</div>
+<div class="panel table-responsive"><h2>Invoices</h2>
+    <table class="table"><tr><th>Date</th><th>Plan</th><th>Total</th><th>Status</th><th></th></tr>
+        @foreach (var i in Model.Invoices)
+        {
+            <tr><td>@Clock.ToLocal(i.CreatedDate).ToString(Prefs.Date)</td><td>@i.Plan?.Name · @i.Kind</td><td>@(Prefs.Symbol)@i.Total.ToString("N2")</td><td><span class="pill">@i.Status</span></td>
+                <td><a asp-action="Invoice" asp-route-id="@i.Id">View</a>
+                    @if (i.Status == InvoicePaymentStatus.Pending && Model.CanPayOnline) { <form asp-action="Pay" method="post" class="d-inline"><input type="hidden" name="invoiceId" value="@i.Id" /><button class="btn btn-sm btn-primary">Pay</button></form> }</td></tr>
+        }
+    </table>
+    @if (Model.Invoices.Count == 0) { <div class="empty">No invoices yet.</div> }
+</div>
+<div class="panel table-responsive"><h2>History</h2>
+    <table class="table"><tr><th>Plan</th><th>From</th><th>To</th><th>Paid</th></tr>
+        @foreach (var s in Model.History) { <tr><td>@s.Plan?.Name @(s.IsTrial ? "(trial)" : "")</td><td>@s.StartsOn.ToString(Prefs.Date)</td><td>@(s.EndsOn?.ToString(Prefs.Date) ?? "Lifetime")</td><td>@(Prefs.Symbol)@((s.Amount + s.TaxAmount).ToString("N2"))</td></tr> }
+    </table>
+</div>
+
+<div class="panel"><h2>Auto-renewal</h2>
+    <p class="small text-muted">Three days before the plan ends, a renewal invoice is raised and you are notified. You still pay it yourself; a saved card is never charged without you.</p>
+    <form asp-action="AutoRenew" method="post" class="d-flex gap-2"><input type="hidden" name="on" value="@((!(bool)(ViewBag.AutoRenew ?? false)).ToString().ToLower())" /><span class="me-auto">Auto-renewal is <strong>@((bool)(ViewBag.AutoRenew ?? false) ? "on" : "off")</strong></span><button class="btn btn-outline-secondary">@((bool)(ViewBag.AutoRenew ?? false) ? "Turn off" : "Turn on")</button></form>
+</div>

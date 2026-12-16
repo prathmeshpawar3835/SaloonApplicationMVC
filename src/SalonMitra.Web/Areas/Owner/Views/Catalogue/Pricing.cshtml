@@ -1,0 +1,16 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model PricingScreen
+@{ ViewData["Title"] = "Branch prices: " + Model.Service.Name; }
+<p><a asp-controller="Services" asp-action="Index">‹ Services</a></p>
+<div class="panel"><h2>Standard price @(Prefs.Symbol)@Model.Service.Price.ToString("N2")</h2>
+    @foreach (var r in Model.Rows)
+    {
+        <form asp-action="Pricing" method="post" class="row g-2 align-items-end border-bottom py-2">
+            <input type="hidden" name="id" value="@Model.Service.Id" /><input type="hidden" name="branchId" value="@r.Branch.Id" />
+            <div class="col-12 col-md-3"><b>@r.Branch.Name</b></div>
+            <div class="col-6 col-md-3"><label class="form-label">Price here (empty = standard)</label><input type="number" step="0.01" min="0" name="price" class="form-control" value="@r.Price?.ToString("0.##")" /></div>
+            <div class="col-6 col-md-3"><label class="form-label">Offered here</label><select name="available" class="form-select"><option value="true" selected="@r.Available">Yes</option><option value="false" selected="@(!r.Available)">No</option></select></div>
+            <div class="col-12 col-md-3"><button class="btn btn-primary w-100">Save</button></div>
+        </form>
+    }
+</div>

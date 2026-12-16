@@ -1,0 +1,66 @@
+@using SalonMitra.Web.Controllers
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model CustomerHistory
+@{ var c = Model.Customer; ViewData["Title"] = c.FullName; var today = Clock.Today; }
+<p><a asp-action="Index">‹ Customers</a> · <a asp-action="Index" asp-route-id="@c.Id">Edit details</a> · <a asp-action="Ledger" asp-route-id="@c.Id">Ledger and khata</a> · <a asp-controller="Consents" asp-action="Index" asp-route-customerId="@c.Id">Consent forms</a></p>
+<div class="stats">
+    <div class="stat"><span>Spent so far</span><b>@(Prefs.Symbol)@(((decimal)ViewBag.Spent).ToString("N0"))</b></div>
+    <div class="stat"><span>Outstanding</span><b>@(Prefs.Symbol)@(((decimal)ViewBag.Due).ToString("N2"))</b></div>
+    <div class="stat"><span>Loyalty points</span><b>@c.LoyaltyPoints</b></div>
+    <div class="stat"><span>Visits billed</span><b>@Model.Invoices.Count(i => i.Status == InvoiceStatus.Finalized)</b></div>
+</div>
+<div class="panel">
+    @if (c.PhotoFileId is int photo) { <img class="photo mb-2" src="/files/@photo" alt="Photo of @c.FullName" /> }
+    <div>@c.Mobile @c.Email</div>
+    <div class="small text-muted">@c.Gender @(c.DateOfBirth is DateOnly d ? "· Born " + d.ToString(Prefs.DayMonth) : "") @(c.Anniversary is DateOnly wed ? "· Anniversary " + wed.ToString(Prefs.DayMonth) : "") @(c.Address is null ? "" : "· " + c.Address)</div>
+    @if (c.GroupName is not null) { <span class="pill me-1">@c.GroupName</span> }
+    @foreach (var tag in (c.Tags ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) { <span class="pill me-1">@tag</span> }
+    <div class="small">Referral code: <strong>@c.ReferralCode</strong></div>
+    @if (ViewBag.Referrer is string referrer) { <div class="small">Referred by @referrer</div> }
+    @if (c.AllergyNotes is not null) { <div class="alert alert-warning mt-2 mb-0">@c.AllergyNotes</div> }
+    @if (c.Notes is not null) { <div class="small mt-2">@c.Notes</div> }
+    @if (User.IsInRole("Owner") && c.PrivateNotes is not null) { <div class="small mt-2"><b>Private:</b> @c.PrivateNotes</div> }
+    <form asp-action="Photo" method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 mt-2"><input type="hidden" name="id" value="@c.Id" /><input type="file" name="photo" accept="image/png,image/jpeg,image/webp" class="form-control" style="max-width:260px" required aria-label="Customer photo" /><button class="btn btn-outline-secondary">Save photo</button></form>
+</div>
+<div class="grid2">
+    <div class="panel"><h2>Memberships and packages</h2>
+        @foreach (var m in Model.Memberships)
+        {
+            <div class="d-flex flex-wrap gap-2 align-items-center border-bottom py-1">
+                <span class="me-auto">@m.Plan?.Name · @m.StartsOn.ToString(Prefs.Date) to @m.EndsOn.ToString(Prefs.Date)@(m.SessionsLeft is int n ? $" · {n} left" : "")</span>
+                <span class="pill">@(m.Status == MembershipStatus.Active && m.EndsOn < today ? "Expired" : m.Status == MembershipStatus.Active && m.SessionsLeft == 0 ? "Used up" : m.Status.ToString())</span>
+                @if (m.Status != MembershipStatus.Cancelled) { <a class="btn btn-sm btn-outline-secondary" asp-controller="Billing" asp-action="Index" asp-route-customerId="@c.Id" asp-route-planId="@m.PlanId">Renew</a> }
+            </div>
+        }
+        @if (Model.Memberships.Count == 0) { <div class="empty">No memberships.</div> }
+        @if (((List<InvoiceLine>)ViewBag.Used).Count > 0) { <h2 class="mt-3">Redeemed</h2> }
+        @foreach (var l in (List<InvoiceLine>)ViewBag.Used) { <div class="small border-bottom py-1">@Clock.ToLocal(l.CreatedDate).ToString(Prefs.Date) · @l.Description · saved @(Prefs.Symbol)@l.Discount.ToString("N2")</div> }
+    </div>
+    <div class="panel"><h2>Points history</h2>
+        @foreach (var t in (List<LoyaltyTransaction>)ViewBag.Points) { <div class="d-flex justify-content-between small border-bottom py-1"><span>@Clock.ToLocal(t.CreatedDate).ToString(Prefs.Date) · @t.Reason</span><b>@t.Points.ToString("+0;-0")</b></div> }
+        @if (((List<LoyaltyTransaction>)ViewBag.Points).Count == 0) { <div class="empty">No points yet.</div> }
+    </div>
+</div>
+<div class="panel"><h2>Visits and appointments</h2>
+    @foreach (var a in Model.Appointments) { <div class="border-bottom py-1">@Clock.ToLocal(a.StartUtc).ToString(Prefs.DateTime) · @string.Join(", ", a.Items.Select(i => i.Service?.Name)) with @a.Employee?.FullName <span class="pill">@a.Status</span></div> }
+    @if (Model.Appointments.Count == 0) { <div class="empty">No appointments.</div> }
+</div>
+<div class="grid2">
+    <div class="panel"><h2>Purchases</h2>
+        @foreach (var i in Model.Invoices) { <div class="d-flex justify-content-between border-bottom py-1"><a asp-controller="Billing" asp-action="Invoice" asp-route-id="@i.Id">@i.Number · @Clock.ToLocal(i.CreatedDate).ToString(Prefs.Date)</a><span>@(Prefs.Symbol)@i.Total.ToString("N2") @(i.Status == InvoiceStatus.Finalized ? "" : $"({i.Status})")</span></div> }
+        @if (Model.Invoices.Count == 0) { <div class="empty">No bills.</div> }
+    </div>
+    <div class="panel"><h2>Payments</h2>
+        @foreach (var p in (List<Payment>)ViewBag.Payments) { <div class="d-flex justify-content-between small border-bottom py-1"><span>@Clock.ToLocal(p.CreatedDate).ToString(Prefs.Date) · @p.Mode @p.Reference</span><span>@(Prefs.Symbol)@p.Amount.ToString("N2")</span></div> }
+        @if (((List<Payment>)ViewBag.Payments).Count == 0) { <div class="empty">No payments.</div> }
+    </div>
+</div>
+<div class="panel"><h2>Feedback and reviews</h2>
+    @foreach (var r in (List<Review>)ViewBag.Reviews) { <div class="border-bottom py-1">@r.Rating ★ @r.Comment <span class="small text-muted">online, @Clock.ToLocal(r.CreatedDate).ToString(Prefs.Date)</span></div> }
+    @foreach (var f in (List<CustomerFeedback>)ViewBag.Feedback) { <div class="border-bottom py-1">@(f.Rating is int n ? n + " ★ " : "")@f.Text <span class="small text-muted">@f.CreatedBy, @Clock.ToLocal(f.CreatedDate).ToString(Prefs.Date)</span></div> }
+    <form asp-action="Feedback" method="post" class="d-flex flex-wrap gap-2 mt-2"><input type="hidden" name="id" value="@c.Id" /><select name="rating" class="form-select w-auto" aria-label="Stars"><option value="">No rating</option>@for (var n = 5; n >= 1; n--) { <option value="@n">@n ★</option> }</select><input name="text" class="form-control" style="max-width:420px" placeholder="What did the customer say?" required maxlength="1000" /><button class="btn btn-outline-secondary">Add feedback</button></form>
+</div>
+<form asp-action="OnlineAccess" method="post" class="panel d-flex flex-wrap gap-2" data-confirm="Set the online booking password for this customer? Confirm you are speaking to them.">
+    <input type="hidden" name="id" value="@c.Id" /><input type="password" name="password" class="form-control" style="max-width:260px" minlength="8" required autocomplete="new-password" placeholder="Online booking password" /><button class="btn btn-outline-secondary">Set online access</button>
+</form>

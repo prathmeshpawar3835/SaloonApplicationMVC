@@ -1,0 +1,59 @@
+@using SalonMitra.Web.Controllers
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model GiftCardsPage
+@{ ViewData["Title"] = "Gift cards"; var today = Clock.Today; }
+<div class="stats">
+    <div class="stat"><span>Gift card balance owed</span><b>@(Prefs.Symbol)@Model.Outstanding.ToString("N2")</b></div>
+    <div class="stat"><span>Customer wallets hold</span><b>@(Prefs.Symbol)@Model.WalletTotal.ToString("N2")</b></div>
+    <div class="stat"><span>Cards shown</span><b>@Model.Cards.Count</b></div>
+</div>
+<p class="text-muted small">This money was paid to you in advance, so it is not revenue until a customer spends it on a bill.</p>
+<div class="grid2">
+    <div>
+        <form method="get" class="panel mb-3">
+            <h2>Check a card</h2>
+            <div class="d-flex gap-2"><input class="form-control" name="code" value="@Model.Query" placeholder="Gift card code" maxlength="30" /><button class="btn btn-outline-primary">Check</button></div>
+            @if (ViewBag.LookupError is string lookupError) { <div class="text-danger small mt-2" role="alert">@lookupError</div> }
+            @if (Model.Found is { } f)
+            {
+                <div class="mt-3">
+                    <b>@StoredValueService.Pretty(f.Card.Code)</b> · <span class="badge @(f.Usable ? "text-bg-success" : "text-bg-secondary")">@f.Status</span>
+                    <div>Balance @(Prefs.Symbol)@f.Card.Balance.ToString("N2") of @(Prefs.Symbol)@f.Card.InitialValue.ToString("N2")@(f.Card.ExpiresOn is DateOnly e ? " · expires " + e.ToString(Prefs.Date) : "")</div>
+                    <a asp-action="Card" asp-route-id="@f.Card.Id">Open card</a>
+                </div>
+            }
+        </form>
+        <div class="panel table-responsive">
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                @foreach (var (key, label) in new[] { ("active", "Active"), ("used", "Used up"), ("expired", "Expired"), ("cancelled", "Cancelled"), ("all", "All") })
+                { <a class="btn btn-sm @(Model.Filter == key ? "btn-primary" : "btn-outline-secondary")" asp-action="Index" asp-route-filter="@key">@label</a> }
+            </div>
+            <table class="table">
+                <thead><tr><th>Code</th><th>For</th><th class="text-end">Balance</th><th class="text-end">Value</th><th>Status</th><th>Expires</th></tr></thead>
+                @foreach (var c in Model.Cards)
+                {
+                    <tr><td><a asp-action="Card" asp-route-id="@c.Id">@StoredValueService.Pretty(c.Code)</a></td><td>@c.RecipientName</td><td class="text-end">@c.Balance.ToString("N2")</td><td class="text-end">@c.InitialValue.ToString("N2")</td><td>@StoredValueService.StatusOf(c, today)</td><td>@c.ExpiresOn?.ToString(Prefs.Date)</td></tr>
+                }
+            </table>
+            @if (Model.Cards.Count == 0) { <div class="empty">No gift cards here.</div> }
+        </div>
+    </div>
+    <form asp-action="Sell" method="post" class="panel">
+        <h2>Sell a gift card</h2>
+        @if (Model.Branches.Count > 1)
+        {
+            <label class="form-label">Branch</label>
+            <select class="form-select mb-2" name="branchId">@foreach (var b in Model.Branches) { <option value="@b.Id">@b.Name</option> }</select>
+        }
+        else { <input type="hidden" name="branchId" value="@Model.Branches.FirstOrDefault()?.Id" /> }
+        <label class="form-label">Value (@Prefs.Symbol)</label><input class="form-control mb-2" type="number" name="value" min="1" max="100000" step="0.01" required />
+        <label class="form-label">Paid by</label>
+        <select class="form-select mb-2" name="mode">@foreach (var m in PaymentModes.Money.Where(m => m != PaymentMode.Online)) { <option>@m</option> }</select>
+        <label class="form-label">For (name, optional)</label><input class="form-control mb-2" name="recipientName" maxlength="100" />
+        <label class="form-label">Mobile (optional)</label><input class="form-control mb-2" name="recipientMobile" maxlength="20" inputmode="tel" />
+        <label class="form-label">Valid until (optional)</label><input class="form-control mb-2" type="date" name="expires" min="@today.AddDays(1).ToString("yyyy-MM-dd")" />
+        <label class="form-label">Note (optional)</label><input class="form-control mb-3" name="note" maxlength="300" />
+        <button class="btn btn-primary">Sell and show the card</button>
+    </form>
+</div>

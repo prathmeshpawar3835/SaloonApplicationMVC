@@ -1,0 +1,45 @@
+@using SalonMitra.Web.Areas.SuperAdmin.Controllers
+@inject SalonClock Clock
+@model PlatformDashboard
+@{ ViewData["Title"] = "Platform dashboard"; ViewData["Charts"] = true; }
+<div class="stats">
+    <div class="stat"><span>Registered salons</span><b>@Model.Total</b></div>
+    <div class="stat"><span>Active</span><b>@Model.Active</b></div>
+    <div class="stat"><span>Inactive</span><b>@Model.Inactive</b></div>
+    <div class="stat"><span>Suspended</span><b>@Model.Suspended</b></div>
+    <div class="stat"><span>On trial</span><b>@Model.Trial</b></div>
+    <div class="stat"><span>Expired</span><b>@Model.Expired</b></div>
+    <div class="stat"><span>Monthly recurring revenue</span><b>₹@Model.MonthlyRecurring.ToString("N0")</b></div>
+    <div class="stat"><span>Annual recurring revenue</span><b>₹@((Model.MonthlyRecurring * 12).ToString("N0"))</b></div>
+    <div class="stat"><span>Subscriptions recorded</span><b>₹@Model.Revenue.ToString("N0")</b></div>
+    <div class="stat"><span>Outstanding payments</span><b>₹@Model.Outstanding.ToString("N0")</b></div>
+    <div class="stat"><span>New this month</span><b>@Model.NewThisMonth</b></div>
+    <div class="stat"><span>Churn, last 30 days</span><b>@Model.ChurnPercent%</b></div>
+    <div class="stat"><span>Renewing in 7 days</span><b>@Model.RenewingSoon</b></div>
+    <div class="stat"><span>Open support tickets</span><b>@Model.OpenTickets</b></div>
+</div>
+<div class="grid2">
+    <div class="panel"><h2>Revenue</h2><partial name="_Chart" model="Model.RevenueChart" /></div>
+    <div class="panel"><h2>Salon growth</h2><partial name="_Chart" model="Model.GrowthChart" /></div>
+</div>
+<div class="grid2">
+    <div class="panel table-responsive"><h2>Renewals in 30 days</h2>
+        <table class="table"><tr><th>Salon</th><th>Plan</th><th>Ends</th></tr>@foreach (var r in Model.Renewals) { <tr><td>@r.Tenant.Name</td><td>@r.Subscription?.Plan?.Name</td><td>@r.Subscription?.EndsOn?.ToString(Prefs.Date)</td></tr> }</table>
+        @if (Model.Renewals.Count == 0) { <div class="empty">Nothing due.</div> }
+    </div>
+    <div class="panel table-responsive"><h2>Recent activity</h2>
+        <table class="table"><tr><th>When</th><th>Action</th><th>Details</th></tr>@foreach (var a in Model.Activity) { <tr><td>@Clock.ToLocal(a.CreatedDate).ToString(Prefs.ShortDateTime)</td><td>@a.Action</td><td>@a.Details</td></tr> }</table>
+        @if (Model.Activity.Count == 0) { <div class="empty">No activity yet.</div> }
+    </div>
+</div>
+<div class="panel table-responsive">
+    <h2>Newest salons</h2>
+    <table class="table">
+        <tr><th>Salon</th><th>Plan</th><th>Subscription</th><th>Ends</th></tr>
+        @foreach (var r in Model.Recent)
+        {
+            <tr><td><a asp-controller="SupportAccess" asp-action="Index" asp-route-id="@r.Tenant.Id">@r.Tenant.Name</a></td><td>@r.Subscription?.Plan?.Name</td><td><span class="pill">@r.State</span></td><td>@(r.Subscription?.EndsOn?.ToString(Prefs.Date) ?? "-")</td></tr>
+        }
+    </table>
+    @if (Model.Recent.Count == 0) { <div class="empty">No salons yet. <a asp-controller="Salons" asp-action="Create">Register the first one</a>.</div> }
+</div>

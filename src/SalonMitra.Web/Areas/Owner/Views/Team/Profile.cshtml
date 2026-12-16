@@ -1,0 +1,59 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@inject SalonClock Clock
+@model ProfileScreen
+@{ var e = Model.Employee; ViewData["Title"] = e.FullName; var mine = e.EligibleServices.Split(',', StringSplitOptions.RemoveEmptyEntries); string? Iso(DateOnly? d) => d?.ToString("yyyy-MM-dd"); }
+<p><a asp-controller="Staff" asp-action="Index">‹ Staff</a></p>
+<div class="stats">
+    <div class="stat"><span>Branch</span><b>@e.Branch?.Name</b><div class="small text-muted">@e.Designation</div></div>
+    <div class="stat"><span>Status</span><b>@(e.IsActive ? "Active" : "Inactive")</b></div>
+    <div class="stat"><span>Revenue this month</span><b>@(Prefs.Symbol)@Model.Performance.Months[^1].Revenue.ToString("N0")</b><div class="small text-muted">@(e.MonthlyTarget > 0 ? $"{Model.Performance.Months[^1].Revenue * 100 / e.MonthlyTarget:0}% of target" : "No target set")</div></div>
+    <div class="stat"><span>Customer rating</span><b>@(Model.Performance.Rating is double r ? r.ToString("0.0") + " / 5" : "-")</b><div class="small text-muted">@Model.Performance.Ratings rating(s)</div></div>
+</div>
+<form asp-action="SaveProfile" method="post" enctype="multipart/form-data" class="panel">
+    <h2>Profile</h2>
+    <input type="hidden" name="id" value="@e.Id" />
+    @if (e.PhotoFileId is int photo) { <img class="photo mb-2" src="/files/@photo" alt="Photo of @e.FullName" /> }
+    <div class="row g-2">
+        <div class="col-6 col-md-3"><label class="form-label">Staff code</label><input class="form-control" name="code" value="@e.Code" maxlength="20" /></div>
+        <div class="col-6 col-md-3"><label class="form-label">Personal email</label><input type="email" class="form-control" name="email" value="@e.Email" /></div>
+        <div class="col-6 col-md-3"><label class="form-label">Joined on</label><input type="date" class="form-control" name="joinedOn" value="@Iso(e.JoinedOn)" /></div>
+        <div class="col-6 col-md-3"><label class="form-label">Left on (resigned)</label><input type="date" class="form-control" name="leftOn" value="@Iso(e.LeftOn)" /></div>
+        <div class="col-md-6"><label class="form-label">Address</label><input class="form-control" name="address" value="@e.Address" maxlength="300" /></div>
+        <div class="col-md-3"><label class="form-label">Emergency contact</label><input class="form-control" name="emergencyContact" value="@e.EmergencyContact" maxlength="100" /></div>
+        <div class="col-md-3"><label class="form-label">Usual shift</label><select class="form-select" name="shiftId"><option value="">As on staff screen</option>@foreach (var s in Model.Shifts) { <option value="@s.Id" selected="@(s.Id == e.ShiftId)">@s.Name</option> }</select></div>
+        <div class="col-md-6"><label class="form-label">Skills</label><input class="form-control" name="skills" value="@e.Skills" maxlength="300" /></div>
+        <div class="col-md-6"><label class="form-label">Photo</label><input type="file" class="form-control" name="photo" accept="image/png,image/jpeg,image/webp" /></div>
+    </div>
+    <div class="mt-2"><span class="form-label d-block">Can perform (all ticked means every service)</span>
+        @foreach (var s in Model.Services) { <label class="me-3 small"><input type="checkbox" name="services" value="@s.Id" checked="@(mine.Length == 0 || mine.Contains(s.Id.ToString()))" /> @s.Name</label> }
+    </div>
+    <button class="btn btn-primary mt-3">Save profile</button>
+</form>
+<div class="grid2">
+    <div class="panel"><h2>Documents</h2>
+        @foreach (var d in Model.Documents)
+        {
+            <form asp-action="RemoveDocument" method="post" class="d-flex gap-2 align-items-center border-bottom py-1" data-confirm="Delete this document?">
+                <input type="hidden" name="id" value="@e.Id" /><input type="hidden" name="fileId" value="@d.Id" />
+                <a class="me-auto" href="/files/@d.Id">@d.Name</a><button class="btn btn-sm btn-link text-danger">Delete</button></form>
+        }
+        @if (Model.Documents.Count == 0) { <div class="empty">No documents.</div> }
+        <form asp-action="Document" method="post" enctype="multipart/form-data" class="d-flex gap-2 mt-2"><input type="hidden" name="id" value="@e.Id" /><input type="file" name="file" class="form-control" required accept=".pdf,image/png,image/jpeg,image/webp" aria-label="Document" /><button class="btn btn-outline-secondary">Upload</button></form>
+    </div>
+    <div class="panel table-responsive"><h2>Last six months</h2>
+        <table class="table"><tr><th>Month</th><th>Services</th><th>Revenue</th><th>Commission</th></tr>
+            @foreach (var m in Model.Performance.Months) { <tr><td>@m.Month</td><td>@m.Services.ToString("0.##")</td><td>@(Prefs.Symbol)@m.Revenue.ToString("N0")</td><td>@(Prefs.Symbol)@m.Commission.ToString("N2")</td></tr> }
+        </table>
+        @foreach (var v in Model.Performance.Recent) { <div class="small border-top py-1">@v.Rating ★ @v.Comment</div> }
+    </div>
+</div>
+<div class="grid2">
+    <div class="panel"><h2>Salary history</h2>
+        @foreach (var p in Model.Payslips) { <div class="d-flex justify-content-between border-bottom py-1"><a asp-area="" asp-controller="Payslips" asp-action="Details" asp-route-id="@p.Id">@(new DateOnly(p.Year, p.Month, 1).ToString("MMMM yyyy"))</a><span>@(Prefs.Symbol)@p.Net.ToString("N2") <span class="pill">@p.Status</span></span></div> }
+        @if (Model.Payslips.Count == 0) { <div class="empty">No payslips yet.</div> }
+    </div>
+    <div class="panel"><h2>Activity</h2>
+        @foreach (var a in Model.History) { <div class="small border-bottom py-1">@Clock.ToLocal(a.CreatedDate).ToString(Prefs.ShortDateTime) · @a.Action @a.Details</div> }
+        @if (Model.History.Count == 0) { <div class="empty">Nothing recorded yet.</div> }
+    </div>
+</div>

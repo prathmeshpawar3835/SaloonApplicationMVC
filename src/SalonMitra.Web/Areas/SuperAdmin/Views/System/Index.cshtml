@@ -1,0 +1,39 @@
+@using SalonMitra.Web.Areas.SuperAdmin.Controllers
+@inject SalonClock Clock
+@model SystemScreen
+@{ ViewData["Title"] = "System"; }
+<div class="panel table-responsive">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <h2 class="me-auto mb-0">Database backups</h2>
+        <a class="btn btn-sm btn-outline-secondary" href="/jobs">Scheduled jobs</a>
+        <form asp-action="Backup" method="post"><button class="btn btn-sm btn-primary">Back up now</button></form>
+    </div>
+    <p class="small text-muted">Set the folder and the daily hour under Integrations (Backup:Path, Backup:Hour). Files stay on the database server; copy them to another machine as well.</p>
+    <table class="table"><tr><th>When</th><th>Kind</th><th>Result</th><th>File</th></tr>
+        @foreach (var r in Model.Backups)
+        {
+            <tr><td>@Clock.ToLocal(r.StartedUtc).ToString(Prefs.ShortDateTime)</td><td>@r.Trigger</td>
+                <td><span class="pill">@(r.Succeeded ? "Verified" : "Failed")</span></td>
+                <td class="small text-break">@(r.Succeeded ? r.Path : r.Error) @(r.SizeBytes is long size ? $"({size / 1024 / 1024.0:0.0} MB)" : "")</td></tr>
+        }
+    </table>
+    @if (Model.Backups.Count == 0) { <div class="empty">No backup has been taken yet.</div> }
+</div>
+<form method="get" class="d-flex flex-wrap gap-2 mb-3">
+    <input name="q" value="@Model.Search" class="form-control" style="max-width:260px" placeholder="Action, person or detail" aria-label="Search audit" />
+    <select name="salonId" class="form-select" style="max-width:220px" aria-label="Salon"><option value="">All salons</option>@foreach (var s in Model.Salons) { <option value="@s.Key" selected="@(s.Key == Model.SalonId)">@s.Value</option> }</select>
+    <button class="btn btn-outline-secondary">Search</button>
+</form>
+<div class="panel table-responsive"><h2>Audit trail</h2>
+    <table class="table"><tr><th>When</th><th>Salon</th><th>Who</th><th>Action</th><th>Detail</th></tr>
+        @foreach (var a in Model.Audit) { <tr><td>@Clock.ToLocal(a.CreatedDate).ToString(Prefs.ShortDateTime)</td><td>@(a.TenantId is int t ? Model.Salons.GetValueOrDefault(t) : "Platform")</td><td>@a.UserName</td><td>@a.Action</td><td class="small text-break">@a.Details @a.Changes</td></tr> }
+    </table>
+    @if (Model.Audit.Count == 0) { <div class="empty">Nothing matches.</div> }
+    <div>@if (Model.Page > 1) { <a asp-action="Index" asp-route-q="@Model.Search" asp-route-salonId="@Model.SalonId" asp-route-page="@(Model.Page - 1)">Newer</a> } @if (Model.Page * 50 < Model.Total) { <a class="ms-3" asp-action="Index" asp-route-q="@Model.Search" asp-route-salonId="@Model.SalonId" asp-route-page="@(Model.Page + 1)">Older</a> }</div>
+</div>
+<div class="panel table-responsive"><h2>Sign-in history</h2>
+    <table class="table"><tr><th>When</th><th>Email</th><th>Result</th><th>Address</th></tr>
+        @foreach (var l in Model.Logins) { <tr><td>@Clock.ToLocal(l.CreatedDate).ToString(Prefs.ShortDateTime)</td><td>@l.Email</td><td>@l.Outcome</td><td>@l.IpAddress</td></tr> }
+    </table>
+    @if (Model.Logins.Count == 0) { <div class="empty">No sign-ins recorded.</div> }
+</div>

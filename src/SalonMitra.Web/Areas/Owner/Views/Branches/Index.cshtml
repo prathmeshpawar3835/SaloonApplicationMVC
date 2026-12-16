@@ -1,0 +1,26 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model List<Branch>
+@{ ViewData["Title"] = "Branches"; var i = (BranchInput)ViewBag.Input; }
+<div class="grid2">
+    <div class="panel table-responsive">
+        <table class="table"><tr><th>Branch</th><th>Hours</th><th></th></tr>
+            @foreach (var b in Model)
+            {
+                <tr><td>@b.Name @(b.IsActive ? "" : "(closed)")<div class="text-muted small">@b.Address</div></td><td>@b.OpensAt.ToString(Prefs.Time) - @b.ClosesAt.ToString(Prefs.Time)</td><td><a asp-action="Index" asp-route-id="@b.Id">Edit</a></td></tr>
+            }
+        </table>
+    </div>
+    <form asp-action="Save" method="post" class="panel">
+        <h2>@(i.Id == 0 ? "Add branch" : "Edit branch")</h2>
+        <input type="hidden" name="Id" value="@i.Id" />
+        <label class="form-label">Name</label><input class="form-control mb-2" name="Name" value="@i.Name" required maxlength="80" />
+        <label class="form-label">Address</label><input class="form-control mb-2" name="Address" value="@i.Address" />
+        <label class="form-label">Phone</label><input class="form-control mb-2" name="Phone" value="@i.Phone" />
+        <label class="form-label">Email</label><input type="email" class="form-control mb-2" name="Email" value="@i.Email" />
+        <label class="form-label">Manager</label><select class="form-select mb-2" name="ManagerId"><option value="">Not set</option>@foreach (var e in (List<Employee>)ViewBag.Staff) { <option value="@e.Id" selected="@(e.Id == i.ManagerId)">@e.FullName</option> }</select>
+        <label class="d-block mb-2"><input type="checkbox" name="IsActive" value="true" checked="@i.IsActive" /> Open for business</label>
+        <div class="row g-2 mb-3"><div class="col"><label class="form-label">Opens at</label><input type="time" class="form-control" name="OpensAt" value="@i.OpensAt.ToString("HH:mm")" /></div>
+            <div class="col"><label class="form-label">Closes at</label><input type="time" class="form-control" name="ClosesAt" value="@i.ClosesAt.ToString("HH:mm")" /></div></div>
+        <button class="btn btn-primary">Save</button>
+    </form>
+</div>

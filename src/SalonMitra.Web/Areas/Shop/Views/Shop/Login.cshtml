@@ -1,0 +1,33 @@
+@{ ViewData["Title"] = "Sign in"; string b = ViewBag.Base; string? ret = ViewBag.ReturnUrl; var salon = (Tenant)ViewBag.Salon; }
+<div class="s-wrap"><div class="s-auth">
+    <aside class="s-auth-side">
+        <span class="s-blob a" aria-hidden="true"></span><span class="s-blob b" aria-hidden="true"></span>
+        <img src="~/img/salon-art.svg" alt="" />
+        <h2>@salon.Name</h2>
+        <p>One account for your visits and your orders.</p>
+        <ul>
+            <li><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#cart"></use></svg><span>Order products, collect at the branch</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#package"></use></svg><span>Track your orders</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#calendar"></use></svg><span>Book your next visit</span></li>
+        </ul>
+    </aside>
+    <div class="s-auth-main">
+        <h1>Welcome</h1>
+        <p class="s-muted">Sign in, or create an account in under a minute.</p>
+        <div class="s-tabs" role="tablist"><button type="button" role="tab" data-tab="in" aria-selected="true">Sign in</button><button type="button" role="tab" data-tab="up" aria-selected="false">Create account</button></div>
+        <form class="s-pane" data-pane="in" data-auth method="post" action="@b/login">@Html.AntiForgeryToken()<input type="hidden" name="returnUrl" value="@ret" />
+            <div class="s-field"><label class="s-label" for="m1">Mobile number</label><span class="s-input-wrap"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#user"></use></svg><input class="s-input" id="m1" name="mobile" type="tel" autocomplete="tel" required /></span></div>
+            <div class="s-field"><label class="s-label" for="p1">Password</label><span class="s-input-wrap"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#shield"></use></svg><input class="s-input" id="p1" name="password" type="password" autocomplete="current-password" required /><button type="button" class="s-eye" data-reveal aria-label="Show password" aria-pressed="false">Show</button></span></div>
+            <button class="s-btn s-btn-block auth-submit">Sign in</button>
+            <p class="s-small s-muted" style="margin-top:.8rem;text-align:center">Forgot your password? Use <a href="/book/@salon.Slug/login">the booking sign-in page</a> to get a code.</p>
+        </form>
+        <form class="s-pane" data-pane="up" data-auth method="post" action="@b/register" hidden>@Html.AntiForgeryToken()<input type="hidden" name="returnUrl" value="@ret" />
+            <div class="s-field"><label class="s-label" for="n2">Your name</label><span class="s-input-wrap"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#user"></use></svg><input class="s-input" id="n2" name="name" autocomplete="name" required /></span></div>
+            <div class="s-field"><label class="s-label" for="m2">Mobile number</label><span class="s-input-wrap"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#user"></use></svg><input class="s-input" id="m2" name="mobile" type="tel" autocomplete="tel" required /></span></div>
+            <div class="s-field"><label class="s-label" for="p2">Password (at least 8 characters)</label><span class="s-input-wrap"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#shield"></use></svg><input class="s-input" id="p2" name="password" type="password" minlength="8" autocomplete="new-password" required /><button type="button" class="s-eye" data-reveal aria-label="Show password" aria-pressed="false">Show</button></span></div>
+            <label class="s-small"><input type="checkbox" name="marketing" value="true" /> Send me offers and reminders</label>
+            <button class="s-btn s-btn-block auth-submit" style="margin-top:1rem">Create my account</button>
+        </form>
+    </div>
+</div></div>
+<script src="~/js/auth.js" asp-append-version="true"></script>

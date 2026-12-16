@@ -1,0 +1,46 @@
+@using SalonMitra.Web.Infrastructure
+@model string?
+@{
+    ViewData["Title"] = "Help centre";
+    Layout = User.Identity?.IsAuthenticated == true ? "_Layout" : "_Portal";
+    var lang = Prefs.Current.Language;
+    var chosen = HelpContent.Audiences.FirstOrDefault(a => a == Model)
+        ?? (User.IsInRole("SuperAdmin") ? "Admin" : User.IsInRole("Owner") ? "Owner" : User.IsInRole("Employee") ? "Staff" : "Customer");
+    var heading = lang switch
+    {
+        "mr" => "मदत केंद्र: प्रत्येक गोष्ट कशी करायची",
+        "hi" => "सहायता केंद्र: हर काम कैसे करें",
+        _ => "Help centre: how to do everything"
+    };
+    var intro = lang switch
+    {
+        "mr" => "तुम्ही कोण आहात ते निवडा, मग प्रश्न शोधा किंवा विषयानुसार उघडा.",
+        "hi" => "चुनें कि आप कौन हैं, फिर प्रश्न खोजें या विषय के अनुसार खोलें।",
+        _ => "Pick who you are, then search or open a topic."
+    };
+    var searchLabel = lang switch { "mr" => "प्रश्न शोधा", "hi" => "प्रश्न खोजें", _ => "Search the questions" };
+    var none = lang switch { "mr" => "यात काहीही सापडले नाही.", "hi" => "इसमें कुछ नहीं मिला।", _ => "Nothing matches that." };
+}
+<div class="panel">
+    <h2 class="h5 mb-1">@heading</h2>
+    <p class="text-muted mb-3">@intro</p>
+    <div class="help-tabs mb-3" role="tablist">
+        @foreach (var audience in HelpContent.Audiences)
+        {
+            <a class="btn btn-sm @(audience == chosen ? "btn-primary" : "btn-outline-secondary")" role="tab" aria-selected="@(audience == chosen ? "true" : "false")" href="@(User.Identity?.IsAuthenticated == true ? $"/Support/Help?for={audience}" : $"/book/{((Tenant)ViewBag.Salon).Slug}/help?for={audience}")">@HelpContent.Name(audience, lang)</a>
+        }
+    </div>
+    <input type="search" class="form-control mb-3" data-help-search placeholder="@searchLabel" aria-label="@searchLabel" autocomplete="off">
+    @foreach (var group in HelpContent.Items.Where(i => i.Audience == chosen).GroupBy(i => i.Topic))
+    {
+        <section class="help-topic mb-3">
+            <h3 class="h6 text-uppercase text-muted">@HelpContent.Topic(group.Key, lang)</h3>
+            @foreach (var item in group)
+            {
+                <details class="border-bottom py-2 help-item"><summary><strong>@item.Q(lang)</strong></summary><p class="mb-0 mt-2">@item.A(lang)</p></details>
+            }
+        </section>
+    }
+    <p class="help-none text-muted" hidden>@none</p>
+</div>
+@if (User.Identity?.IsAuthenticated == true) { <a class="btn btn-primary" asp-action="Index">@(lang switch { "mr" => "सपोर्टला प्रश्न विचारा", "hi" => "सहायता टीम से पूछें", _ => "Ask support a question" })</a> }

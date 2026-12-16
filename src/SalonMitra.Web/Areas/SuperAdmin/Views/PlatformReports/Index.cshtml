@@ -1,0 +1,24 @@
+@using SalonMitra.Web.Areas.SuperAdmin.Controllers
+@using SalonMitra.Web.Infrastructure
+@model PlatformReportScreen
+@{ ViewData["Title"] = Model.Report.Title; string F(DateOnly d) => d.ToString("yyyy-MM-dd"); var totals = Model.Report.Totals(); }
+<form method="get" class="panel row g-2 align-items-end mx-0 no-print">
+    <div class="col-12 col-md-4"><label class="form-label">Report</label><select name="key" class="form-select">
+        @foreach (var (k, n) in new[] { ("revenue", "Subscription revenue"), ("growth", "Salon growth"), ("expiry", "Subscription expiry") }) { <option value="@k" selected="@(k == Model.Key)">@n</option> }</select></div>
+    <div class="col-6 col-md-3"><label class="form-label">From</label><input type="date" name="from" class="form-control" value="@F(Model.From)" /></div>
+    <div class="col-6 col-md-3"><label class="form-label">To</label><input type="date" name="to" class="form-control" value="@F(Model.To)" /></div>
+    <div class="col-12 col-md-2"><button class="btn btn-primary w-100">Show</button></div>
+</form>
+<div class="d-flex gap-2 mb-2 no-print">
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-key="@Model.Key" asp-route-from="@F(Model.From)" asp-route-to="@F(Model.To)" asp-route-format="xlsx">Excel</a>
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-key="@Model.Key" asp-route-from="@F(Model.From)" asp-route-to="@F(Model.To)" asp-route-format="pdf">PDF</a>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-print>Print</button>
+</div>
+<div class="panel table-responsive">
+    <table class="table">
+        <thead><tr>@foreach (var c in Model.Report.Columns) { <th>@c</th> }</tr></thead>
+        <tbody>@foreach (var row in Model.Report.Rows) { <tr>@foreach (var v in row) { <td>@ReportExport.Text(v)</td> }</tr> }</tbody>
+        @if (totals.Any(t => t is not null)) { <tfoot><tr>@foreach (var t in totals) { <th>@ReportExport.Text(t)</th> }</tr></tfoot> }
+    </table>
+    @if (Model.Report.Rows.Count == 0) { <div class="empty">Nothing to show for these dates.</div> }
+</div>

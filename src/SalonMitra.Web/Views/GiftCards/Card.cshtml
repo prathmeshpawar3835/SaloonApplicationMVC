@@ -1,0 +1,39 @@
+@using SalonMitra.Infrastructure.Services
+@inject SalonClock Clock
+@model GiftCard
+@{ ViewData["Title"] = "Gift card"; var status = StoredValueService.StatusOf(Model, Clock.Today); }
+<p class="no-print"><a asp-action="Index">‹ Gift cards</a></p>
+<div class="panel text-center mx-auto" style="max-width:480px">
+    <div class="text-muted">Gift card</div>
+    <div class="display-6 my-2">@(Prefs.Symbol)@Model.InitialValue.ToString("N0")</div>
+    <div style="font-size:1.6rem;letter-spacing:.12em;font-weight:700">@StoredValueService.Pretty(Model.Code)</div>
+    @if (!string.IsNullOrWhiteSpace(Model.RecipientName)) { <div class="mt-2">For @Model.RecipientName</div> }
+    <div class="mt-2">Balance <b>@(Prefs.Symbol)@Model.Balance.ToString("N2")</b> · <span class="badge @(status == "Active" ? "text-bg-success" : "text-bg-secondary")">@status</span></div>
+    @if (Model.ExpiresOn is DateOnly e) { <div class="text-muted small">Valid until @e.ToString(Prefs.Date)</div> }
+    <div class="text-muted small mt-2">Give this code at the counter to pay a bill.</div>
+    <div class="no-print d-flex flex-wrap gap-2 justify-content-center mt-3">
+        <button type="button" class="btn btn-outline-secondary" data-print>Print</button>
+        @if (status == "Active" && Model.Balance == Model.InitialValue)
+        { <form asp-action="Cancel" asp-route-id="@Model.Id" method="post"><button class="btn btn-outline-danger" data-confirm="Cancel this card? You must give the money back to the buyer.">Cancel card</button></form> }
+    </div>
+</div>
+@if (status == "Active")
+{
+    <form asp-action="ToWallet" method="post" class="panel no-print mt-3 mx-auto" style="max-width:480px">
+        <h2>Move the balance to a wallet</h2>
+        <input type="hidden" name="code" value="@Model.Code" />
+        <label class="form-label">Customer ID</label>
+        <input class="form-control mb-2" type="number" name="customerId" min="1" required />
+        <p class="text-muted small">Find the number in the customer's address, for example /Customers/History/<b>12</b>.</p>
+        <button class="btn btn-outline-primary" data-confirm="Move the whole balance into this customer's wallet?">Move to wallet</button>
+    </form>
+}
+<div class="panel table-responsive mt-3 mx-auto" style="max-width:480px">
+    <h2>History</h2>
+    <table class="table">
+        @foreach (var h in Model.Entries.OrderBy(x => x.Id))
+        {
+            <tr><td>@h.CreatedDate.ToString("dd MMM yyyy")</td><td>@h.Kind@(h.Note is { Length: > 0 } ? " · " + h.Note : "")</td><td class="text-end">@h.Amount.ToString("N2")</td></tr>
+        }
+    </table>
+</div>

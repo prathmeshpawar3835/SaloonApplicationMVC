@@ -1,0 +1,3 @@
+@{ ViewData["Title"] = "Closed"; var salon = (Tenant)ViewBag.Salon; Layout = null; }
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>@salon.Name</title><link rel="stylesheet" href="~/css/shop.css" /></head>
+<body class="shop"><div class="s-wrap"><div class="s-empty" style="margin:20vh 0"><h1>@salon.Name</h1><p>Our online shop is not open right now.</p>@if (salon.OnlineBookingEnabled) { <a class="s-btn" href="/book/@salon.Slug">Book an appointment</a> }</div></div></body></html>

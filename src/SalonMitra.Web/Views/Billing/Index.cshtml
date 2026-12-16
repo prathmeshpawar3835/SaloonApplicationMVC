@@ -1,0 +1,101 @@
+@using SalonMitra.Web.Controllers
+@model PosScreen
+@{
+    ViewData["Title"] = "Billing";
+    var booked = Model.Appointment;
+    var heldBills = (List<HeldBill>)ViewBag.Held;
+    var resume = (BillForm?)ViewBag.Resume;
+}
+@if (heldBills.Count > 0)
+{
+    <div class="panel py-2">
+        <h2 class="mb-2">Held bills</h2>
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var h in heldBills)
+            {
+                <span class="held"><a asp-action="Index" asp-route-heldId="@h.Id">@h.Label</a><form asp-action="Discard" method="post" data-confirm="Remove this held bill?"><input type="hidden" name="id" value="@h.Id" /><button class="btn btn-sm btn-link text-danger" aria-label="Remove @h.Label">×</button></form></span>
+            }
+        </div>
+    </div>
+}
+<form method="get" class="d-flex gap-2 mb-3" style="max-width:420px">
+    <select name="branchId" class="form-select">@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select>
+    <button class="btn btn-outline-secondary text-nowrap">Switch branch</button>
+</form>
+<form asp-action="Create" method="post" id="pos" data-preview="@Url.Action("Preview")" data-resume="@(resume is null ? "" : System.Text.Json.JsonSerializer.Serialize(resume))" data-symbol="@Prefs.Symbol">
+    <input type="hidden" name="HeldId" value="@ViewBag.HeldId" />
+    <input type="hidden" name="RequestId" value="@Model.RequestId" />
+    <input type="hidden" name="BranchId" value="@Model.BranchId" />
+    <input type="hidden" name="AppointmentId" value="@booked?.Id" />
+    <div class="grid2">
+        <div>
+            <div class="panel">
+                <div class="d-flex gap-2 mb-2">
+                    <input type="text" id="barcode" class="form-control" placeholder="Barcode, then Enter" aria-label="Barcode" autocomplete="off" />
+                    <button type="button" class="btn btn-outline-secondary text-nowrap" id="scanOpen">Scan</button>
+                </div>
+                <div id="scanBox" class="scanbox mb-2" hidden>
+                    <video id="scanVideo" muted playsinline></video>
+                    <div class="d-flex justify-content-between align-items-center gap-2"><span class="small" id="scanMessage" role="status"></span><button type="button" class="btn btn-sm btn-outline-secondary" id="scanClose">Close</button></div>
+                </div>
+                <h2>Services</h2>
+                <div class="tiles mb-3">@foreach (var s in Model.Services) { <button type="button" class="tile" data-add data-kind="Service" data-id="@s.Id" data-name="@s.Name">@s.Name<div class="text-muted small">@(Prefs.Symbol)@s.Price.ToString("N2")</div></button> }</div>
+                <h2>Products</h2>
+                <div class="tiles mb-3">@foreach (var p in Model.Products) { <button type="button" class="tile" data-add data-kind="Product" data-id="@p.Id" data-name="@p.Name" data-barcode="@p.Barcode">@p.Name<div class="text-muted small">@(Prefs.Symbol)@p.SellingPrice.ToString("N2")</div></button> }</div>
+                @if (Model.Memberships.Count > 0)
+                {
+                    <h2>Memberships</h2>
+                    <div class="tiles">@foreach (var m in Model.Memberships) { <button type="button" class="tile" data-add data-kind="Membership" data-id="@m.Id" data-name="@m.Name">@m.Name<div class="text-muted small">@(Prefs.Symbol)@m.Price.ToString("N2")</div></button> }</div>
+                }
+            </div>
+        </div>
+        <div class="panel">
+            <h2>Bill</h2>
+            <select name="CustomerId" class="form-select mb-2"><option value="">Walk-in customer</option>@foreach (var c in Model.Customers) { <option value="@c.Id" selected="@(c.Id == (booked?.CustomerId ?? (int?)ViewBag.CustomerId))">@c.FullName · @c.Mobile</option> }</select>
+            <div id="lines"><div class="empty">Tap a service or product to add it.</div></div>
+            <div class="row g-2 mt-1 mb-2">
+                <div class="col-6"><label class="form-label">Bill discount (@Prefs.Symbol)</label><input type="number" step="0.01" min="0" name="InvoiceDiscount" class="form-control" value="0" /></div>
+                <div class="col-6"><label class="form-label">Discount %</label><input type="number" step="0.01" min="0" max="100" name="DiscountPercent" class="form-control" value="0" /></div>
+            </div>
+            <div class="row g-2 mb-2"><div class="col-6"><input name="CouponCode" class="form-control" placeholder="Coupon code" maxlength="20" /></div><div class="col-6"><input type="number" min="0" step="1" name="RedeemPoints" class="form-control" placeholder="Redeem points" /></div></div>
+            <label class="small d-block mb-1"><input type="checkbox" name="UseMembership" value="true" checked /> Apply the customer's membership</label>
+            <label class="small d-block mb-2"><input type="checkbox" name="InterState" value="true" /> Customer is from another state (charge IGST)</label>
+            <div class="totals" id="totals"></div>
+            <div class="text-danger small" id="posError" role="alert"></div>
+            <h2 class="mt-3">Payment</h2>
+            @{ var index = 0; }
+            @foreach (var mode in Enum.GetValues<PaymentMode>().Where(m => m != PaymentMode.Online))
+            {
+                <div class="row g-2 mb-1 align-items-center">
+                    <input type="hidden" name="Payments[@index].Mode" value="@mode" />
+                    <div class="col-3 small">@(mode switch { PaymentMode.Upi => "UPI", PaymentMode.BankTransfer => "Bank", _ => mode.ToString() })</div>
+                    <div class="col-4"><input type="number" step="0.01" min="0" name="Payments[@index].Amount" class="form-control form-control-sm" value="0" data-pay /></div>
+                    <div class="col-3"><input name="Payments[@index].Reference" class="form-control form-control-sm" placeholder="@(mode == PaymentMode.GiftCard ? "Card code" : mode == PaymentMode.Wallet ? "Customer wallet" : "Ref. no.")" aria-label="@mode reference" /></div>
+                    <div class="col-2"><button type="button" class="btn btn-sm btn-outline-secondary w-100" data-full>Full</button></div>
+                </div>
+                index++;
+            }
+            <p class="small text-muted mb-2">Anything left unpaid stays on the customer's account as credit.</p>
+            <button class="btn btn-primary w-100">Save bill</button>
+            <div class="d-flex gap-2 mt-2"><input name="label" class="form-control" placeholder="Name for held bill" maxlength="60" /><button class="btn btn-outline-secondary text-nowrap" asp-action="Hold" formnovalidate data-hold>Hold bill</button></div>
+        </div>
+    </div>
+    <template id="lineTemplate">
+        <div class="border-bottom py-2" data-line>
+            <div class="d-flex justify-content-between"><strong data-title></strong><button type="button" class="btn btn-sm btn-link text-danger" data-remove>Remove</button></div>
+            <input type="hidden" data-field="Kind" /><input type="hidden" data-field="ItemId" />
+            <div class="row g-2">
+                <div class="col-3"><label class="form-label">Qty</label><input type="number" min="1" step="1" value="1" class="form-control form-control-sm" data-field="Quantity" /></div>
+                <div class="col-3"><label class="form-label">Discount ₹</label><input type="number" min="0" step="0.01" value="0" class="form-control form-control-sm" data-field="Discount" /></div>
+                <div class="col-6"><label class="form-label">Staff</label><select class="form-select form-select-sm" data-field="EmployeeId"><option value="">None</option>@foreach (var e in Model.Staff) { <option value="@e.Id" selected="@(e.Id == booked?.EmployeeId)">@e.FullName</option> }</select></div>
+            </div>
+        </div>
+    </template>
+    @if (ViewBag.PlanId is int renew) { <span hidden data-prefill="@renew" data-prefill-kind="Membership"></span> }
+    @if (booked is not null) { foreach (var item in booked.Items) { <span hidden data-prefill="@item.ServiceId"></span> } }
+</form>
+@section Scripts {
+    <script src="~/lib/zxing/zxing.min.js"></script>
+    <script src="~/js/pos.js" asp-append-version="true"></script>
+    <script src="~/js/scan.js" asp-append-version="true"></script>
+}

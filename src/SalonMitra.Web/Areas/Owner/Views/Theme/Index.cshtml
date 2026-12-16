@@ -1,0 +1,42 @@
+@using SalonMitra.Web.Infrastructure
+@model ThemeSetting
+@{
+    ViewData["Title"] = "Theme";
+    var colours = new[]
+    {
+        ("PrimaryColor", "Primary", Model.PrimaryColor, "--brand"), ("SecondaryColor", "Secondary", Model.SecondaryColor, "--secondary"),
+        ("AccentColor", "Accent", Model.AccentColor, "--accent"), ("SidebarColor", "Sidebar", Model.SidebarColor, "--side"),
+        ("HeaderColor", "Header", Model.HeaderColor, "--header"), ("BackgroundColor", "Background", Model.BackgroundColor, "--bg"),
+        ("TextColor", "Text", Model.TextColor, "--ink"), ("ButtonColor", "Button", Model.ButtonColor, "--button"), ("ButtonTextColor", "Button text", Model.ButtonTextColor, "--button-text")
+    };
+}
+<div class="panel">
+    <h2>Presets</h2>
+    <div class="d-flex flex-wrap gap-2">
+        @foreach (var p in ThemeService.Presets)
+        {
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-preset data-primary="@p.Primary" data-sidebar="@p.Sidebar" data-background="@p.Background" data-text="@p.Text" data-mode="@p.Mode">@p.Name</button>
+        }
+    </div>
+    <p class="text-muted small mt-2 mb-0">Choosing a preset or colour previews it on this page. Nothing changes for your staff until you save.</p>
+</div>
+<form asp-action="Save" method="post" class="panel" id="themeForm" enctype="multipart/form-data">
+    <div class="row g-2">
+        <div class="col-md-4"><label class="form-label">Brand name</label><input class="form-control" name="BrandName" value="@Model.BrandName" maxlength="60" required /></div>
+        <div class="col-md-4"><label class="form-label">Logo (PNG, JPG, WEBP)</label><input type="file" class="form-control" name="logo" accept=".png,.jpg,.jpeg,.webp" /></div>
+        <div class="col-md-4"><label class="form-label">Favicon (PNG or ICO)</label><input type="file" class="form-control" name="favicon" accept=".png,.ico" /></div>
+        @foreach (var (name, label, value, css) in colours)
+        {
+            <div class="col-4 col-md-2 col-xl-1"><label class="form-label">@label</label><input type="color" class="form-control form-control-color w-100" name="@name" value="@value" data-var="@css" /></div>
+        }
+        <div class="col-md-3"><label class="form-label">Font</label><select class="form-select" name="FontFamily">@foreach (var f in ThemeService.Fonts) { <option selected="@(f == Model.FontFamily)">@f</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">Font size</label><input type="range" class="form-range" name="FontSize" min="13" max="19" value="@Model.FontSize" data-var="--font-size" data-unit="px" /></div>
+        <div class="col-md-3"><label class="form-label">Corner radius</label><input type="range" class="form-range" name="BorderRadius" min="0" max="28" value="@Model.BorderRadius" data-var="--radius" data-unit="px" /></div>
+        <div class="col-md-3"><label class="form-label">Mode</label><select class="form-select" name="Mode">@foreach (var m in new[] { "light", "dark", "system" }) { <option value="@m" selected="@(m == Model.Mode)">@m</option> }</select></div>
+        <div class="col-12"><label class="form-label">Sign-in page message</label><input class="form-control" name="LoginMessage" value="@Model.LoginMessage" maxlength="200" /></div>
+    </div>
+    <div class="panel mt-3" aria-label="Preview"><h2>Preview</h2><button type="button" class="btn btn-primary">Button</button> <span class="pill">Status</span> <a class="accent">Link</a></div>
+    <button class="btn btn-primary mt-3">Save theme</button>
+</form>
+<form asp-action="Reset" method="post" data-confirm="Go back to the platform default theme?"><button class="btn btn-outline-secondary">Reset to default</button></form>
+@section Scripts { <script src="~/js/theme.js" asp-append-version="true"></script> }

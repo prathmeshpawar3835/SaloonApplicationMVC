@@ -1,0 +1,102 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model StorefrontScreen
+@{
+    ViewData["Title"] = "Online store";
+    string Tab(string name, string label) => $"<a class=\"btn btn-sm {(Model.Tab == name ? "btn-primary" : "btn-outline-secondary")}\" href=\"/Owner/Storefront?tab={name}\">{label}</a>";
+}
+@Html.AntiForgeryToken()
+<div class="panel d-flex flex-wrap gap-2 align-items-center">
+    @Html.Raw(Tab("products", "Products")) @Html.Raw(Tab("services", "Services")) @Html.Raw(Tab("styles", "Hairstyles")) @Html.Raw(Tab("branches", "Branches and location")) @Html.Raw(Tab("banners", "Home banners")) @Html.Raw(Tab("settings", "Open the shop"))
+    <span class="ms-auto small text-muted">@(Model.Salon.ShopEnabled ? "Open" : "Closed") · <a href="@Model.BaseUrl" target="_blank" rel="noopener">@Model.BaseUrl</a></span>
+</div>
+
+<div class="tab-panel">
+@if (Model.Tab == "settings")
+{
+    <div class="panel" style="max-width:640px">
+        <h2>Customer shop</h2>
+        <p class="text-muted">The shop is a separate website for your customers at <b>@Model.BaseUrl</b>: hairstyles, services, products, cart and orders. Customers sign in with the same account as online booking. Orders are collected and paid at the branch; online card or UPI payment is not connected for shop orders.</p>
+        <form asp-action="Open" method="post"><label class="d-block mb-3"><input type="checkbox" name="shopEnabled" value="true" checked="@Model.Salon.ShopEnabled" /> Open the shop to customers</label><button class="btn btn-primary">Save</button></form>
+        <p class="small text-muted mt-3 mb-0">It needs online booking and inventory on your plan. Prices, names and stock come from <a asp-controller="Products" asp-action="Index">Inventory</a> and <a asp-controller="Catalogue" asp-action="Index">Services</a>. New orders appear under <a asp-area="" asp-controller="ShopOrders" asp-action="Index">Shop orders</a>.</p>
+    </div>
+}
+else if (Model.Tab == "products")
+{
+    <p class="text-muted">Switch a product on, choose the branches that sell it, add pictures and a description. Price and stock stay in Inventory. Customers only see a product at a branch you tick, and only while it is active.</p>
+    @foreach (var p in Model.Products)
+    {
+        var at = Model.Listed.Where(l => l.ProductId == p.Id).Select(l => l.BranchId).ToHashSet();
+        <details class="panel" @(p.ShowOnline ? "open" : null)>
+            <summary class="d-flex flex-wrap gap-2 align-items-center"><b>@p.Name</b><span class="text-muted small">@Prefs.Symbol@p.SellingPrice.ToString("0.##") · @p.Category</span><span class="pill @(p.ShowOnline ? "ok" : "")">@(p.ShowOnline ? "Online" : "Not online")</span>@if (p.IsFeatured) { <span class="pill warn">Featured</span> }</summary>
+            <form asp-action="Product" method="post" class="row g-3 mt-1">
+                <input type="hidden" name="id" value="@p.Id" />
+                <div class="col-12 col-md-6"><label class="form-label">Description for customers</label><textarea name="description" class="form-control" rows="3" maxlength="1000">@p.Description</textarea></div>
+                <div class="col-12 col-md-6">
+                    <label class="d-block mb-1"><input type="checkbox" name="showOnline" value="true" checked="@p.ShowOnline" /> Show on the customer shop</label>
+                    <label class="d-block mb-2"><input type="checkbox" name="isFeatured" value="true" checked="@p.IsFeatured" /> Featured (shown first)</label>
+                    <div class="form-label">Sold at these branches</div>
+                    @foreach (var b in Model.Branches) { <label class="d-block"><input type="checkbox" name="branchIds" value="@b.Id" checked="@at.Contains(b.Id)" /> @b.Name</label> }
+                </div>
+                <div class="col-12"><button class="btn btn-primary btn-sm">Save product</button></div>
+            </form>
+            <div class="mt-3"><div class="form-label">Pictures (shown whole in a square; the first is the main one)</div><partial name="_Images" model="@(("product", p.Id, (IEnumerable<ItemImage>)Model.Images))" /></div>
+        </details>
+    }
+    @if (Model.Products.Count == 0) { <div class="empty">Add products in Inventory first.</div> }
+}
+else if (Model.Tab == "services")
+{
+    <p class="text-muted">Services show on the shop at every branch where they are available. Set branch availability and branch prices in <a asp-controller="Catalogue" asp-action="Index">Services and prices</a>. Here you add the picture (4:3) and mark featured services.</p>
+    @foreach (var s in Model.Services)
+    {
+        <details class="panel">
+            <summary class="d-flex flex-wrap gap-2 align-items-center"><b>@s.Name</b><span class="text-muted small">@s.Category · @Prefs.Symbol@s.Price.ToString("0.##")</span>@if (s.IsFeatured) { <span class="pill warn">Featured</span> }</summary>
+            <form asp-action="Service" method="post" class="mt-2"><input type="hidden" name="id" value="@s.Id" /><label class="me-3"><input type="checkbox" name="isFeatured" value="true" checked="@s.IsFeatured" /> Featured</label><button class="btn btn-primary btn-sm">Save</button></form>
+            <div class="mt-3"><partial name="_Images" model="@(("service", s.Id, (IEnumerable<ItemImage>)Model.Images))" /></div>
+        </details>
+    }
+}
+else if (Model.Tab == "styles")
+{
+    <p class="text-muted">Hairstyles are shown in 4:5 pictures under "Popular" and "Trending". Link a style to a service so customers can book it in one tap.</p>
+    <details class="panel" @(Model.Styles.Count == 0 ? "open" : null)><summary><b>Add a hairstyle</b></summary>
+        <partial name="_StyleForm" model="@((new StyleInput(), Model.Services))" /></details>
+    @foreach (var s in Model.Styles)
+    {
+        <details class="panel"><summary class="d-flex flex-wrap gap-2 align-items-center"><b>@s.Name</b><span class="text-muted small">@s.Gender</span>@if (s.IsPopular) { <span class="pill">Popular</span> }@if (s.IsTrending) { <span class="pill warn">Trending</span> }@if (!s.IsActive) { <span class="pill bad">Hidden</span> }</summary>
+            <partial name="_StyleForm" model="@((new StyleInput { Id = s.Id, Name = s.Name, Description = s.Description, Gender = s.Gender, ServiceId = s.ServiceId, IsPopular = s.IsPopular, IsTrending = s.IsTrending, IsActive = s.IsActive, SortOrder = s.SortOrder }, Model.Services))" />
+            <div class="mt-3"><partial name="_Images" model="@(("style", s.Id, (IEnumerable<ItemImage>)Model.Images))" /></div>
+            <form asp-action="DeleteStyle" method="post" class="mt-2"><input type="hidden" name="id" value="@s.Id" /><button class="btn btn-sm btn-outline-danger" data-confirm="Delete this hairstyle and its pictures?">Delete style</button></form></details>
+    }
+}
+else if (Model.Tab == "branches")
+{
+    <p class="text-muted">Latitude and longitude let customers see the nearest branch first. Copy them from a map app (for example, long-press the branch on a map). If they are empty, the branch is still listed but without a distance. A branch picture (16:9) is shown on the branch picker.</p>
+    @foreach (var b in Model.Branches)
+    {
+        <div class="panel"><h2>@b.Name</h2>
+            <form asp-action="Branch" method="post" class="row g-2 align-items-end"><input type="hidden" name="id" value="@b.Id" />
+                <div class="col-6 col-md-2"><label class="form-label">Latitude</label><input class="form-control" name="latitude" type="number" step="any" min="-90" max="90" value="@b.Latitude" /></div>
+                <div class="col-6 col-md-2"><label class="form-label">Longitude</label><input class="form-control" name="longitude" type="number" step="any" min="-180" max="180" value="@b.Longitude" /></div>
+                <div class="col-6 col-md-3"><label class="form-label">City</label><input class="form-control" name="city" maxlength="60" value="@b.City" /></div>
+                <div class="col-6 col-md-3"><label class="form-label">Area</label><input class="form-control" name="area" maxlength="60" value="@b.Area" /></div>
+                <div class="col-12 col-md-2"><button class="btn btn-primary w-100">Save</button></div></form>
+            <div class="mt-3"><partial name="_Images" model="@(("branch", b.Id, (IEnumerable<ItemImage>)Model.Images))" /></div></div>
+    }
+}
+else if (Model.Tab == "banners")
+{
+    <p class="text-muted">Banners fill the top of your shop home page. Use wide pictures: they are cut to 21:9 on large screens and re-cropped on phones. Up to 6; they change every few seconds.</p>
+    <div class="panel"><partial name="_Images" model="@(("banner", 0, (IEnumerable<ItemImage>)Model.Images))" /></div>
+}
+</div>
+
+<dialog id="crop-dialog" class="crop-dialog">
+    <h2>Position the picture</h2>
+    <p class="text-muted small" data-crop-note></p>
+    <canvas></canvas>
+    <label class="d-block mt-2">Zoom <input type="range" name="zoom" min="1" max="3" step="0.05" value="1" class="form-range" /></label>
+    <label class="d-block">Short description <input class="form-control" name="alt" maxlength="150" placeholder="For people who cannot see the picture" /></label>
+    <div class="d-flex gap-2 justify-content-end mt-3"><button type="button" class="btn btn-outline-secondary" data-crop-cancel>Cancel</button><button type="button" class="btn btn-primary" data-crop-save>Save picture</button></div>
+</dialog>
+@section Scripts { <script src="~/js/media.js" asp-append-version="true"></script> }

@@ -1,0 +1,181 @@
+using SalonMitra.Application.BusinessLogic;
+using Microsoft.EntityFrameworkCore;
+using SalonMitra.Domain.Entities;
+using SalonMitra.Domain.Enums;
+using SalonMitra.Infrastructure.Data;
+
+namespace SalonMitra.Infrastructure.Services;
+
+public record BookingRequest(int BranchId, int CustomerId, int EmployeeId, DateTime StartLocal, IReadOnlyList<int> ServiceIds, string? Notes, bool Online = false);
+public record Slot(TimeOnly Time, int EmployeeId);
+
+public class AppointmentService(AppDbContext db, SalonClock clock)
+{
+    private static readonly Dictionary<AppointmentStatus, AppointmentStatus[]> Next = new()
+    {
+        [AppointmentStatus.Pending] = [AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn, AppointmentStatus.Cancelled, AppointmentStatus.NoShow],
+        [AppointmentStatus.Confirmed] = [AppointmentStatus.CheckedIn, AppointmentStatus.InProgress, AppointmentStatus.Cancelled, AppointmentStatus.NoShow],
+        [AppointmentStatus.CheckedIn] = [AppointmentStatus.Waiting, AppointmentStatus.InProgress, AppointmentStatus.Cancelled],
+        [AppointmentStatus.Waiting] = [AppointmentStatus.InProgress, AppointmentStatus.Cancelled],
+        [AppointmentStatus.InProgress] = [AppointmentStatus.Completed],
+    };
+
+    public static IReadOnlyList<AppointmentStatus> NextStatuses(AppointmentStatus status) => Next.GetValueOrDefault(status) ?? [];
+
+    public async Task<Appointment> BookAsync(BookingRequest request)
+    {
+        if (!await db.Customers.AnyAsync(c => c.Id == request.CustomerId)) throw new BusinessException("Choose a customer.");
+        var checkedTime = await CheckAsync(request.BranchId, request.EmployeeId, request.StartLocal, request.ServiceIds);
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.LockAsync($"staff:{request.EmployeeId}");
+        await EnsureMonthlyLimitAsync();
+        await EnsureFreeAsync(request.EmployeeId, checkedTime.Start, checkedTime.End);
+
+        var appointment = new Appointment
+        {
+            BranchId = request.BranchId, CustomerId = request.CustomerId, EmployeeId = request.EmployeeId,
+            StartUtc = checkedTime.Start, EndUtc = checkedTime.End, Status = AppointmentStatus.Confirmed, Notes = request.Notes?.Trim(),
+            BookedOnline = request.Online,
+            Items = checkedTime.ServiceIds.Select(id => new AppointmentItem { ServiceId = id }).ToList()
+        };
+        db.Appointments.Add(appointment);
+        await db.ToStaffAsync(request.EmployeeId, "Booking", $"New appointment on {request.StartLocal:dd MMM, hh:mm tt}", "/Employee/Dashboard");
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return appointment;
+    }
+
+    /// <summary>Puts a customer who walked in into the queue at the first free time left today.</summary>
+    public async Task<Appointment> WalkInAsync(int branchId, int customerId, int? employeeId, IReadOnlyList<int> serviceIds, string? notes)
+    {
+        var now = TimeOnly.FromDateTime(clock.Now);
+        var slot = (await SlotsAsync(branchId, clock.Today, serviceIds, employeeId)).Where(s => s.Time >= now).OrderBy(s => s.Time).FirstOrDefault()
+            ?? throw new BusinessException("Nobody is free for these services for the rest of today.");
+        var appointment = await BookAsync(new BookingRequest(branchId, customerId, slot.EmployeeId, clock.Today.ToDateTime(slot.Time), serviceIds, notes));
+        appointment.IsWalkIn = true;
+        appointment.Status = AppointmentStatus.Waiting;
+        await db.SaveChangesAsync();
+        return appointment;
+    }
+
+    /// <summary>Moves a booking that has not started to a new time, and optionally to another person.</summary>
+    public async Task<Appointment> RescheduleAsync(int appointmentId, DateTime startLocal, int? employeeId = null)
+    {
+        var appointment = await db.Appointments.Include(a => a.Items).SingleOrDefaultAsync(a => a.Id == appointmentId)
+            ?? throw new BusinessException("Appointment not found.");
+        if (appointment.Status is not (AppointmentStatus.Pending or AppointmentStatus.Confirmed))
+            throw new BusinessException($"A {appointment.Status} appointment cannot be moved.");
+        var staffId = employeeId ?? appointment.EmployeeId;
+        var checkedTime = await CheckAsync(appointment.BranchId, staffId, startLocal, appointment.Items.Select(i => i.ServiceId).ToList());
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.LockAsync($"staff:{staffId}");
+        await EnsureFreeAsync(staffId, checkedTime.Start, checkedTime.End, appointment.Id);
+        (appointment.EmployeeId, appointment.StartUtc, appointment.EndUtc) = (staffId, checkedTime.Start, checkedTime.End);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return appointment;
+    }
+
+    /// <summary>Start times, every quarter hour, at which somebody can do all the chosen services.</summary>
+    public async Task<IReadOnlyList<Slot>> SlotsAsync(int branchId, DateOnly date, IReadOnlyList<int> serviceIds, int? employeeId = null)
+    {
+        var branch = await db.Branches.AsNoTracking().SingleOrDefaultAsync(b => b.Id == branchId && b.IsActive);
+        var ids = serviceIds.Distinct().ToList();
+        var services = await db.Services.AsNoTracking().Where(s => ids.Contains(s.Id) && s.IsActive).ToListAsync();
+        if (branch is null || ids.Count == 0 || services.Count != ids.Count || await db.ServiceBranches.AnyAsync(x => x.BranchId == branchId && !x.Available && ids.Contains(x.ServiceId)) || await db.Holidays.AnyAsync(h => h.Date == date && (h.BranchId == null || h.BranchId == branch.Id))) return [];
+        var minutes = services.Sum(s => s.DurationMinutes);
+        var away = (await db.Leaves.Where(l => l.Status == LeaveStatus.Approved && l.From <= date && date <= l.To).Select(l => l.EmployeeId).ToListAsync()).ToHashSet();
+        var staff = (await db.Employees.AsNoTracking().Where(e => e.BranchId == branchId && e.IsActive && (employeeId == null || e.Id == employeeId)).OrderBy(e => e.FullName).ToListAsync())
+            .Where(e => e.WeeklyOff != date.DayOfWeek && !away.Contains(e.Id) && e.CanPerform(ids)).ToList();
+        var shifts = new Dictionary<int, DayShift?>();
+        foreach (var e in staff) shifts[e.Id] = await new AttendanceService(db, clock).ShiftAsync(e, date);
+        var dayStart = clock.ToUtc(date.ToDateTime(TimeOnly.MinValue));
+        var dayEnd = dayStart.AddDays(1);
+        var busy = await db.Appointments.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => a.TenantId == db.CurrentTenantId && a.StartUtc < dayEnd && a.EndUtc > dayStart
+                && a.Status != AppointmentStatus.Cancelled && a.Status != AppointmentStatus.NoShow)
+            .Select(a => new { a.EmployeeId, a.StartUtc, a.EndUtc }).ToListAsync();
+
+        var slots = new List<Slot>();
+        for (var start = date.ToDateTime(branch.OpensAt); start.AddMinutes(minutes) <= date.ToDateTime(branch.ClosesAt); start = start.AddMinutes(15))
+        {
+            if (start < clock.Now) continue;
+            var end = start.AddMinutes(minutes);
+            var free = staff.FirstOrDefault(e => (shifts[e.Id] is not { } s || (TimeOnly.FromDateTime(start) >= s.Start && TimeOnly.FromDateTime(end) <= s.End))
+                && !busy.Any(b => b.EmployeeId == e.Id && b.StartUtc < clock.ToUtc(end) && clock.ToUtc(start) < b.EndUtc));
+            if (free is not null) slots.Add(new Slot(TimeOnly.FromDateTime(start), free.Id));
+        }
+        return slots;
+    }
+
+    private async Task<(DateTime Start, DateTime End, List<int> ServiceIds)> CheckAsync(int branchId, int employeeId, DateTime startLocal, IReadOnlyList<int> serviceIds)
+    {
+        // Every lookup goes through the tenant filter, so ids from another salon are simply not found.
+        var branch = await db.Branches.SingleOrDefaultAsync(b => b.Id == branchId && b.IsActive)
+            ?? throw new BusinessException("Branch not found.");
+        var staff = await db.Employees.SingleOrDefaultAsync(e => e.Id == employeeId && e.BranchId == branch.Id && e.IsActive)
+            ?? throw new BusinessException("Choose a staff member who works at this branch.");
+        var date = DateOnly.FromDateTime(startLocal);
+        if (await db.Holidays.AnyAsync(h => h.Date == date && (h.BranchId == null || h.BranchId == branch.Id))) throw new BusinessException("The salon is closed for a holiday that day.");
+        if (await db.ServiceBranches.AnyAsync(x => x.BranchId == branch.Id && !x.Available && serviceIds.Contains(x.ServiceId))) throw new BusinessException("One of these services is not offered at this branch.");
+        if (staff.WeeklyOff == date.DayOfWeek) throw new BusinessException($"{staff.FullName} has a weekly off that day.");
+        if (await db.Leaves.AnyAsync(l => l.EmployeeId == staff.Id && l.Status == LeaveStatus.Approved && l.From <= date && date <= l.To))
+            throw new BusinessException($"{staff.FullName} is on leave that day.");
+        var ids = serviceIds.Distinct().ToList();
+        var services = await db.Services.Where(s => ids.Contains(s.Id) && s.IsActive).ToListAsync();
+        if (ids.Count == 0 || services.Count != ids.Count) throw new BusinessException("Choose at least one available service.");
+
+        if (!staff.CanPerform(ids)) throw new BusinessException($"{staff.FullName} does not perform one of those services.");
+
+        var minutes = services.Sum(s => s.DurationMinutes);
+        var endLocal = startLocal.AddMinutes(minutes);
+        if (startLocal < clock.Now.AddMinutes(-15)) throw new BusinessException("The time is in the past.");
+        if (endLocal.Date != startLocal.Date || TimeOnly.FromDateTime(startLocal) < branch.OpensAt || TimeOnly.FromDateTime(endLocal) > branch.ClosesAt)
+            throw new BusinessException($"The services take {minutes} minutes and must fit within {branch.OpensAt.ToString(Prefs.Time)} to {branch.ClosesAt.ToString(Prefs.Time)}.");
+        if (await new AttendanceService(db, clock).ShiftAsync(staff, date) is { } shift && (TimeOnly.FromDateTime(startLocal) < shift.Start || TimeOnly.FromDateTime(endLocal) > shift.End))
+            throw new BusinessException($"This is outside the shift of {staff.FullName}.");
+        var start = clock.ToUtc(startLocal);
+        var end = clock.ToUtc(endLocal);
+
+        return (start, end, ids);
+    }
+
+    private async Task EnsureMonthlyLimitAsync()
+    {
+        var today = clock.Today;
+        var limit = await db.Subscriptions.Where(s => s.TenantId == db.CurrentTenantId && s.StartsOn <= today)
+            .OrderByDescending(s => s.StartsOn).ThenByDescending(s => s.Id).Select(s => s.MaxAppointments).FirstOrDefaultAsync();
+        if (limit is null) return;
+        var month = clock.ToUtc(new DateTime(today.Year, today.Month, 1));
+        if (await db.Appointments.IgnoreQueryFilters().CountAsync(a => a.TenantId == db.CurrentTenantId && a.CreatedDate >= month) >= limit)
+            throw new BusinessException($"Your plan allows {limit} appointments a month. Upgrade the plan to book more.");
+    }
+
+    // Looks across branches too: a person cannot be in two places.
+    private async Task EnsureFreeAsync(int employeeId, DateTime start, DateTime end, int exceptId = 0)
+    {
+        if (await db.Appointments.IgnoreQueryFilters().AnyAsync(a =>
+            a.TenantId == db.CurrentTenantId && a.EmployeeId == employeeId && a.Id != exceptId
+            && a.Status != AppointmentStatus.Cancelled && a.Status != AppointmentStatus.NoShow
+            && a.StartUtc < end && start < a.EndUtc))
+            throw new BusinessException("That staff member is already booked at this time.");
+    }
+
+    /// <param name="onlyEmployeeId">Set for staff without the appointments permission: their own bookings only.</param>
+    public async Task SetStatusAsync(int appointmentId, AppointmentStatus status, int? onlyEmployeeId = null)
+    {
+        var appointment = await db.Appointments.SingleOrDefaultAsync(a => a.Id == appointmentId && (onlyEmployeeId == null || a.EmployeeId == onlyEmployeeId))
+            ?? throw new BusinessException("Appointment not found.");
+        if (!NextStatuses(appointment.Status).Contains(status))
+            throw new BusinessException($"A {appointment.Status} appointment cannot be changed to {status}.");
+        appointment.Status = status;
+        await db.SaveChangesAsync();
+        // A cancellation frees a slot: tell the salon if somebody on the waitlist can take it.
+        if (status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)
+            await new NoShowService(db, clock, new CashService(db, clock)).ChargeIfDueAsync(appointment);
+        if (status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)
+            await new WaitlistService(db, clock, this).NotifyAsync(appointment.BranchId, DateOnly.FromDateTime(clock.ToLocal(appointment.StartUtc)));
+    }
+}

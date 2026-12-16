@@ -1,0 +1,33 @@
+@using SalonMitra.Web.Controllers
+@model CheckoutScreen
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pay @Model.Name</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>:root{--brand:#D4AF77;--side:#151820;--bg:#F8F6F2;--ink:#1F2430;--button:#D4AF77;--button-text:#151820;--accent:#16836B;--radius:14px;--font:'Inter';}</style>
+</head>
+<body class="guest">
+<main>
+    <div class="panel text-center">
+        <h1 class="h4">@Model.Name</h1>
+        <p class="text-muted">@Model.Description</p>
+        <p class="h3">₹@Model.Amount.ToString("N2")</p>
+        @if (Model.TestMode) { <p class="pill warn">Test mode: no real money moves</p> }
+        <button type="button" class="btn btn-primary w-100" id="pay" data-key="@Model.KeyId" data-order="@Model.OrderId" data-name="@Model.Name">Pay now</button>
+        <p class="small text-muted mt-2">Card and bank details are entered in Razorpay's window and are never stored here.</p>
+        <a class="small" href="@Model.ReturnUrl">Cancel</a>
+    </div>
+    <form method="post" action="/pay/verify" id="done">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="razorpay_order_id" /><input type="hidden" name="razorpay_payment_id" /><input type="hidden" name="razorpay_signature" />
+        <input type="hidden" name="back" value="@Model.ReturnUrl" />
+    </form>
+</main>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="~/js/checkout.js" asp-append-version="true"></script>
+</body>
+</html>

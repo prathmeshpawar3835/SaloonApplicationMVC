@@ -1,0 +1,63 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@inject SalonClock Clock
+@model DayScreen
+@{ ViewData["Title"] = "Attendance"; var iso = Model.Date.ToString("yyyy-MM-dd"); }
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <form method="get" class="datebar">
+        <input type="date" name="date" value="@iso" class="form-control" aria-label="Date" />
+        <button class="btn btn-outline-secondary">Show</button>
+    </form>
+    <a class="btn btn-outline-secondary ms-auto" asp-action="Month">Month view</a>
+    <a class="btn btn-outline-secondary" asp-action="Shifts">Shifts</a>
+    <a class="btn btn-outline-secondary" asp-controller="Leave" asp-action="Index">Leave</a>
+</div>
+<div class="panel table-responsive">
+    <h2>@Model.Date.ToString("dddd, dd MMMM")</h2>
+    <table class="table">
+        <tr><th>Staff</th><th>In</th><th>Out</th><th>Break</th><th>Late</th><th>Early</th><th>Overtime</th><th>Status</th><th></th></tr>
+        @foreach (var r in Model.Rows)
+        {
+            var a = r.Attendance;
+            <tr>
+                <td>@r.Employee.FullName</td>
+                @if (a is null)
+                {
+                    <td colspan="8" class="text-muted">@r.Note</td>
+                }
+                else
+                {
+                    <td>@Clock.ToLocal(a.CheckInUtc).ToString(Prefs.Time)</td>
+                    <td>@(a.CheckOutUtc is DateTime o ? Clock.ToLocal(o).ToString(Prefs.Time) : "-")</td>
+                    <td>@a.BreakMinutes min</td>
+                    <td>@(a.LateMinutes > 0 ? $"{a.LateMinutes} min" : "-")</td>
+                    <td>@(a.EarlyMinutes > 0 ? $"{a.EarlyMinutes} min" : "-")</td>
+                    <td>@(a.OvertimeMinutes > 0 ? $"{a.OvertimeMinutes} min" : "-")</td>
+                    <td><span class="pill">@a.Status</span>@if (a.Note is not null) { <div class="small text-muted">@a.Note</div> }</td>
+                    <td>
+                        <form asp-action="Decide" method="post" class="d-flex gap-1">
+                            <input type="hidden" name="id" value="@a.Id" /><input type="hidden" name="date" value="@iso" />
+                            @if (a.Status != AttendanceStatus.Approved) { <button class="btn btn-sm btn-outline-success" name="status" value="Approved">Approve</button> }
+                            @if (a.Status != AttendanceStatus.Rejected) { <button class="btn btn-sm btn-outline-danger" name="status" value="Rejected">Reject</button> }
+                        </form>
+                    </td>
+                }
+            </tr>
+        }
+    </table>
+    @if (Model.Rows.Count == 0) { <div class="empty">No active staff.</div> }
+</div>
+@if (Model.Rows.Count > 0 && Model.Date <= Clock.Today)
+{
+    <form asp-action="Correct" method="post" class="panel">
+        <h2>Enter or correct attendance</h2>
+        <input type="hidden" name="date" value="@iso" />
+        <div class="row g-2">
+            <div class="col-12 col-md-3"><label class="form-label">Staff</label><select name="employeeId" class="form-select">@foreach (var r in Model.Rows) { <option value="@r.Employee.Id">@r.Employee.FullName</option> }</select></div>
+            <div class="col-6 col-md-2"><label class="form-label">In</label><input type="time" name="checkIn" class="form-control" required /></div>
+            <div class="col-6 col-md-2"><label class="form-label">Out</label><input type="time" name="checkOut" class="form-control" /></div>
+            <div class="col-6 col-md-2"><label class="form-label">Break (min)</label><input type="number" min="0" name="breakMinutes" value="0" class="form-control" /></div>
+            <div class="col-6 col-md-3"><label class="form-label">Reason</label><input name="note" class="form-control" required maxlength="200" /></div>
+        </div>
+        <button class="btn btn-primary mt-3">Save</button>
+    </form>
+}

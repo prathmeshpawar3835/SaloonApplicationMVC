@@ -1,0 +1,15 @@
+@model SalonMitra.Domain.Entities.Employee
+@{ ViewData["Title"] = "My profile"; }
+<div class="panel" style="max-width:640px">
+    @if (Model.PhotoFileId is int photo) { <img class="photo mb-2" src="/files/@photo" alt="My photo" /> }
+    <h2>@Model.FullName</h2>
+    <dl class="row mb-0">
+        <dt class="col-5">Staff code</dt><dd class="col-7">@Model.Code</dd>
+        <dt class="col-5">Designation</dt><dd class="col-7">@Model.Designation</dd>
+        <dt class="col-5">Mobile</dt><dd class="col-7">@(Model.Mobile ?? "-")</dd>
+        <dt class="col-5">Joined on</dt><dd class="col-7">@(Model.JoinedOn?.ToString(Prefs.Date) ?? "-")</dd>
+        <dt class="col-5">Emergency contact</dt><dd class="col-7">@(Model.EmergencyContact ?? "-")</dd>
+        <dt class="col-5">Skills</dt><dd class="col-7">@(Model.Skills ?? "-")</dd>
+    </dl>
+</div>
+<p><a class="btn btn-outline-secondary" asp-area="" asp-controller="Account" asp-action="Password">Change password</a> <a class="btn btn-outline-secondary" asp-area="" asp-controller="Security" asp-action="TwoFactor">Two-step sign-in</a></p>

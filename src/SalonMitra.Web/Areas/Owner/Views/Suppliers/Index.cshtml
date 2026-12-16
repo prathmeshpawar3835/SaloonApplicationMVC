@@ -1,0 +1,23 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model List<SupplierRow>
+@{ ViewData["Title"] = "Suppliers"; var i = (Supplier)ViewBag.Input; }
+<div class="grid2">
+    <div class="panel table-responsive">
+        <table class="table"><tr><th>Supplier</th><th>You owe</th><th></th></tr>
+            @foreach (var r in Model) { <tr><td>@r.Supplier.Name<div class="text-muted small">@r.Supplier.Phone @r.Supplier.GstNumber</div></td><td>@(Prefs.Symbol)@r.Outstanding.ToString("N2")</td><td><a asp-action="Index" asp-route-id="@r.Supplier.Id">Edit</a></td></tr> }
+        </table>
+        @if (Model.Count == 0) { <div class="empty">No suppliers yet.</div> }
+    </div>
+    <form asp-action="Save" method="post" class="panel">
+        <h2>@(i.Id == 0 ? "Add supplier" : "Edit supplier")</h2>
+        <input type="hidden" name="id" value="@i.Id" />
+        <label class="form-label">Name</label><input class="form-control mb-2" name="name" value="@i.Name" required />
+        <label class="form-label">Phone</label><input class="form-control mb-2" name="phone" value="@i.Phone" />
+        <label class="form-label">Email</label><input type="email" class="form-control mb-2" name="email" value="@i.Email" />
+        <label class="form-label">GSTIN</label><input class="form-control mb-2" name="gstNumber" value="@i.GstNumber" maxlength="15" />
+        <label class="form-label">Address</label><input class="form-control mb-2" name="address" value="@i.Address" />
+        <label class="d-block mb-3"><input type="checkbox" name="isActive" value="true" checked="@i.IsActive" /> Active</label>
+        <button class="btn btn-primary">Save</button>
+        @if (ViewBag.Input is Supplier { Id: not 0 } sup) { <button class="btn btn-outline-danger ms-2" formaction="@Url.Action("Delete")" formnovalidate data-confirm="Remove this supplier? Past purchases are kept.">Delete</button> }
+    </form>
+</div>

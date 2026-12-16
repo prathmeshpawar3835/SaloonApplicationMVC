@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "salonmitra",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/SalonMitra.Web", "--no-launch-profile", "--urls", "http://localhost:5210"],
+      "port": 5210,
+      "env": { "ASPNETCORE_ENVIRONMENT": "Development" }
+    }
+  ]
+}

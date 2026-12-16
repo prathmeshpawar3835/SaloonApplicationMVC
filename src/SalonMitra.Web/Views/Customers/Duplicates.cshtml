@@ -1,0 +1,20 @@
+@using SalonMitra.Infrastructure.Services
+@model IReadOnlyList<DuplicateGroup>
+@{ ViewData["Title"] = "Duplicate customers"; }
+<p><a asp-action="Index">‹ Customers</a></p>
+@if (Model.Count == 0) { <div class="panel empty">No likely duplicates.</div> }
+@foreach (var group in Model)
+{
+    <div class="panel"><h2>@group.Why</h2>
+        @{ var keep = group.Customers[0]; }
+        <div class="small mb-1">Keep <a asp-action="History" asp-route-id="@keep.Id">@keep.FullName</a> · @keep.Mobile</div>
+        @foreach (var other in group.Customers.Skip(1))
+        {
+            <form asp-action="Merge" method="post" class="d-flex flex-wrap gap-2 align-items-center border-top py-1" data-confirm="Move all of this record's history onto the kept one? This cannot be undone.">
+                <input type="hidden" name="keepId" value="@keep.Id" /><input type="hidden" name="removeId" value="@other.Id" />
+                <span class="me-auto"><a asp-action="History" asp-route-id="@other.Id">@other.FullName</a> · @other.Mobile @other.Email</span>
+                <button class="btn btn-sm btn-outline-danger">Merge into the kept record</button>
+            </form>
+        }
+    </div>
+}

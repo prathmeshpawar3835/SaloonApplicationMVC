@@ -1,0 +1,23 @@
+@using SalonMitra.Web.Areas.SuperAdmin.Controllers
+@model List<ConfigField>
+@{
+    ViewData["Title"] = "Gateway and messaging";
+    string Group(string key) => key.Split(':') is ["Messaging", var g, ..] ? g : key.Split(':')[0];
+}
+<div class="alert alert-info">Secrets are stored encrypted and are never shown again. The Razorpay webhook address is <code>/pay/webhook</code> on your public address.</div>
+<form asp-action="Save" method="post">
+    <div class="grid2">
+        @foreach (var group in Model.GroupBy(f => Group(f.Key)))
+        {
+            <div class="panel"><h2>@group.Key</h2>
+                @foreach (var f in group)
+                {
+                    <label class="form-label">@f.Key.Split(':')[^1]</label>
+                    <input class="form-control mb-2" name="values[@f.Key]" type="@(f.Secret ? "password" : "text")" value="@f.Value" autocomplete="off" placeholder="@(f.Secret && f.IsSet ? "Saved. Leave blank to keep." : "")" />
+                    @if (f.Secret && f.IsSet) { <label class="small mb-2"><input type="checkbox" name="clear" value="@f.Key" /> Remove saved value</label> }
+                }
+            </div>
+        }
+    </div>
+    <button class="btn btn-primary">Save settings</button>
+</form>

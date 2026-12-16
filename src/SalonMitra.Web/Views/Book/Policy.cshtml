@@ -1,0 +1,3 @@
+@model (string Title, string Text)
+@{ ViewData["Title"] = Model.Title; var salon = (Tenant)ViewBag.Salon; }
+<div class="panel"><h1 class="h4">@Model.Title</h1><p style="white-space:pre-wrap">@Model.Text</p><a asp-action="Index" asp-route-slug="@salon.Slug">Back to booking</a></div>

@@ -1,0 +1,11 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model IReadOnlyList<Figure>
+@if (Model.Count == 0 || Model.All(f => f.Value == 0)) { <div class="empty">No data for these dates.</div> }
+else
+{
+    var max = Model.Max(f => f.Value);
+    foreach (var f in Model)
+    {
+        <div class="bar"><span>@f.Label</span><progress max="@max.ToString(System.Globalization.CultureInfo.InvariantCulture)" value="@Math.Max(f.Value, 0).ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress><span>@(Prefs.Symbol)@f.Value.ToString("N0")</span></div>
+    }
+}

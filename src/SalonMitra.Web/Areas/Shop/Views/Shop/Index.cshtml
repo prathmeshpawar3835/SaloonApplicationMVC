@@ -1,0 +1,87 @@
+@model ShopHome
+@{ ViewData["Title"] = "Home"; var salon = (Tenant)ViewBag.Salon; var branch = ViewBag.Branch as Branch; string b = ViewBag.Base; var banner = Model.Banners.FirstOrDefault(); }
+<section class="s-hero">
+    <div class="s-hero-art">
+        @if (Model.Banners.Count > 0)
+        {
+            @for (var i = 0; i < Model.Banners.Count; i++)
+            {
+                <div data-slide style="position:absolute;inset:0;transition:opacity .6s;opacity:@(i == 0 ? 1 : 0)"><partial name="_Img" model="@(new ImgModel(Model.Banners[i], "banner", "", "100vw", "", i == 0))" /></div>
+            }
+        }
+        else { <img src="/img/shop/banner.svg" alt="" style="width:100%;height:100%;object-fit:cover" /> }
+    </div>
+    <div class="s-wrap s-hero-in">
+        <span class="chip"><svg class="icon sm"><use href="/icons/ui.svg#sparkle"></use></svg>@(branch is null ? "Choose a branch to see what is available" : "Serving you from " + branch.Name)</span>
+        <h1>@salon.Name</h1>
+        <p>Cuts, colour and care by people who love their craft. Book a visit or take the grooming products home.</p>
+        <div class="acts"><a class="s-btn s-btn-light" href="/book/@salon.Slug">Book an appointment</a><a class="s-btn s-btn-ghost" style="color:#fff!important;border-color:rgba(255,255,255,.4)" href="@b/products">Shop products</a></div>
+    </div>
+</section>
+
+@if (Model.Categories.Count > 0)
+{
+    <section class="s-section"><div class="s-wrap">
+        <div class="s-sec-head"><div><h2>Service categories</h2><p>Find what you are looking for</p></div><a class="s-more" href="@b/services">All services →</a></div>
+        <div class="s-cats">@foreach (var c in Model.Categories) { <a class="s-cat" href="@b/services?category=@Uri.EscapeDataString(c.Name)"><b>@c.Name</b><span>@c.Count @(c.Count == 1 ? "service" : "services")</span></a> }</div>
+    </div></section>
+}
+
+@if (Model.Popular.Count > 0)
+{
+    <section class="s-section alt"><div class="s-wrap">
+        <div class="s-sec-head"><div><h2>Popular haircut styles</h2><p>The looks our customers ask for most</p></div><a class="s-more" href="@b/styles">All styles →</a></div>
+        <div class="s-grid styles">@foreach (var (s, img) in Model.Popular) { <partial name="_StyleCard" model="@((s, img))" /> }</div>
+    </div></section>
+}
+@if (Model.Trending.Count > 0)
+{
+    <section class="s-section"><div class="s-wrap">
+        <div class="s-sec-head"><div><h2>Trending hairstyles</h2><p>What is hot right now</p></div></div>
+        <div class="s-grid styles">@foreach (var (s, img) in Model.Trending) { <partial name="_StyleCard" model="@((s, img))" /> }</div>
+    </div></section>
+}
+
+@if (Model.Services.Count > 0)
+{
+    <section class="s-section alt"><div class="s-wrap">
+        <div class="s-sec-head"><div><h2>Featured services</h2><p>Prices are for @(branch?.Name ?? "your branch")</p></div><a class="s-more" href="@b/services">See all →</a></div>
+        <div class="s-grid wide">@foreach (var (s, img) in Model.Services) { <partial name="_ServiceCard" model="@((s, img))" /> }</div>
+    </div></section>
+}
+
+<section class="s-section"><div class="s-wrap">
+    <div class="s-sec-head"><div><h2>Popular grooming products</h2><p>@(branch is null ? "Choose a branch to see the products it sells" : "Available at " + branch.Name)</p></div><a class="s-more" href="@b/products">Shop all →</a></div>
+    @if (Model.Products.Count > 0) { <div class="s-grid">@foreach (var p in Model.Products) { <partial name="_ProductCard" model="p" /> }</div> }
+    else { <div class="s-empty"><svg class="icon"><use href="/icons/ui.svg#package"></use></svg><p>@(branch is null ? "Pick your branch to see its products." : "No products are listed for this branch yet.")</p>@if (branch is null) { <button type="button" class="s-btn" data-branch-open>Choose branch</button> }</div> }
+</div></section>
+
+@if (Model.Offers.Count > 0 || Model.Plans.Count > 0)
+{
+    <section class="s-section alt"><div class="s-wrap">
+        <div class="s-sec-head"><div><h2>Special offers</h2><p>From the salon's own price list and memberships</p></div></div>
+        <div class="s-grid wide">
+            @foreach (var o in Model.Offers) { <a class="s-card" href="/book/@salon.Slug"><div class="s-card-body"><span class="s-off">@o.DiscountPercent.ToString("0.#")% off</span><h3>@o.Name</h3><span class="s-muted">@Prefs.Symbol@((o.Price * (100 - o.DiscountPercent) / 100).ToString("0.##")) instead of @Prefs.Symbol@o.Price.ToString("0.##")</span></div></a> }
+            @foreach (var p in Model.Plans) { <a class="s-card" href="/book/@salon.Slug"><div class="s-card-body"><span class="s-card-cat">Membership</span><h3>@p.Name</h3><span class="s-price">@Prefs.Symbol@p.Price.ToString("0.##")</span><span class="s-muted">@(p.Sessions is int n ? $"{n} sessions" : p.DiscountPercent > 0 ? $"{p.DiscountPercent:0.#}% off services" : "") · valid @p.ValidityDays days</span></div></a> }
+        </div>
+    </div></section>
+}
+
+<section class="s-section"><div class="s-wrap">
+    <div class="s-sec-head"><div><h2>Our branches</h2><p>Open times and where to find us</p></div>@if (((List<Branch>)ViewBag.Branches).Count > 1) { <button type="button" class="s-btn s-btn-soft s-btn-sm" data-branch-open>Find nearest</button> }</div>
+    <div class="s-grid wide">
+        @foreach (var br in (List<Branch>)ViewBag.Branches)
+        {
+            <div class="s-card"><partial name="_Img" model="@(new ImgModel(Model.BranchImages.TryGetValue(br.Id, out var bi) ? bi : null, "branch", br.Name, "(min-width: 992px) 33vw, 100vw"))" />
+                <div class="s-card-body"><h3>@br.Name</h3><span class="s-muted">@br.Address</span><span class="s-small">Open @br.OpensAt.ToString("hh:mm tt") to @br.ClosesAt.ToString("hh:mm tt")@(br.Phone is null ? "" : " · " + br.Phone)</span></div></div>
+        }
+    </div>
+</div></section>
+
+@if (Model.Reviews.Count > 0)
+{
+    <section class="s-section alt"><div class="s-wrap">
+        <div class="s-sec-head"><div><h2>Kind words</h2></div></div>
+        <div class="s-grid wide">@foreach (var r in Model.Reviews) { <div class="s-card"><div class="s-card-body"><span aria-label="@r.Rating out of 5">@(new string('★', r.Rating))@(new string('☆', 5 - r.Rating))</span><p>@r.Comment</p><b>@r.Name</b></div></div> }</div>
+    </div></section>
+}
