@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -44,14 +43,19 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
         mobile = Clean(mobile);
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 100) throw new BusinessException("Enter your name.");
         CheckPassword(password);
+        var tenantId = db.CurrentTenantId ?? throw new UnauthorizedAccessException();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.LockAsync($"portal-registration:{tenantId}");
         if (await FindAsync(mobile) is not null)
-            throw new BusinessException("This number is already known to the salon. Use 'Get a code', or ask the salon to set your online password.");
+            throw new BusinessException("Unable to register. Try signing in with a code or contact the salon.");
         await subscriptions.EnsureWithinLimitAsync(db.CurrentTenantId!.Value, s => s.MaxCustomers, await db.Customers.CountAsync(), "customers");
         var customer = new Customer { FullName = name.Trim(), Mobile = mobile, ReferredById = await db.FindReferrerAsync(referralCode) };
         await db.EnsureReferralCodeAsync(customer);
         customer.PasswordHash = Hasher.HashPassword(customer, password);
+        customer.PortalSecurityStamp = Guid.NewGuid();
         db.Customers.Add(customer);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return customer;
     }
 
@@ -67,6 +71,7 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
             return null;
         }
         (customer.FailedLogins, customer.LockedUntilUtc) = (0, null);
+        customer.PortalSecurityStamp ??= Guid.NewGuid();
         await db.SaveChangesAsync();
         return customer;
     }
@@ -80,8 +85,10 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
         // One code a minute: a code lives ten minutes, so a newer expiry than nine means one just went.
         if (customer is null || customer.OtpExpiresUtc > clock.UtcNow.AddMinutes(9)) return;
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("000000");
-        (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts) = (Hash(code), clock.UtcNow.AddMinutes(10), 0);
-        await db.SaveChangesAsync();
+        (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts) =
+            (Hasher.HashPassword(customer, Challenge(customer, code)), clock.UtcNow.AddMinutes(10), 0);
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); return; }
         // Sent directly so the code is never stored in the message history.
         await sender.SendAsync(channel, customer.Mobile, null, $"Your verification code is {code}. It works for 10 minutes.");
     }
@@ -90,10 +97,12 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
     public async Task<Customer> SignInWithCodeAsync(string mobile, string code)
     {
         var customer = await CheckCodeAsync(Clean(mobile), code);
+        // Verification must not promote another browser's unverified session.
+        if (!customer.PortalVerified || customer.PortalSecurityStamp is null) customer.PortalSecurityStamp = Guid.NewGuid();
         customer.PortalVerified = true;
         (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts, customer.FailedLogins, customer.LockedUntilUtc) = (null, null, 0, 0, null);
         await db.EnsureReferralCodeAsync(customer);
-        await db.SaveChangesAsync();
+        await SaveCodeResultAsync();
         return customer;
     }
 
@@ -103,7 +112,7 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
         CheckPassword(password);
         var customer = await CheckCodeAsync(mobile, code);
         SetPassword(customer, password);
-        await db.SaveChangesAsync();
+        await SaveCodeResultAsync();
         return customer;
     }
 
@@ -111,11 +120,13 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
     {
         var customer = await FindAsync(mobile);
         var bad = new BusinessException("That code is not correct or has expired.");
-        if (customer?.OtpHash is null || customer.OtpExpiresUtc < clock.UtcNow || customer.OtpAttempts >= 5) throw bad;
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(customer.OtpHash), Encoding.ASCII.GetBytes(Hash((code ?? "").Trim()))))
+        if (customer?.OtpHash is null || customer.OtpExpiresUtc is null || customer.OtpExpiresUtc <= clock.UtcNow || customer.OtpAttempts >= 5) throw bad;
+        code = (code ?? "").Trim();
+        if (code.Length != 6 || !code.All(char.IsAsciiDigit) ||
+            Hasher.VerifyHashedPassword(customer, customer.OtpHash, Challenge(customer, code)) == PasswordVerificationResult.Failed)
         {
             customer.OtpAttempts++;
-            await db.SaveChangesAsync();
+            await SaveCodeResultAsync();
             throw bad;
         }
         return customer;
@@ -134,6 +145,7 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
     private static void SetPassword(Customer customer, string password)
     {
         customer.PasswordHash = Hasher.HashPassword(customer, password);
+        customer.PortalSecurityStamp = Guid.NewGuid();
         customer.PortalVerified = true;
         (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts, customer.FailedLogins, customer.LockedUntilUtc) = (null, null, 0, 0, null);
     }
@@ -143,5 +155,26 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
         if (password is null || password.Length < MinPassword || password.Length > 100) throw new BusinessException($"Use a password of at least {MinPassword} characters.");
     }
 
-    private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    private static string Challenge(Customer c, string code) => $"otp:{c.TenantId}:{c.Id}:{c.Mobile}:{code}";
+
+    private async Task SaveCodeResultAsync()
+    {
+        // SQL Server rowversion allows only one concurrent use of a code.
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            throw new BusinessException("That code is not correct or has expired.");
+        }
+    }
+
+    public async Task RevokeSessionsAsync(int customerId)
+    {
+        var customer = await db.Customers.SingleOrDefaultAsync(c => c.Id == customerId)
+            ?? throw new BusinessException("Customer not found.");
+        customer.PortalSecurityStamp = Guid.NewGuid();
+        (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts) = (null, null, 0);
+        db.Audit("Customer sessions revoked", $"Customer {customerId}");
+        await db.SaveChangesAsync();
+    }
 }

@@ -93,7 +93,7 @@ public class Customer : BaseEntity, ITenantOwned, ISoftDelete
     [JsonIgnore] public string? PasswordHash { get; set; }
     public bool PortalVerified { get; set; }
     /// <summary>Independent of the password so OTP-only customers can revoke old sessions too.</summary>
-    public Guid? PortalSecurityStamp { get; set; }
+    [JsonIgnore] public Guid? PortalSecurityStamp { get; set; }
     [JsonIgnore] public int FailedLogins { get; set; }
     [JsonIgnore] public DateTime? LockedUntilUtc { get; set; }
     [JsonIgnore] public string? OtpHash { get; set; }

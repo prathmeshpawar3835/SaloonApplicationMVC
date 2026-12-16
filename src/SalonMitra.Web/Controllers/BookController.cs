@@ -46,22 +46,13 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
             return;
         }
 
-        var auth = await HttpContext.AuthenticateAsync(Scheme);
-        if (auth.Succeeded && auth.Principal.FindFirstValue("salon") == salon.Id.ToString()
-            && int.TryParse(auth.Principal.FindFirstValue("customer"), out var id))
-        {
-            var me = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id);
-            // A password change signs out older sessions.
-            if (me?.PasswordHash is not null && auth.Principal.FindFirstValue("stamp") == Stamp(me)) _me = me;
-        }
+        _me = await CustomerSession.ReadAsync(HttpContext, db, salon.Id);
+        if (_me is not null) Response.Headers.CacheControl = "private,no-store";
         ViewBag.Me = _me;
         await next();
     }
 
-    internal static string Stamp(Customer c) => c.PasswordHash![^16..];
-
-    private Task SignAsync(Customer c) => HttpContext.SignInAsync(Scheme, new ClaimsPrincipal(new ClaimsIdentity(
-        [new Claim("customer", c.Id.ToString()), new Claim("salon", _salon.Id.ToString()), new Claim("stamp", Stamp(c))], Scheme)));
+    private Task SignAsync(Customer c) => CustomerSession.SignInAsync(HttpContext, c);
 
     private IActionResult Back(string action, string? returnUrl = null)
     {
@@ -197,8 +188,9 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout()
+    public async Task<IActionResult> Logout(bool allDevices = false)
     {
+        if (allDevices && _me is not null) await portal.RevokeSessionsAsync(_me.Id);
         await HttpContext.SignOutAsync(Scheme);
         return Back(nameof(Index));
     }

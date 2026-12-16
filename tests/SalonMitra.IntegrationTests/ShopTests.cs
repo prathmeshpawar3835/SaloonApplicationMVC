@@ -291,6 +291,13 @@ public class ShopTests(AppFixture app)
         Assert.Equal(HttpStatusCode.OK, ownProfile.StatusCode);
         Assert.True(ownProfile.Headers.CacheControl is { Private: true, NoStore: true });
         Assert.Null(ownProfile.Headers.ETag);
+        await using (var db = app.Db(new FakeTenant(tenant)))
+        {
+            var account = await db.Customers.SingleAsync(c => c.Id == profile.ItemId);
+            account.PortalSecurityStamp = Guid.NewGuid();
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await customer.GetAsync($"/media/{profile.Id}?w=160")).StatusCode);
         using var profilePreview = await owner.GetAsync($"/media/{profile.Id}?w=160");
         Assert.Equal(HttpStatusCode.OK, profilePreview.StatusCode);
         Assert.True(profilePreview.Headers.CacheControl is { Private: true, NoStore: true });

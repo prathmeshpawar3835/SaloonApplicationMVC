@@ -62,8 +62,7 @@ public class MediaController(AppDbContext db, ImageService images) : Controller
             case "banner": return true;
             case "profile":
                 // A customer's picture is shown only to that customer.
-                var auth = await HttpContext.AuthenticateAsync(BookController.Scheme);
-                return auth.Succeeded && auth.Principal.FindFirstValue("salon") == image.TenantId.ToString() && auth.Principal.FindFirstValue("customer") == image.ItemId.ToString();
+                return (await CustomerSession.ReadAsync(HttpContext, db, image.TenantId))?.Id == image.ItemId;
             default: return false;
         }
     }

@@ -8,6 +8,7 @@ using SalonMitra.Domain.Entities;
 using SalonMitra.Domain.Enums;
 using SalonMitra.Infrastructure.Services;
 using SalonMitra.Web.Controllers;
+using SalonMitra.Web.Infrastructure;
 
 namespace SalonMitra.Web.Areas.Shop.Controllers;
 
@@ -118,8 +119,7 @@ public partial class ShopController
     }
 
     // ---- account ----
-    private Task SignAsync(Customer c) => HttpContext.SignInAsync(BookController.Scheme, new ClaimsPrincipal(new ClaimsIdentity(
-        [new Claim("customer", c.Id.ToString()), new Claim("salon", _salon.Id.ToString()), new Claim("stamp", BookController.Stamp(c))], BookController.Scheme)));
+    private Task SignAsync(Customer c) => CustomerSession.SignInAsync(HttpContext, c);
 
     [HttpGet("login")]
     public IActionResult Login(string? returnUrl) { ViewBag.ReturnUrl = returnUrl; return View(); }
@@ -143,7 +143,12 @@ public partial class ShopController
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout() { await HttpContext.SignOutAsync(BookController.Scheme); return Redirect($"/shop/{_salon.Slug}"); }
+    public async Task<IActionResult> Logout(bool allDevices = false)
+    {
+        if (allDevices && _me is not null) await portal.RevokeSessionsAsync(_me.Id);
+        await HttpContext.SignOutAsync(BookController.Scheme);
+        return Redirect($"/shop/{_salon.Slug}");
+    }
 
     [HttpGet("account")]
     public async Task<IActionResult> Account()

@@ -1,5 +1,9 @@
 # Feature parity matrix
 
+## Customer access changes
+
+Existing password, salon password reset and booking sign-in remain. CustomerSession binds signed cookies to a specific salon, customer and revocation stamp. PortalTests and ShopTests passed OTP-only sign-in, replay, logout across devices and private photo denial after revocation. Online booking and shop feature gates still apply. External SMS, manual accessibility and full subscription permutations remain open.
+
 ## Pickup and billing changes
 
 Pickup remains pay-at-branch. Placing an order reserves units for a configurable period. On-hand counts and stock movements still change at invoice time. POS and stock transfers respect active holds. Order completion and invoicing commit together. Eligibility still requires the shop, booking and inventory features for customer orders, and the billing policy and feature for desk processing. The expiry query uses tenant and branch filters. SQL tests in ShopTests exercise two checkouts, cancellation, expiry and simultaneous handover. MigrationTests checks old order relationships and amounts. Manual desk acceptance and a complete subscription combination audit are pending.

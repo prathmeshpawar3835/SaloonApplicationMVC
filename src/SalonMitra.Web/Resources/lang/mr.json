@@ -1,6 +1,8 @@
 {
  "Dashboard": "डॅशबोर्ड",
  "Support reference": "मदत संदर्भ क्रमांक",
+ "Sign out on all devices": "सर्व डिव्हाइसवरून साइन आउट करा",
+ "Online payment is not connected for pickup orders.": "पिकअप ऑर्डरसाठी ऑनलाइन पेमेंट उपलब्ध नाही.",
  "Reserved until": "आरक्षणाची मुदत",
  "Hold expired": "आरक्षणाची मुदत संपली",
  "Items are reserved when you order. Your confirmation shows when the hold ends.": "ऑर्डर दिल्यावर वस्तू राखीव ठेवल्या जातात. आरक्षणाची मुदत पुष्टी संदेशात पहा.",

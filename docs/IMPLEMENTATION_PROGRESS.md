@@ -1,5 +1,9 @@
 # Implementation progress
 
+## Customer access • recovery point cce3e70
+
+ShopTests, MigrationTests and Playwright ShopFlowTests passed 14 SQL and 4 Edge cases including price review and checkout (artifacts/pickup-quote). The next build passed 23 integration and 5 security tests (artifacts/portal-sessions). PortalService, CustomerSession, Book, Shop and Media now accept OTP-only customers and check the same revocation stamp. PortalTests uses a test inbox to exercise expiry, resend throttling, five failures, one winner on concurrent redemption and sign-out from two browsers. ShopTests checks a revoked profile request. Real SMS delivery is unverified. Codes issued before deployment must be requested again after the hashing change. The first login on legacy accounts rotates pre-upgrade cookies.
+
 ## Pickup and session schema • recovery point 1a2fc14
 
 - All 16 .NET 10 browser cases passed (artifacts/net10-browser). An overlapping Release compilation hit a file lock during that run. Subsequent builds succeeded after the browser host exited.

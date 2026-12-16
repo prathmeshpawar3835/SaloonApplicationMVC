@@ -13,5 +13,9 @@
         <label class="s-small"><input type="checkbox" name="marketing" value="true" checked="@Model.MarketingOptIn" /> Send me offers and reminders</label>
         <div style="margin-top:1rem;display:flex;gap:.6rem;flex-wrap:wrap"><button class="s-btn">Save</button><a class="s-btn s-btn-ghost" href="@b/orders">My orders</a><a class="s-btn s-btn-ghost" href="/book/@(((Tenant)ViewBag.Salon).Slug)/mine">My bookings</a></div>
     </form>
-    <form method="post" action="@b/logout" style="margin:1.2rem 0 3rem">@Html.AntiForgeryToken()<button class="s-btn s-btn-ghost">Sign out</button></form>
+    <form method="post" action="@b/logout" style="margin:1.2rem 0 3rem;display:flex;flex-wrap:wrap;gap:.6rem">
+        @Html.AntiForgeryToken()
+        <button class="s-btn s-btn-ghost">Sign out</button>
+        <button class="s-btn s-btn-ghost" name="allDevices" value="true">Sign out on all devices</button>
+    </form>
 </div>

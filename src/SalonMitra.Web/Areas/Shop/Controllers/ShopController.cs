@@ -53,12 +53,8 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
         }
         ViewBag.Clock = clock;
 
-        var auth = await HttpContext.AuthenticateAsync(BookController.Scheme);
-        if (auth.Succeeded && auth.Principal.FindFirstValue("salon") == salon.Id.ToString() && int.TryParse(auth.Principal.FindFirstValue("customer"), out var id))
-        {
-            var me = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id);
-            if (me?.PasswordHash is not null && auth.Principal.FindFirstValue("stamp") == BookController.Stamp(me)) _me = me;
-        }
+        _me = await CustomerSession.ReadAsync(HttpContext, db, salon.Id);
+        Response.Headers.CacheControl = "private,no-store";
         _branches = await db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync();
         // One branch is chosen for the customer; with several the remembered choice is used only while it is still an active branch.
         _branch = _branches.Count == 1 ? _branches[0] : _branches.FirstOrDefault(b => Request.Cookies[BranchCookie] == b.Id.ToString());

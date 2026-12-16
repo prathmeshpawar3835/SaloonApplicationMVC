@@ -2,6 +2,10 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using SalonMitra.Domain.Entities;
+using SalonMitra.Domain.Enums;
+using SalonMitra.Infrastructure.Integrations;
+using SalonMitra.Infrastructure.Services;
 
 namespace SalonMitra.IntegrationTests;
 
@@ -74,6 +78,85 @@ public class PortalTests(AppFixture app)
         var mine = await client.GetAsync("/book/glow-studio/mine");
         Assert.Equal(HttpStatusCode.Redirect, mine.StatusCode);
         Assert.Null((await db.Customers.IgnoreQueryFilters().SingleAsync(c => c.Mobile == "9000022222")).PasswordHash);
+    }
+
+    [Fact]
+    public async Task Otp_only_customer_can_sign_in_once_and_revoke_both_sessions_without_a_password()
+    {
+        const string mobile = "9000034567", login = "/book/glow-studio/login", mine = "/book/glow-studio/mine";
+        await using var platform = app.Db(new FakeTenant(null));
+        var tenant = await platform.Tenants.Where(t => t.Slug == "glow-studio").Select(t => t.Id).SingleAsync();
+        await using var db = app.Db(new FakeTenant(tenant));
+        var customer = db.Customers.Add(new Customer { FullName = "OTP test", Mobile = mobile }).Entity;
+        await db.SaveChangesAsync();
+        var messages = new CodeInbox();
+        var portal = new PortalService(db, app.Clock, messages, new SubscriptionService(db, app.Clock));
+        await portal.SendCodeAsync(mobile);
+        await portal.SendCodeAsync(mobile);
+        Assert.Equal(1, messages.Count);
+        Assert.Equal(6, messages.Code.Length);
+        Assert.NotEqual(messages.Code, customer.OtpHash);
+        using var first = Client();
+        using var second = Client();
+        await PostAsync(first, login, "/book/glow-studio/codelogin", ("mobile", mobile), ("code", messages.Code));
+        Assert.Equal(HttpStatusCode.OK, (await first.GetAsync(mine)).StatusCode);
+        db.ChangeTracker.Clear();
+        await Assert.ThrowsAsync<BusinessException>(() => portal.SignInWithCodeAsync(mobile, messages.Code));
+        await portal.SendCodeAsync(mobile);
+        await PostAsync(second, login, "/book/glow-studio/codelogin", ("mobile", mobile), ("code", messages.Code));
+        Assert.Equal(HttpStatusCode.OK, (await second.GetAsync(mine)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await first.GetAsync(mine)).StatusCode);
+        await PostAsync(first, mine, "/book/glow-studio/logout", ("allDevices", "true"));
+        Assert.Equal(HttpStatusCode.Redirect, (await second.GetAsync(mine)).StatusCode);
+        var saved = await db.Customers.AsNoTracking().SingleAsync(c => c.Id == customer.Id);
+        Assert.True(saved.PortalVerified);
+        Assert.Null(saved.PasswordHash);
+        Assert.Null(saved.OtpHash);
+    }
+
+    [Fact]
+    public async Task Expired_and_exhausted_codes_are_rejected_and_concurrent_redemption_has_one_winner()
+    {
+        const string mobile = "9000034568";
+        await using var platform = app.Db(new FakeTenant(null));
+        var tenant = await platform.Tenants.Where(t => t.Slug == "glow-studio").Select(t => t.Id).SingleAsync();
+        await using var db = app.Db(new FakeTenant(tenant));
+        var customer = db.Customers.Add(new Customer { FullName = "OTP concurrency", Mobile = mobile }).Entity;
+        await db.SaveChangesAsync();
+        var messages = new CodeInbox();
+        var portal = new PortalService(db, app.Clock, messages, new SubscriptionService(db, app.Clock));
+        await portal.SendCodeAsync(mobile);
+        customer.OtpExpiresUtc = app.Clock.UtcNow.AddMinutes(-1);
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<BusinessException>(() => portal.SignInWithCodeAsync(mobile, messages.Code));
+        await portal.SendCodeAsync(mobile);
+        for (var i = 0; i < 5; i++)
+            await Assert.ThrowsAsync<BusinessException>(() => portal.SignInWithCodeAsync(mobile, "invalid"));
+        await Assert.ThrowsAsync<BusinessException>(() => portal.SignInWithCodeAsync(mobile, messages.Code));
+        customer.OtpExpiresUtc = app.Clock.UtcNow.AddMinutes(-1);
+        await db.SaveChangesAsync();
+        await portal.SendCodeAsync(mobile);
+        async Task<bool> Redeem()
+        {
+            await using var attempt = app.Db(new FakeTenant(tenant));
+            var service = new PortalService(attempt, app.Clock, messages, new SubscriptionService(attempt, app.Clock));
+            try { await service.SignInWithCodeAsync(mobile, messages.Code); return true; }
+            catch (BusinessException) { return false; }
+        }
+        Assert.Single(await Task.WhenAll(Redeem(), Redeem()), accepted => accepted);
+    }
+
+    private sealed class CodeInbox : IMessageSender
+    {
+        public int Count { get; private set; }
+        public string Code { get; private set; } = "";
+        public bool IsConfigured(MessageChannel channel) => channel == MessageChannel.Sms;
+        public Task<SendResult> SendAsync(MessageChannel channel, string to, string? subject, string body, CancellationToken ct = default)
+        {
+            Count++;
+            Code = Regex.Match(body, "[0-9]{6}").Value;
+            return Task.FromResult(new SendResult(true, false, null));
+        }
     }
 
     [Fact]

@@ -5,6 +5,9 @@
 @model MineScreen
 @{ var salon = (Tenant)ViewBag.Salon; var me = (Customer)ViewBag.Me; ViewData["Title"] = "My bookings"; }
 <h1 class="h3">Hello, @me.FullName</h1>
+<form asp-controller="Book" asp-action="Logout" asp-route-slug="@salon.Slug" method="post" class="mb-3">
+    <button class="btn btn-outline-secondary" name="allDevices" value="true">Sign out on all devices</button>
+</form>
 @if (me.PortalVerified) { <p><span class="pill">@me.LoyaltyPoints loyalty points</span> @if (me.ReferralCode is not null) { <span class="pill">Your referral code: @me.ReferralCode</span> }</p> }
 <div class="panel"><h2>Upcoming</h2>
     @if (Model.Upcoming.Count == 0) { <div class="empty">Nothing booked.</div> }
