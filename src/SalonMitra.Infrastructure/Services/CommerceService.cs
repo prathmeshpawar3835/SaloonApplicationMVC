@@ -7,7 +7,7 @@ using SalonMitra.Infrastructure.Integrations;
 namespace SalonMitra.Infrastructure.Services;
 
 /// <summary>Subscription invoices and online payments. Money is applied exactly once, under a database lock.</summary>
-public class CommerceService(AppDbContext db, SubscriptionService subscriptions, BillingService billing, Razorpay razorpay, SalonClock clock)
+public class CommerceService(AppDbContext db, SubscriptionService subscriptions, Razorpay razorpay, SalonClock clock)
 {
     public async Task<SubscriptionInvoice> CreateInvoiceAsync(int tenantId, int planId, string? coupon)
     {
@@ -30,10 +30,10 @@ public class CommerceService(AppDbContext db, SubscriptionService subscriptions,
     public async Task MarkPaidAsync(int invoiceId, string paidBy, string? reference)
     {
         var owned = db.Database.CurrentTransaction is null;
-        var tx = owned ? await db.Database.BeginTransactionAsync() : null;
+        await using var tx = owned ? await db.Database.BeginTransactionAsync() : null;
         await db.LockAsync($"subscription-invoice:{invoiceId}");
         var invoice = await db.SubscriptionInvoices.SingleOrDefaultAsync(i => i.Id == invoiceId) ?? throw new BusinessException("Invoice not found.");
-        if (invoice.Status == InvoicePaymentStatus.Paid) { if (owned) await tx!.DisposeAsync(); return; }
+        if (invoice.Status == InvoicePaymentStatus.Paid) return;
         var subscription = await subscriptions.AssignAsync(invoice.TenantId, invoice.PlanId, trial: false, invoice.Total - invoice.Tax, invoice.Tax);
         (invoice.Status, invoice.PaidBy, invoice.PaidUtc, invoice.Reference, invoice.SubscriptionId) = (InvoicePaymentStatus.Paid, paidBy, clock.UtcNow, reference, subscription.Id);
         if (invoice.CouponCode is not null)
@@ -83,12 +83,20 @@ public class CommerceService(AppDbContext db, SubscriptionService subscriptions,
     }
 
     /// <summary>Applies a verified payment. Safe to call from both the browser return and the webhook.</summary>
-    public async Task<PaymentOrder?> CompleteAsync(string providerOrderId, string paymentId)
+    public async Task<PaymentOrder?> CompleteAsync(string providerOrderId, string paymentId, decimal verifiedAmount)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.LockAsync($"gateway:{providerOrderId}");
+        await db.LockAsync($"provider-payment:{paymentId}");
         var order = await db.PaymentOrders.SingleOrDefaultAsync(o => o.ProviderOrderId == providerOrderId);
-        if (order is null || order.Status is GatewayStatus.Paid or GatewayStatus.Refunded) return order;
+        if (order is null || order.ProviderOrderId != providerOrderId || order.Amount <= 0 || order.Amount != verifiedAmount ||
+            db.CurrentTenantId != order.TenantId) return null;
+        if (order.Status is GatewayStatus.Paid or GatewayStatus.Refunded)
+            return order.ProviderPaymentId == paymentId ? order : null;
+        if (await db.PaymentOrders.AnyAsync(o => o.ProviderPaymentId == paymentId && o.Id != order.Id)) return null;
+        if (order.Purpose == PaymentPurpose.Subscription && !await db.SubscriptionInvoices
+            .AnyAsync(i => i.Id == order.ReferenceId && i.TenantId == order.TenantId && i.Total == verifiedAmount)) return null;
+        if (order.Purpose == PaymentPurpose.Invoice) await db.LockAsync($"billing:{order.TenantId}");
         (order.Status, order.ProviderPaymentId) = (GatewayStatus.Paid, paymentId);
 
         switch (order.Purpose)
@@ -139,7 +147,12 @@ public class CommerceService(AppDbContext db, SubscriptionService subscriptions,
         if (await db.PaymentLogs.AnyAsync(l => l.EventId == eventId)) return false;
         db.PaymentLogs.Add(new PaymentLog { EventId = eventId, Event = name, ProviderOrderId = providerOrderId, CreatedDate = clock.UtcNow });
         try { await db.SaveChangesAsync(); return true; }
-        catch (DbUpdateException) { db.ChangeTracker.Clear(); return false; }
+        catch (DbUpdateException e) when (e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        {
+            db.ChangeTracker.Clear();
+            if (await db.PaymentLogs.AnyAsync(l => l.EventId == eventId)) return false;
+            throw;
+        }
     }
 
     public async Task FailAsync(string providerOrderId, string reason)

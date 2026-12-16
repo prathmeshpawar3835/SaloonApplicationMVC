@@ -1,5 +1,9 @@
 # Implementation progress
 
+## Payment capture • recovery point b60b1a0
+
+Razorpay.cs, CommerceService.cs and PaymentsController.cs verify the exact server order, payment, positive paise amount, INR, capture status and signature. Webhooks authenticate raw bytes and return errors on bad evidence. SQL locks serialize both provider identifiers and the original billing transaction when paying a bill. Payment logging no longer suppresses unrelated database errors. All 10 selected commerce, concurrent payment and HTTP adapter tests passed in artifacts/capture. The adapter test intercepts HTTP locally. It cannot establish external test-mode or live payment success.
+
 ## Customer access • recovery point cce3e70
 
 ShopTests, MigrationTests and Playwright ShopFlowTests passed 14 SQL and 4 Edge cases including price review and checkout (artifacts/pickup-quote). The next build passed 23 integration and 5 security tests (artifacts/portal-sessions). PortalService, CustomerSession, Book, Shop and Media now accept OTP-only customers and check the same revocation stamp. PortalTests uses a test inbox to exercise expiry, resend throttling, five failures, one winner on concurrent redemption and sign-out from two browsers. ShopTests checks a revoked profile request. Real SMS delivery is unverified. Codes issued before deployment must be requested again after the hashing change. The first login on legacy accounts rotates pre-upgrade cookies.

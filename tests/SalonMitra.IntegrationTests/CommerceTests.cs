@@ -63,7 +63,12 @@ public class CommerceTests(AppFixture app)
         db.PaymentOrders.Add(new PaymentOrder { TenantId = tenantId, Purpose = PaymentPurpose.Subscription, ReferenceId = invoice.Id, Amount = invoice.Total, ProviderOrderId = orderId });
         await db.SaveChangesAsync();
 
-        var body = System.Text.Json.JsonSerializer.Serialize(new { @event = "payment.captured", payload = new { payment = new { entity = new { id = "pay_1", order_id = orderId } } } });
+        string Payload(long amount, string currency, bool captured, string status) =>
+            System.Text.Json.JsonSerializer.Serialize(new { @event = "payment.captured", payload = new { payment = new { entity =
+                new { id = "pay_1", order_id = orderId, amount, currency, captured, status } } } });
+        var expected = (long)(invoice.Total * 100m);
+        var body = Payload(expected, "INR", true, "captured");
+        string Sign() => Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(AppFixture.WebhookSecret), Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
         var client = app.Browser();
         async Task<HttpStatusCode> SendAsync(string signature)
         {
@@ -76,13 +81,30 @@ public class CommerceTests(AppFixture app)
         Assert.Equal(HttpStatusCode.Unauthorized, await SendAsync("forged"));
         Assert.Equal(1, await db.Subscriptions.CountAsync(s => s.TenantId == tenantId));
 
-        var good = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(AppFixture.WebhookSecret), Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
+        foreach (var bad in new[] { "{", "[]", Payload(expected + 1, "INR", true, "captured"),
+            Payload(expected, "USD", true, "captured"), Payload(expected, "INR", false, "captured"),
+            Payload(expected, "INR", true, "authorized") })
+        {
+            body = bad;
+            Assert.Equal(HttpStatusCode.BadRequest, await SendAsync(Sign()));
+        }
+        Assert.Equal(GatewayStatus.Created, (await db.PaymentOrders.AsNoTracking().SingleAsync(o => o.ProviderOrderId == orderId)).Status);
+        Assert.False(await db.PaymentLogs.AnyAsync(l => l.EventId == "evt_" + orderId));
+        body = Payload(expected, "INR", true, "captured");
+        var good = Sign();
         Assert.Equal(HttpStatusCode.OK, await SendAsync(good));
         Assert.Equal(HttpStatusCode.OK, await SendAsync(good));
 
         Assert.Equal(2, await db.Subscriptions.CountAsync(s => s.TenantId == tenantId));
         Assert.Equal(1, await db.PaymentLogs.CountAsync(l => l.EventId == "evt_" + orderId));
         Assert.Equal(InvoicePaymentStatus.Paid, (await db.SubscriptionInvoices.AsNoTracking().SingleAsync(i => i.Id == invoice.Id)).Status);
+        orderId = "order_" + Guid.NewGuid().ToString("N");
+        db.PaymentOrders.Add(new PaymentOrder { TenantId = tenantId, Purpose = PaymentPurpose.Subscription, ReferenceId = invoice.Id,
+            Amount = invoice.Total, ProviderOrderId = orderId });
+        await db.SaveChangesAsync();
+        body = Payload(expected, "INR", true, "captured");
+        Assert.Equal(HttpStatusCode.Conflict, await SendAsync(Sign()));
+        Assert.Equal(GatewayStatus.Created, (await db.PaymentOrders.AsNoTracking().SingleAsync(o => o.ProviderOrderId == orderId)).Status);
     }
 
     [Fact]

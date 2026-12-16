@@ -98,7 +98,8 @@ public class ConcurrencyTests(AppFixture app)
         db.PaymentOrders.Add(new PaymentOrder { TenantId = tenantId, Purpose = PaymentPurpose.Subscription, ReferenceId = invoice.Id, Amount = invoice.Total, ProviderOrderId = orderId });
         await db.SaveChangesAsync();
         var before = await db.Subscriptions.CountAsync(s => s.TenantId == tenantId);
-        var body = System.Text.Json.JsonSerializer.Serialize(new { @event = "payment.captured", payload = new { payment = new { entity = new { id = "pay_r", order_id = orderId } } } });
+        var body = System.Text.Json.JsonSerializer.Serialize(new { @event = "payment.captured", payload = new { payment = new { entity =
+            new { id = "pay_r", order_id = orderId, amount = (long)(invoice.Total * 100m), currency = "INR", status = "captured", captured = true } } } });
         var signature = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(AppFixture.WebhookSecret), Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
 
         await Task.WhenAll(Enumerable.Range(0, 5).Select(async n =>
@@ -107,7 +108,7 @@ public class ConcurrencyTests(AppFixture app)
             message.Headers.Add("X-Razorpay-Signature", signature);
             message.Headers.Add("X-Razorpay-Event-Id", $"evt_{orderId}_{n}");
             var response = await app.Browser().SendAsync(message);
-            Assert.NotEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }));
 
         Assert.Equal(before + 1, await db.Subscriptions.CountAsync(s => s.TenantId == tenantId));

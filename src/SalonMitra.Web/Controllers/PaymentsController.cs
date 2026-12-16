@@ -18,6 +18,7 @@ public record CheckoutScreen(string OrderId, string KeyId, decimal Amount, strin
 /// An order id is long and random, so knowing it is what lets a payer open its page.
 /// </summary>
 [Route("pay")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class PaymentsController(AppDbContext db, CommerceService commerce, Razorpay razorpay) : Controller
 {
     [HttpGet("{orderId}")]
@@ -45,7 +46,7 @@ public class PaymentsController(AppDbContext db, CommerceService commerce, Razor
         HttpContext.Items[HttpTenantContext.PortalTenant] = order.TenantId;
         if (outcome == "pay")
         {
-            await commerce.CompleteAsync(orderId, "pay_dummy_" + Guid.NewGuid().ToString("N"));
+            if (await commerce.CompleteAsync(orderId, "pay_dummy_" + Guid.NewGuid().ToString("N"), order.Amount) is null) return Conflict();
             TempData["Success"] = "Test payment received.";
         }
         else if (outcome == "fail")
@@ -59,46 +60,60 @@ public class PaymentsController(AppDbContext db, CommerceService commerce, Razor
     [HttpPost("verify")]
     public async Task<IActionResult> Verify(string razorpay_order_id, string razorpay_payment_id, string razorpay_signature, string? back)
     {
-        if (!razorpay.VerifyPayment(razorpay_order_id, razorpay_payment_id, razorpay_signature))
+        var order = await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(o => o.ProviderOrderId == razorpay_order_id);
+        if (order is null || razorpay.IsDummy || !razorpay.VerifyPayment(order.ProviderOrderId, razorpay_payment_id, razorpay_signature))
         {
             TempData["Error"] = "The payment could not be verified. If money left your account, it will be confirmed or returned by the gateway.";
         }
+        else if (!await razorpay.ConfirmCaptureAsync(order.ProviderOrderId, razorpay_payment_id, order.Amount, HttpContext.RequestAborted))
+        {
+            TempData["Error"] = "Payment confirmation is pending. Check the order before paying again.";
+        }
         else
         {
-            var order = await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(o => o.ProviderOrderId == razorpay_order_id);
-            if (order is null) return NotFound();
             HttpContext.Items[HttpTenantContext.PortalTenant] = order.TenantId;
-            await commerce.CompleteAsync(razorpay_order_id, razorpay_payment_id);
+            var applied = await commerce.CompleteAsync(order.ProviderOrderId, razorpay_payment_id, order.Amount);
+            if (applied?.Status != GatewayStatus.Paid) return Conflict();
             TempData["Success"] = "Payment received. Thank you.";
         }
         return LocalRedirect(Url.IsLocalUrl(back) ? back! : "/");
     }
 
-    [HttpPost("webhook"), IgnoreAntiforgeryToken]
+    [HttpPost("webhook"), IgnoreAntiforgeryToken, RequestSizeLimit(262144)]
     public async Task<IActionResult> Webhook()
     {
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8);
-        var body = await reader.ReadToEndAsync();
+        using var buffer = new MemoryStream();
+        await Request.Body.CopyToAsync(buffer, HttpContext.RequestAborted);
+        var body = buffer.ToArray();
         if (!razorpay.VerifyWebhook(body, Request.Headers["X-Razorpay-Signature"].ToString())) return Unauthorized();
-
-        using var json = JsonDocument.Parse(body);
-        var name = json.RootElement.TryGetProperty("event", out var e) ? e.GetString() ?? "" : "";
-        string? orderId = null, paymentId = null;
-        if (json.RootElement.TryGetProperty("payload", out var payload) && payload.TryGetProperty("payment", out var payment) && payment.TryGetProperty("entity", out var entity))
+        JsonElement root;
+        try { root = JsonSerializer.Deserialize<JsonElement>(body); }
+        catch (JsonException) { return BadRequest(); }
+        var name = Razorpay.Text(root, "event");
+        if (name is not { Length: > 0 and <= 100 }) return BadRequest();
+        var eventId = Request.Headers["X-Razorpay-Event-Id"].ToString() is { Length: > 0 } sent ? sent : Convert.ToHexString(SHA256.HashData(body));
+        if (eventId.Length > 200) return BadRequest();
+        string? orderId = null;
+        if (name is "payment.captured" or "order.paid" or "payment.failed")
         {
-            orderId = entity.TryGetProperty("order_id", out var o) ? o.GetString() : null;
-            paymentId = entity.TryGetProperty("id", out var p) ? p.GetString() : null;
-        }
-        var eventId = Request.Headers["X-Razorpay-Event-Id"].ToString() is { Length: > 0 } sent ? sent : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
-        if (orderId is not null && paymentId is not null)
-        {
+            if (!root.TryGetProperty("payload", out var payload) || payload.ValueKind != JsonValueKind.Object ||
+                !payload.TryGetProperty("payment", out var payment) || payment.ValueKind != JsonValueKind.Object ||
+                !payment.TryGetProperty("entity", out var entity)) return BadRequest();
+            orderId = Razorpay.Text(entity, "order_id");
+            var paymentId = Razorpay.Text(entity, "id");
+            if (orderId is not { Length: > 0 and <= 100 } || paymentId is not { Length: > 0 and <= 100 }) return BadRequest();
             var order = await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(o => o.ProviderOrderId == orderId);
             if (order is not null)
             {
                 HttpContext.Items[HttpTenantContext.PortalTenant] = order.TenantId;
                 // Completion is itself once-only, so it runs before the event is noted: a crash in between is retried.
-                if (name is "payment.captured" or "order.paid") await commerce.CompleteAsync(orderId, paymentId);
-                else if (name == "payment.failed") await commerce.FailAsync(orderId, "Payment failed at the gateway.");
+                if (order.ProviderOrderId != orderId) return BadRequest();
+                if (name == "payment.failed") await commerce.FailAsync(orderId, "Payment failed at the gateway.");
+                else
+                {
+                    if (!Razorpay.IsCaptured(entity, order.ProviderOrderId, paymentId, order.Amount)) return BadRequest();
+                    if (await commerce.CompleteAsync(orderId, paymentId, order.Amount) is null) return Conflict();
+                }
             }
         }
         await commerce.LogEventAsync(eventId, name, orderId);
