@@ -76,7 +76,7 @@ public class TenantGateFilter(AppDbContext db, ITenantContext tenant, Subscripti
         var http = context.HttpContext;
         if (context.Result is not null || tenant.TenantId is not int tenantId) return;
         // Sign-in and the public booking pages are not salon-user screens; booking applies its own checks.
-        if (context.ActionDescriptor.RouteValues["controller"] is "Account" or "Book" or "Payments" or "Receipt") return;
+        if (context.ActionDescriptor.RouteValues["controller"] is "Account" or "Book" or "Shop" or "Payments" or "Receipt") return;
 
         var userId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
         var allowed = await db.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.TenantId == tenantId)

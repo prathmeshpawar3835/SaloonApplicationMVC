@@ -1,6 +1,10 @@
 <Project>
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <!-- VS 2022 and its bundled SDK can still open and run the development solution. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="$(MSBuildVersion) &lt; 18.0">net9.0</TargetFramework>
+    <FrameworkPackageVersion>10.0.16</FrameworkPackageVersion>
+    <FrameworkPackageVersion Condition="'$(TargetFramework)' == 'net9.0'">9.0.11</FrameworkPackageVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>

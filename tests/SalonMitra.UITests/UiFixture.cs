@@ -51,6 +51,7 @@ public sealed class UiFixture : IAsyncLifetime
         start.Environment["Bootstrap__SuperAdminPassword"] = Password;
         start.Environment["Demo__Password"] = Password;
         start.Environment["RateLimiting__LoginPerMinute"] = "1000";
+        start.Environment["Jobs__Enabled"] = "false";
         start.Environment["Storage__Path"] = Path.Combine(Path.GetTempPath(), _database);
         _app = Process.Start(start)!;
         var log = new System.Text.StringBuilder();

@@ -7,7 +7,7 @@
         @foreach (var o in Model)
         {
             <a class="s-card" style="flex-direction:row;align-items:center;gap:1rem;padding:1rem 1.2rem" href="@b/order/@o.Id">
-                <div style="flex:1;min-width:0"><b>@o.Number</b><div class="s-small s-muted">@o.CreatedDate.ToLocalTime().ToString("dd MMM yyyy") · @o.Lines.Sum(l => l.Quantity).ToString("0.##") items</div></div>
+                <div style="flex:1;min-width:0"><b>@o.Number</b><div class="s-small s-muted">@ViewBag.Clock.ToLocal(o.CreatedDate).ToString(Prefs.Date) · @o.Lines.Sum(l => l.Quantity).ToString("0.##") items</div></div>
                 <span class="s-status @o.Status">@o.Status</span><b>@Prefs.Symbol@o.Total.ToString("N2")</b>
             </a>
         }

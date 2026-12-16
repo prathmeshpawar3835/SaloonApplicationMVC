@@ -1,16 +1,36 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
-    runs-on: windows-latest   # integration and UI tests use SQL Server Express and Microsoft Edge
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      SALONMITRA_TEST_SERVER: '(localdb)\MSSQLLocalDB'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 9.0.x }
-      - run: dotnet build -c Release
-      - run: dotnet test tests/SalonMitra.UnitTests -c Release --no-build
-      # The remaining suites need a SQL Server; set SALONMITRA_TEST_SERVER to its address.
-      - run: dotnet test tests/SalonMitra.IntegrationTests -c Release --no-build
-        env: { SALONMITRA_TEST_SERVER: "(localdb)\\MSSQLLocalDB" }
-      - run: dotnet test tests/SalonMitra.SecurityTests -c Release --no-build
-        env: { SALONMITRA_TEST_SERVER: "(localdb)\\MSSQLLocalDB" }
+        with: { dotnet-version: 10.0.x }
+      - run: sqllocaldb start MSSQLLocalDB
+      - run: dotnet tool restore
+      - run: dotnet restore SalonMitra.sln -p:NuGetAuditMode=all -warnaserror:NU1903,NU1904
+      - run: dotnet build SalonMitra.sln -c Release --no-restore
+      - run: dotnet ef migrations has-pending-model-changes -c AppDbContext -p src/SalonMitra.Infrastructure -s src/SalonMitra.Web --configuration Release --no-build
+      - run: dotnet test SalonMitra.sln -c Release --no-build --logger trx --results-directory artifacts/results
+      - name: Check that all suites executed
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem artifacts/results -Filter *.trx)
+          if ($files.Count -ne 4) { throw 'Missing test suite results' }
+          foreach ($file in $files) {
+            $counts = ([xml](Get-Content $file.FullName -Raw)).TestRun.ResultSummary.Counters
+            if ([int]$counts.executed -lt 1 -or [int]$counts.passed -ne [int]$counts.total) { throw 'Incomplete test suite' }
+          }
+      - run: dotnet publish src/SalonMitra.Web -c Release -f net10.0 --no-build -o artifacts/package/app
+      - run: dotnet ef migrations script --idempotent -p src/SalonMitra.Infrastructure -s src/SalonMitra.Web --configuration Release --no-build -o artifacts/package/schema.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salonmitra-release
+          path: artifacts/package
+          if-no-files-found: error

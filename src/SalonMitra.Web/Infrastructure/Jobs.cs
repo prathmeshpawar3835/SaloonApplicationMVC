@@ -5,6 +5,13 @@ using SalonMitra.Infrastructure.Services;
 
 namespace SalonMitra.Web.Infrastructure;
 
+public sealed class JobOptions
+{
+    public bool Enabled { get; init; } = true;
+    public bool? WorkerEnabled { get; init; }
+    public int WorkerCount { get; init; } = 2;
+}
+
 /// <summary>Background work run by Hangfire. Its storage locks keep two instances from running one job at once.</summary>
 public class ScheduledJobs(MessageQueue queue, BackupService backups, CommerceService commerce, ReviewService reviews, RebookService rebook)
 {

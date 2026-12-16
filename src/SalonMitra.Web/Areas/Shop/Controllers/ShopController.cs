@@ -45,6 +45,13 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
         var status = await subscriptions.GetStatusAsync(salon.Id);
         if (!salon.ShopEnabled || !status.Has(Features.OnlineBooking) || !status.Has(Features.Inventory)) { context.Result = View("Closed"); return; }
         _canOrder = status.AllowsChanges;
+        if (!_canOrder && context.ActionDescriptor.RouteValues["action"] is "Place" or "Register" or "CancelOrder" or "Account" or "Photo"
+            && HttpMethods.IsPost(Request.Method))
+        {
+            context.Result = StatusCode(StatusCodes.Status403Forbidden);
+            return;
+        }
+        ViewBag.Clock = clock;
 
         var auth = await HttpContext.AuthenticateAsync(BookController.Scheme);
         if (auth.Succeeded && auth.Principal.FindFirstValue("salon") == salon.Id.ToString() && int.TryParse(auth.Principal.FindFirstValue("customer"), out var id))

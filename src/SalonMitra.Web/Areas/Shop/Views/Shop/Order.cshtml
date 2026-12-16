@@ -7,7 +7,7 @@
     }
     else { <div class="s-crumbs"><a href="@b">Home</a> / <a href="@b/orders">Orders</a> / @Model.Number</div><h1 style="margin-top:.6rem">Order @Model.Number</h1> }
     <div class="s-box" style="margin:1.2rem 0">
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.6rem"><span class="s-status @Model.Status">@Model.Status</span><span class="s-muted s-small">@Model.CreatedDate.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</span></div>
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.6rem"><span class="s-status @Model.Status">@Model.Status</span><span class="s-muted s-small">@ViewBag.Clock.ToLocal(Model.CreatedDate).ToString(Prefs.DateTime)</span></div>
         @if (Model.StatusNote is not null) { <p class="s-small s-muted">@Model.StatusNote</p> }
         <div class="s-steps" style="margin-bottom:0">@foreach (var step in new[] { ShopOrderStatus.Placed, ShopOrderStatus.Confirmed, ShopOrderStatus.Ready, ShopOrderStatus.Completed }) { <span class="s-step @(Model.Status != ShopOrderStatus.Cancelled && Model.Status >= step ? "on" : "")">@step</span> }</div>
         <hr style="border:0;border-top:1px solid var(--line)" />

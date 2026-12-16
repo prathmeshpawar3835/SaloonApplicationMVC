@@ -31,11 +31,11 @@ public class PreferencesMiddleware(RequestDelegate next)
         int? tenantId = int.TryParse(context.User.FindFirstValue(ClaimNames.TenantId), out var claim) ? claim : null;
         // The public booking page and a salon's own login link are branded from the address.
         var path = context.Request.Path.Value ?? "";
-        var slug = path.StartsWith("/book/", StringComparison.OrdinalIgnoreCase) ? path.Split('/', StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1)
+        var slug = context.Request.RouteValues["controller"] is "Book" or "Shop" ? context.Request.RouteValues["slug"] as string
             : HttpMethods.IsGet(context.Request.Method) && path.Equals("/Account/Login", StringComparison.OrdinalIgnoreCase) ? context.Request.Query["salon"].ToString() : null;
         if (!string.IsNullOrEmpty(slug))
         {
-            var found = await db.Tenants.AsNoTracking().Where(t => t.Slug == slug).Select(t => (int?)t.Id).SingleOrDefaultAsync();
+            var found = await db.Tenants.AsNoTracking().Where(t => t.Slug == slug).Select(t => (int?)t.Id).SingleOrDefaultAsync(context.RequestAborted);
             if (found is int id) { tenantId = id; context.Items[HttpTenantContext.PortalTenant] = id; }
         }
         if (tenantId is int tenant)
@@ -44,7 +44,7 @@ public class PreferencesMiddleware(RequestDelegate next)
             {
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
                 return await db.Tenants.AsNoTracking().Where(t => t.Id == tenant)
-                    .Select(t => new SalonPrefs(t.TimeZoneId, t.Currency, t.Language, t.DateFormat, t.TimeFormat)).SingleOrDefaultAsync();
+                    .Select(t => new SalonPrefs(t.TimeZoneId, t.Currency, t.Language, t.DateFormat, t.TimeFormat)).SingleOrDefaultAsync(context.RequestAborted);
             });
         }
         // A language chosen on this browser wins over the salon's default.

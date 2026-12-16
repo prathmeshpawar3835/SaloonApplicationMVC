@@ -22,7 +22,18 @@ public class WebTests(AppFixture app)
         var client = app.Browser();
         Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync("/Owner/Dashboard")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync("/Customers")).StatusCode);
-        await AssertPagesAsync(client, "/health", "/Account/Login", "/Security/Forgot", "/book/glow-studio", "/book/glow-studio/login");
+        await AssertPagesAsync(client, "/health", "/health/live", "/health/ready", "/Account/Login", "/Security/Forgot", "/book/glow-studio", "/book/glow-studio/login");
+    }
+
+    [Fact]
+    public async Task Error_page_carries_the_same_safe_support_reference_as_the_response()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/Account/Status?code=404");
+        request.Headers.Add("X-Correlation-ID", "support-test-17");
+        using var response = await app.Browser().SendAsync(request);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("support-test-17", response.Headers.GetValues("X-Correlation-ID").Single());
+        Assert.Contains("<code>support-test-17</code>", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]

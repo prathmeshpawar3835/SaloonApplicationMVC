@@ -5,8 +5,8 @@ Current assessment covers the original checkout and the local implementation evi
 | Requirement | Status | Evidence and remaining work |
 | --- | --- | --- |
 | Existing architecture, features, reports and parity audit artifacts | Implemented and verified | [Architecture audit](ARCHITECTURE_AUDIT.md), [inventory](EXISTING_FEATURE_INVENTORY.md), [parity matrix](FEATURE_PARITY_MATRIX.md). Per-workflow verification is tracked separately. |
-| Production Release build and supported framework | Partially implemented | Release build passes on the original framework. SDK, IDE, hosting and package compatibility must be verified for .NET 10. |
-| NuGet advisory remediation | Implemented and verified | Web resolves Newtonsoft.Json 13.0.3 and UI tests resolve System.Formats.Asn1 9.0.11. Both findings clear from the final package graph scan. See [security audit](SECURITY_AUDIT.md). |
+| Production Release build and supported framework | Partially implemented | SDK 10.0.405 Release build and SQL Server tests pass with EF and Identity 10.0.16. Production host, container and staging verification remain open. |
+| NuGet advisory remediation | Implemented and verified | The .NET 10 package graph uses Newtonsoft.Json 13.0.4. All eight projects reported zero known advisories for the configured feeds. The .NET 9 compatibility build keeps the test ASN.1 pin. See [security audit](SECURITY_AUDIT.md). |
 | Private customer media cache controls | Implemented and verified | [MediaController](../src/SalonMitra.Web/Controllers/MediaController.cs) sets private previews to `private,no-store`. The SQL-backed HTTP regression passed. [ShopTests](../tests/SalonMitra.IntegrationTests/ShopTests.cs), [progress](IMPLEMENTATION_PROGRESS.md). |
 | Customer, owner, staff and platform upgrades | Not started | Existing implementations are inventoried. Enhancements and manual acceptance remain in the roadmap. |
 | Theme, multilingual localization and accessibility | Partially implemented | Existing theme and language infrastructure and tests. Expanded localization and critical WCAG 2.2 AA verification remain open. |

@@ -15,6 +15,21 @@ using SalonMitra.Infrastructure.Services;
 using SalonMitra.Web.Infrastructure;
 using Serilog;
 
+if (args is ["--probe"])
+{
+    using var probe = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(4) };
+    try
+    {
+        using var response = await probe.GetAsync("http://127.0.0.1:8080/health/ready");
+        Environment.ExitCode = response.IsSuccessStatusCode ? 0 : 1;
+    }
+    catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+    {
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, log) => log.ReadFrom.Configuration(context.Configuration).WriteTo.Console().Enrich.FromLogContext());
 
@@ -107,7 +122,11 @@ builder.Services.AddScoped<MessageQueue>();
 builder.Services.AddScoped<BackupService>();
 builder.Services.AddScoped<ScheduledJobs>();
 builder.Services.AddHangfire((sp, config) => config.UseRecommendedSerializerSettings().UseSimpleAssemblyNameTypeSerializer().UseSqlServerStorage(Database(sp)));
-builder.Services.AddHangfireServer(o => o.WorkerCount = 2);
+var jobOptions = builder.Configuration.GetSection("Jobs").Get<JobOptions>() ?? new();
+if (jobOptions.WorkerCount is < 1 or > 64)
+    throw new InvalidOperationException("Jobs:WorkerCount must be between 1 and 64.");
+if (jobOptions.WorkerEnabled ?? jobOptions.Enabled)
+    builder.Services.AddHangfireServer(options => options.WorkerCount = jobOptions.WorkerCount);
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 // Keep Marathi and Hindi text readable in the page source instead of numeric entities.
 builder.Services.AddWebEncoders(o => o.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
@@ -160,6 +179,9 @@ app.Use(async (context, next) =>
 });
 
 app.UseMiddleware<CorrelationMiddleware>();
+// Container and orchestrator probes must also work before TLS termination.
+app.UseHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });
+app.UseHealthChecks("/health/ready");
 app.UseHttpsRedirection();
 var culture = new CultureInfo("en-IN");
 app.UseRequestLocalization(new RequestLocalizationOptions
@@ -167,8 +189,26 @@ app.UseRequestLocalization(new RequestLocalizationOptions
     DefaultRequestCulture = new RequestCulture(culture), SupportedCultures = [culture], SupportedUICultures = [culture],
     RequestCultureProviders = []
 });
-app.UseSerilogRequestLogging();
 app.UseRouting();
+// Route values may contain receipt links and recovery tokens. Record the template only.
+app.Use(async (context, next) =>
+{
+    var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(unmatched)";
+    var start = System.Diagnostics.Stopwatch.GetTimestamp();
+    var failed = true;
+    try
+    {
+        await next();
+        failed = false;
+    }
+    finally
+    {
+        var status = failed ? 500 : context.Response.StatusCode;
+        app.Logger.Log(status >= 500 ? LogLevel.Error : LogLevel.Information,
+            "HTTP {Method} {Route} returned {Status} in {ElapsedMs:0.0} ms",
+            context.Request.Method, route, status, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+    }
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<PreferencesMiddleware>();

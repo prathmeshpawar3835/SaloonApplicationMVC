@@ -22,7 +22,7 @@ public interface IMessageSender
 /// </summary>
 public class MessageSender(IConfiguration config, IHttpClientFactory http, Microsoft.Extensions.Logging.ILogger<MessageSender> log) : IMessageSender
 {
-    /// <summary>Nothing leaves the server: the message is written to the log and marked as a test.</summary>
+    /// <summary>Test deliveries log the channel only. Message bodies can contain codes and reset links.</summary>
     private bool Dummy => TestModes.Allowed && string.Equals(config["Messaging:Mode"], "Dummy", StringComparison.OrdinalIgnoreCase);
 
     private string? Get(string key) => config[$"Messaging:{key}"];
@@ -38,8 +38,8 @@ public class MessageSender(IConfiguration config, IHttpClientFactory http, Micro
     {
         if (Dummy)
         {
-            log.LogInformation("TEST MODE {Channel} to {To}: {Body}", channel, to, body);
-            return new(true, false, "Test mode: written to the log, not delivered.");
+            log.LogInformation("Test delivery suppressed for {Channel}", channel);
+            return new(true, false, "Test mode: delivery suppressed.");
         }
         if (!IsConfigured(channel)) return new(false, true, $"{channel} is not set up.");
         try
@@ -47,11 +47,15 @@ public class MessageSender(IConfiguration config, IHttpClientFactory http, Micro
             if (channel == MessageChannel.Email)
             {
                 var mail = new MimeMessage { Subject = subject ?? "SalonMitra", Body = new TextPart("plain") { Text = body } };
-                mail.From.Add(MailboxAddress.Parse(Get("Email:From")));
+                var host = Get("Email:Host");
+                var from = Get("Email:From");
+                if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(from))
+                    return new(false, true, "Email is not set up.");
+                mail.From.Add(MailboxAddress.Parse(from));
                 mail.To.Add(MailboxAddress.Parse(to));
                 using var smtp = new SmtpClient();
-                await smtp.ConnectAsync(Get("Email:Host"), int.TryParse(Get("Email:Port"), out var port) ? port : 587, MailKit.Security.SecureSocketOptions.StartTlsWhenAvailable, ct);
-                if (!string.IsNullOrEmpty(Get("Email:User"))) await smtp.AuthenticateAsync(Get("Email:User"), Get("Email:Password") ?? "", ct);
+                await smtp.ConnectAsync(host, int.TryParse(Get("Email:Port"), out var port) ? port : 587, MailKit.Security.SecureSocketOptions.StartTlsWhenAvailable, ct);
+                if (Get("Email:User") is { Length: > 0 } user) await smtp.AuthenticateAsync(user, Get("Email:Password") ?? "", ct);
                 await smtp.SendAsync(new MailKit.SendRequest(mail), ct);
                 await smtp.DisconnectAsync(true, ct);
                 return new(true, false, null);

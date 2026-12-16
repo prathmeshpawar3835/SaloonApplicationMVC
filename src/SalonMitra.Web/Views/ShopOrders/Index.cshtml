@@ -3,10 +3,11 @@
    string Tab(string key, string label) => $"<a class=\"btn btn-sm {(status == key ? "btn-primary" : "btn-outline-secondary")}\" href=\"/ShopOrders?status={key}\">{label}</a>"; }
 <div class="panel d-flex flex-wrap gap-2">@Html.Raw(Tab("open", "To handle")) @Html.Raw(Tab("done", "Handed over")) @Html.Raw(Tab("cancelled", "Cancelled")) @Html.Raw(Tab("all", "All"))
     <span class="ms-auto text-muted small">Customers collect and pay at the branch. Marking an order handed over bills it, takes the stock and records the payment.</span></div>
+@inject SalonMitra.Infrastructure.Services.SalonClock Clock
 @foreach (var o in Model)
 {
     <div class="panel">
-        <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><b>@o.Number</b><span class="pill @(o.Status == ShopOrderStatus.Completed ? "ok" : o.Status == ShopOrderStatus.Cancelled ? "bad" : "warn")">@o.Status</span><span class="text-muted small">@o.Customer?.FullName · @o.Customer?.Mobile · pickup at @branches.GetValueOrDefault(o.BranchId) · @o.CreatedDate.ToLocalTime().ToString("dd MMM, hh:mm tt")</span><b class="ms-auto">@Prefs.Symbol@o.Total.ToString("N2")</b></div>
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><b>@o.Number</b><span class="pill @(o.Status == ShopOrderStatus.Completed ? "ok" : o.Status == ShopOrderStatus.Cancelled ? "bad" : "warn")">@o.Status</span><span class="text-muted small">@o.Customer?.FullName · @o.Customer?.Mobile · pickup at @branches.GetValueOrDefault(o.BranchId) · @Clock.ToLocal(o.CreatedDate).ToString(Prefs.ShortDateTime)</span><b class="ms-auto">@Prefs.Symbol@o.Total.ToString("N2")</b></div>
         <ul class="mb-2">@foreach (var l in o.Lines) { <li>@l.Quantity.ToString("0.##") × @l.Name <span class="text-muted">@Prefs.Symbol@l.Total.ToString("N2")</span></li> }</ul>
         @if (o.Notes is not null) { <p class="small mb-2"><b>Customer note:</b> @o.Notes</p> }
         @if (o.StatusNote is not null) { <p class="small text-muted mb-2">@o.StatusNote</p> }
