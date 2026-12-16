@@ -32,7 +32,7 @@ public record CartView(IReadOnlyList<CartLine> Lines, decimal Subtotal, decimal 
     }
 }
 
-public record BranchCard(int Id, string Name, string? Address, string? City, string? Area, string? Phone, string Hours, double? DistanceKm, int? ImageId, bool HasLocation);
+public record BranchCard(int Id, string Name, string? Address, string? City, string? Area, string? Phone, string Hours, double? DistanceKm, int? ImageId, bool HasLocation, double? Latitude, double? Longitude);
 
 /// <summary>The customer shop: which products a branch shows, the cart check, order placing and the staff side of an order.</summary>
 public class ShopService(AppDbContext db, BillingService billing, SalonClock clock, IOptions<ShopOptions>? options = null)
@@ -210,7 +210,7 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
         var branches = await db.Branches.AsNoTracking().Where(b => b.IsActive).ToListAsync();
         var images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "branch").ToDictionaryAsync(i => i.ItemId, i => i.Id);
         var cards = branches.Select(b => new BranchCard(b.Id, b.Name, b.Address, b.City, b.Area, b.Phone, $"{b.OpensAt:hh\\:mm tt} to {b.ClosesAt:hh\\:mm tt}".Replace(" ", " "),
-            lat is double la && lng is double lo && b.Latitude is double bl && b.Longitude is double bg ? Math.Round(Haversine(la, lo, bl, bg), 1) : null, images.GetValueOrDefault(b.Id), b.Latitude is not null && b.Longitude is not null)).ToList();
+            lat is double la && lng is double lo && b.Latitude is double bl && b.Longitude is double bg ? Math.Round(Haversine(la, lo, bl, bg), 1) : null, images.GetValueOrDefault(b.Id), b.Latitude is not null && b.Longitude is not null, b.Latitude, b.Longitude)).ToList();
         if (!string.IsNullOrWhiteSpace(search))
         {
             var q = search.Trim();

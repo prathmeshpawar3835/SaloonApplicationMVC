@@ -13,6 +13,7 @@
     <partial name="_ThemeHead" model="theme" />
 </head>
 <body class="portal">
+    <a class="sm-skip" href="#main">Skip to content</a>
     <header class="portal-head no-print">
         <a class="me-auto" asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug">@if (theme.LogoFileId is int logo) { <img class="logo me-2" src="/files/@logo" alt="" /> }<strong>@salon.Name</strong></a>
         <partial name="_Language" />
@@ -23,7 +24,7 @@
         }
         else { <a asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug">Sign in</a> }
     </header>
-    <main class="portal-main">
+    <main class="portal-main" id="main" tabindex="-1">
         @if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
         @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
         @RenderBody()
@@ -35,5 +36,6 @@
         </footer>
     </main>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <partial name="_AppTools" />
 </body>
 </html>

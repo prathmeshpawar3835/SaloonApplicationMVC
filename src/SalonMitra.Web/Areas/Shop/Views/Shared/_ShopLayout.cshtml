@@ -5,6 +5,7 @@
     var salon = (Tenant)ViewBag.Salon;
     var me = ViewBag.Me as Customer;
     var branch = ViewBag.Branch as Branch;
+    var bookUrl = $"/book/{salon.Slug}" + (branch is null ? "" : $"?branchId={branch.Id}");
     var branches = (List<Branch>)ViewBag.Branches;
     string b = ViewBag.Base;
     var cartCount = (decimal)ViewBag.CartCount;
@@ -22,6 +23,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@500;600;700&display=swap" />
     <style>:root{--brand:@theme.PrimaryColor;--side:@theme.SidebarColor;--bg:@theme.BackgroundColor;--ink:@theme.TextColor;--button:@theme.ButtonColor;--button-text:@theme.ButtonTextColor;--radius:@(theme.BorderRadius)px;--font:'@theme.FontFamily';}</style>
     <link rel="stylesheet" href="~/css/shop.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/experience.css" asp-append-version="true" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="icon" href="@(theme.FaviconFileId is int icon ? $"/files/{icon}" : "/icons/icon.svg")" />
     <meta name="theme-color" content="@theme.SidebarColor" />
 </head>
@@ -35,7 +39,8 @@
                 <a class="@Active("/styles")" href="@b/styles">Hairstyles</a>
                 <a class="@Active("/services")" href="@b/services">Services</a>
                 <a class="@Active("/products")" href="@b/products">Shop</a>
-                <a href="/book/@salon.Slug">Book a visit</a>
+                <a href="/discover">Explore</a>
+                <a href="@bookUrl">Book a visit</a>
             </nav>
             <form class="s-search" method="get" action="@b/products" role="search"><svg class="icon"><use href="/icons/ui.svg#search"></use></svg><input name="q" type="search" placeholder="Search products" aria-label="Search products" value="@Context.Request.Query["q"]" /></form>
             <button type="button" class="s-pill" data-branch-open aria-label="Choose branch"><svg class="icon"><use href="/icons/ui.svg#pin"></use></svg><span>@(branch?.Name ?? "Choose branch")</span><svg class="icon sm"><use href="/icons/ui.svg#chevron"></use></svg></button>
@@ -61,17 +66,17 @@
             <div><strong class="s-foot-brand">@salon.Name</strong><p>Style. Manage. Grow. Book a visit or take the products home.</p>
                 @if (salon.Phone is not null) { <p><a href="tel:@salon.Phone">@salon.Phone</a></p> }@if (salon.Email is not null) { <p><a href="mailto:@salon.Email">@salon.Email</a></p> }</div>
             <div><h3>Visit</h3>@foreach (var br in branches) { <p><strong>@br.Name</strong><br />@(br.Address ?? "")<br /><small>@br.OpensAt.ToString("hh:mm tt") to @br.ClosesAt.ToString("hh:mm tt")</small></p> }</div>
-            <div><h3>Explore</h3><p><a href="@b/styles">Hairstyles</a></p><p><a href="@b/services">Services</a></p><p><a href="@b/products">Shop</a></p><p><a href="/book/@salon.Slug">Book online</a></p><p><a href="/book/@salon.Slug/terms">Terms and cancellation</a></p><p><a href="/book/@salon.Slug/privacy">Privacy</a></p></div>
+            <div><h3>Explore</h3><p><a href="@b/styles">Hairstyles</a></p><p><a href="@b/services">Services</a></p><p><a href="@b/products">Shop</a></p><p><a href="@b/cart">Cart</a></p><p><a href="@b/orders">Orders</a></p><p><a href="@bookUrl">Book online</a></p><p><a href="/book/@salon.Slug/terms">Terms and cancellation</a></p><p><a href="/book/@salon.Slug/privacy">Privacy</a></p></div>
         </div>
         <div class="s-wrap s-foot-base"><span>© @DateTime.Now.Year @salon.Name</span><span class="s-lang"><partial name="_Language" /></span></div>
     </footer>
 
     <nav class="s-bottom" aria-label="Quick links">
         <a class="@(Home() ? "on" : "")" href="@b"><svg class="icon"><use href="/icons/ui.svg#home"></use></svg><span>Home</span></a>
+        <a href="/discover"><svg class="icon"><use href="/icons/ui.svg#search"></use></svg><span>Explore</span></a>
+        <a class="sm-book" href="@bookUrl"><svg class="icon"><use href="/icons/ui.svg#calendar"></use></svg><span>Book</span></a>
         <a class="@Active("/products")" href="@b/products"><svg class="icon"><use href="/icons/ui.svg#package"></use></svg><span>Shop</span></a>
-        <a class="@Active("/cart")" href="@b/cart"><svg class="icon"><use href="/icons/ui.svg#cart"></use></svg><span>Cart</span>@if (cartCount > 0) { <i class="s-badge">@cartCount.ToString("0.##")</i> }</a>
-        <a class="@Active("/orders")" href="@b/orders"><svg class="icon"><use href="/icons/ui.svg#invoices"></use></svg><span>Orders</span></a>
-        <a class="@Active("/account")" href="@(me is null ? b + "/login" : b + "/account")"><svg class="icon"><use href="/icons/ui.svg#user"></use></svg><span>@(me is null ? "Sign in" : "Profile")</span></a>
+        <a class="@Active("/account")" href="@(me is null ? b + "/login" : b + "/account")"><svg class="icon"><use href="/icons/ui.svg#user"></use></svg><span>Profile</span></a>
     </nav>
 
     <dialog id="branch-dialog" class="s-modal" aria-labelledby="branch-title">
@@ -98,5 +103,6 @@
     </template>
     <dialog id="lightbox" class="s-lightbox" aria-label="Picture"><button type="button" class="s-x" data-lightbox-close aria-label="Close"><svg class="icon"><use href="/icons/ui.svg#x"></use></svg></button><img alt="" /></dialog>
     <script src="~/js/shop.js" asp-append-version="true" defer></script>
+    <partial name="_AppTools" />
 </body>
 </html>

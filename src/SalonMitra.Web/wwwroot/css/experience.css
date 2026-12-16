@@ -1,0 +1,50 @@
+/* Shared interaction and reading styles. Colours and type continue to come from the saved theme. */
+:root {
+  --sm-focus: color-mix(in srgb, var(--brand) 45%, var(--ink));
+  --sm-paper: var(--card, var(--surface, var(--bg)));
+  --sm-stroke: color-mix(in srgb, var(--ink) 16%, transparent);
+  --sm-muted: color-mix(in srgb, var(--ink) 74%, var(--sm-paper));
+  --sm-space: clamp(1rem, 2.4vw, 1.75rem);
+  --sm-small: .875rem;
+}
+html { scroll-padding-block: 6rem; }
+body :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible {
+  outline: 3px solid var(--sm-focus) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--sm-paper) !important;
+}
+.sm-skip { position: fixed; inset: .75rem auto auto .75rem; transform: translateY(-180%); z-index: 9999;
+  background: var(--sm-paper); color: var(--ink); border-radius: var(--radius); padding: .8rem 1rem; }
+.sm-skip:focus { transform: none; }
+:is(html[lang="mr"],html[lang="hi"]) body { font-family: var(--font), "Nirmala UI", "Noto Sans Devanagari", Mangal, sans-serif; line-height: 1.65; }
+:is(html[lang="mr"],html[lang="hi"]) :is(h1,h2,h3,.btn,.s-btn,.s-bottom a) { line-height: 1.5; letter-spacing: normal; }
+.app main :is(.table,.stats,.money), .s-sum { font-variant-numeric: tabular-nums; }
+.app main .table thead th { font-size: var(--sm-small); font-weight: 650; color: var(--sm-muted); }
+.app main .table tbody tr:focus-within { background: var(--surface-2); }
+.app main :is(.form-control,.form-select,.btn), .portal-main :is(.btn,.form-control,.form-select) { min-height: 2.55rem; }
+.app main .btn-sm { min-height: 2.1rem; }
+body :is(.s-bottom,.s-nav) a { min-width: 0; }
+.s-nav a { white-space: nowrap; }
+body.shop .s-bottom { padding-bottom: max(.4rem, env(safe-area-inset-bottom)); }
+body.shop .s-bottom a { min-height: 48px; align-content: center; }
+body.shop .s-bottom .sm-book { background: var(--button); color: var(--button-text); border-radius: var(--radius); }
+.sm-notices { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; }
+.sm-notices :is(button,span) { font-size: var(--sm-small); min-height: 44px; border: 1px solid var(--sm-stroke);
+  background: var(--sm-paper); color: var(--ink); padding: .7rem 1rem; border-radius: var(--radius); margin-block: .5rem; }
+.sm-notices button { cursor: pointer; }
+.sm-notices #sm-offline:not([hidden]) { position: fixed; top: .5rem; left: 50%; width: max-content; max-width: 94vw;
+  transform: translateX(-50%); box-shadow: var(--shadow); z-index: 2000; }
+@media (min-width: 992px) and (max-width: 1250px) {
+  .s-head-in .s-search { display: none; }
+  .s-head-in .s-nav a { padding-inline: .55rem; }
+}
+@media (pointer: coarse), (max-width: 768px) {
+  body main :is(.btn,.btn-sm,.form-control,.form-select,.s-btn,.s-input), .s-head :is(.s-pill,.s-icon) { min-height: 44px; }
+  body main :is(.form-control,.form-select,.s-input,.s-area) { font-size: max(1rem,16px); }
+  .s-bottom a span { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+}
+@media print { .sm-skip,.sm-notices { display: none !important; } }

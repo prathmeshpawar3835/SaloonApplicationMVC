@@ -4,6 +4,8 @@
 <style>:root{--brand:@Model.PrimaryColor;--secondary:@Model.SecondaryColor;--accent:@Model.AccentColor;--side:@Model.SidebarColor;--header:@Model.HeaderColor;--bg:@Model.BackgroundColor;--ink:@Model.TextColor;--button:@Model.ButtonColor;--button-text:@Model.ButtonTextColor;--radius:@(Model.BorderRadius)px;--font:'@Model.FontFamily';--font-size:@(Model.FontSize)px;}</style>
 <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/premium.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/experience.css" asp-append-version="true" />
+<link rel="apple-touch-icon" href="/icons/icon-192.png" />
 <link rel="icon" href="@(Model.FaviconFileId is int icon ? $"/files/{icon}" : "/icons/icon.svg")" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <meta name="theme-color" content="@Model.SidebarColor" />

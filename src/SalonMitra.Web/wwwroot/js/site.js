@@ -96,8 +96,6 @@ document.addEventListener('click', e => {
 });
 document.querySelectorAll('.toasts .alert-success').forEach(t => setTimeout(() => t.remove(), 6000));
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
-
 // Search and sort work on the rows already on the page.
 document.addEventListener('input', e => {
     if (!e.target.dataset.filter) return;

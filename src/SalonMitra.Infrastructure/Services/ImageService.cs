@@ -141,7 +141,7 @@ public class ImageService(AppDbContext db, FileService files, IConfiguration con
         canvas.Translate(result.Width / 2f, result.Height / 2f);
         canvas.RotateDegrees(turn);
         canvas.Translate(-raw.Width / 2f, -raw.Height / 2f);
-        canvas.DrawBitmap(raw, 0, 0);
+        canvas.DrawBitmap(raw, 0, 0, new SKSamplingOptions(SKFilterMode.Nearest));
         return result;
     }
 }

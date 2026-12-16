@@ -180,7 +180,9 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
     public async Task<IActionResult> Branches(double? lat, double? lng, string? q)
     {
         // The position is used only for this request to sort the list; it is neither stored nor logged.
-        if (lat is < -90 or > 90 || lng is < -180 or > 180) return BadRequest();
+        if (!ModelState.IsValid || q?.Length > 100 || lat.HasValue != lng.HasValue ||
+            lat is double a && (!double.IsFinite(a) || a is < -90 or > 90) ||
+            lng is double b && (!double.IsFinite(b) || b is < -180 or > 180)) return BadRequest();
         return Json(await shop.BranchesAsync(lat, lng, q));
     }
 

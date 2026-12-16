@@ -77,6 +77,7 @@
     <partial name="_ThemeHead" model="theme" />
 </head>
 <body class="@(signedIn ? "app" : "guest")">
+    <a class="sm-skip" href="#main">Skip to content</a>
     @if (!signedIn) { <div class="lang-corner"><partial name="_Language" /></div> }
     @if (signedIn)
     {
@@ -130,7 +131,7 @@
             </details>
         </header>
     }
-    <main>
+    <main id="main" tabindex="-1">
         @if (subscription is { State: SubscriptionState.Grace or SubscriptionState.Expired or SubscriptionState.None })
         {
             <div class="alert alert-warning">@(subscription.State == SubscriptionState.Grace ? "The subscription has ended and is in its grace period. Renew soon." : "The subscription has expired. Records are read only until it is renewed.")</div>
@@ -166,6 +167,7 @@
         <script src="~/js/live.js" asp-append-version="true"></script>
     }
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <partial name="_AppTools" />
     <script src="~/js/motion.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

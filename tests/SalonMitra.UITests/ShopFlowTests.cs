@@ -6,6 +6,33 @@ namespace SalonMitra.UITests;
 [Collection("ui")]
 public class ShopFlowTests(UiFixture app)
 {
+    [Fact]
+    public async Task Customer_navigation_and_offline_fallback_keep_order_pages_out_of_storage()
+    {
+        await using var context = await app.Browser.NewContextAsync(new() { BaseURL = app.BaseUrl,
+            ViewportSize = new() { Width = 390, Height = 820 }, ReducedMotion = ReducedMotion.Reduce });
+        var page = await context.NewPageAsync();
+        await page.GotoAsync("/shop/glow-studio");
+        await page.WaitForFunctionAsync("() => !!navigator.serviceWorker.controller", null, new() { Timeout = 15000 });
+        Assert.Equal(5, await page.Locator(".s-bottom a").CountAsync());
+        Assert.Equal("/discover", await page.Locator(".s-bottom a").Nth(1).GetAttributeAsync("href"));
+        Assert.StartsWith("/book/glow-studio", await page.Locator(".s-bottom a").Nth(2).GetAttributeAsync("href"));
+        await page.GotoAsync("/shop/glow-studio/cart");
+        var cached = await page.EvaluateAsync<string[]>("""
+            async () => (await Promise.all((await caches.keys()).filter(k=>k.startsWith('salonmitra-static-')).map(async k =>
+                (await (await caches.open(k)).keys()).map(r=>new URL(r.url).pathname)))).flat()
+            """);
+        Assert.Contains("/offline.html", cached);
+        Assert.All(cached, path => Assert.Contains(path, new[] { "/offline.html", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png" }));
+        await context.SetOfflineAsync(true);
+        await page.GotoAsync("/shop/glow-studio/orders");
+        Assert.Contains("No connection", await page.InnerTextAsync("body"));
+        Assert.DoesNotContain("ORD-", await page.InnerTextAsync("body"));
+        await context.SetOfflineAsync(false);
+        await page.GotoAsync("/shop/glow-studio");
+        Assert.True(await page.Locator(".s-bottom").IsVisibleAsync());
+    }
+
     [Theory]
     [InlineData(1366, 800)]   // desktop
     [InlineData(820, 1100)]   // tablet

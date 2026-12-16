@@ -21,9 +21,11 @@
   // Cart badge bumps when the count changed since the last page.
   const count = document.querySelector('[data-cart-count]');
   if (count) {
-    const now = count.textContent.trim(), before = sessionStorage.getItem('sm_cart');
-    if (before !== null && before !== now && !reduced) count.classList.add('bump');
-    sessionStorage.setItem('sm_cart', now);
+    try {
+      const key = 'sm_cart:' + base, now = count.textContent.trim(), before = sessionStorage.getItem(key);
+      if (before !== null && before !== now && !reduced) count.classList.add('bump');
+      sessionStorage.setItem(key, now);
+    } catch { /* Private browsing may disable storage. The server badge is authoritative. */ }
   }
 
   // ---- branch picker ----
@@ -33,11 +35,21 @@
   async function load() {
     const q = dialog.querySelector('[data-branch-search]').value.trim();
     const url = new URL(base + '/branches', location.origin);
-    if (coords) { url.searchParams.set('lat', coords.lat); url.searchParams.set('lng', coords.lng); }
     if (q) url.searchParams.set('q', q);
     list.setAttribute('aria-busy', 'true');
     try {
       const rows = await (await fetch(url)).json();
+      if (coords) {
+        const radians = n => n * Math.PI / 180;
+        for (const row of rows) {
+          if (row.latitude == null || row.longitude == null) continue;
+          const h = Math.sin(radians(row.latitude - coords.lat) / 2) ** 2 +
+            Math.cos(radians(coords.lat)) * Math.cos(radians(row.latitude)) *
+            Math.sin(radians(row.longitude - coords.lng) / 2) ** 2;
+          row.distanceKm = Math.round(127420.176 * Math.asin(Math.min(1, Math.sqrt(h)))) / 10;
+        }
+        rows.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
+      }
       list.innerHTML = '';
       if (!rows.length) { list.innerHTML = '<p class="s-muted">No branch matches. Try another city or area.</p>'; return; }
       rows.forEach((b, i) => {

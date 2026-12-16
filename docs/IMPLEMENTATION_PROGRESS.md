@@ -1,5 +1,9 @@
 # Implementation progress
 
+## Navigation and offline fallback • recovery point 3432e41
+
+The shared layouts, Shop layout, shop.js, site.js, app-tools.js, experience.css, manifest, generated icon sizes and sw.js add keyboard skip links, stronger focus states, customer quick links, branch-aware booking, install and update controls and a public offline page. Shop location sorting now uses public branch coordinates in the browser. The customer position is not sent by the picker. The previous server distance API remains compatible. ImageService uses the current Skia overload. Release built cleanly, 13 SQL shop cases and 5 Edge shop tests passed in artifacts/app-tools including offline navigation, a strict cache allowlist, checkout and three viewport sizes. Physical device install, update acceptance and push remain open.
+
 ## Payment capture • recovery point b60b1a0
 
 Razorpay.cs, CommerceService.cs and PaymentsController.cs verify the exact server order, payment, positive paise amount, INR, capture status and signature. Webhooks authenticate raw bytes and return errors on bad evidence. SQL locks serialize both provider identifiers and the original billing transaction when paying a bill. Payment logging no longer suppresses unrelated database errors. All 10 selected commerce, concurrent payment and HTTP adapter tests passed in artifacts/capture. The adapter test intercepts HTTP locally. It cannot establish external test-mode or live payment success.
