@@ -65,6 +65,41 @@ public class ConcurrencyTests(AppFixture app)
     }
 
     [Fact]
+    public async Task A_customer_cannot_hold_more_than_three_upcoming_online_bookings_concurrently()
+    {
+        var (tenantId, branchId) = await NewSalonAsync();
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var service = db.Services.Add(new SalonService { Name = "Online cut", Price = 100, DurationMinutes = 30 }).Entity;
+        var customer = db.Customers.Add(new Customer { FullName = "Online limit", Mobile = "9000013423" }).Entity;
+        var stylist = db.Employees.Add(new Employee { FullName = "Online staff", Code = "ONLINE", BranchId = branchId }).Entity;
+        await db.SaveChangesAsync();
+        var day = app.Clock.Today.AddDays(1);
+        BookingRequest Request(int hour, bool online = true) => new(branchId, customer.Id, stylist.Id,
+            day.ToDateTime(new TimeOnly(hour, 0)), [service.Id], null, online);
+        var appointments = new AppointmentService(db, app.Clock);
+        var first = await appointments.BookAsync(Request(10));
+        await appointments.BookAsync(Request(11));
+        await appointments.BookAsync(Request(12, online: false));
+
+        async Task<bool> Attempt(int hour)
+        {
+            await using var attempt = app.Db(new FakeTenant(tenantId));
+            try
+            {
+                await new AppointmentService(attempt, app.Clock).BookAsync(Request(hour));
+                return true;
+            }
+            catch (BusinessException ex) when (ex.Message.Contains("upcoming online bookings")) { return false; }
+        }
+        Assert.Single(await Task.WhenAll(Attempt(13), Attempt(14)), booked => booked);
+        Assert.Equal(3, await db.Appointments.CountAsync(a => a.BookedOnline));
+
+        await appointments.SetStatusAsync(first.Id, AppointmentStatus.Cancelled);
+        await appointments.BookAsync(Request(15));
+        Assert.Equal(3, await db.Appointments.CountAsync(a => a.BookedOnline && a.Status == AppointmentStatus.Confirmed));
+    }
+
+    [Fact]
     public async Task Walk_in_is_saved_as_waiting_and_uses_the_same_booking_allowance()
     {
         var (tenantId, branchId) = await NewSalonAsync();

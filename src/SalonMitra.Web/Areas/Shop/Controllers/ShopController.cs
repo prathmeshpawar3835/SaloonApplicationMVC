@@ -17,6 +17,7 @@ using SalonMitra.Web.Infrastructure;
 namespace SalonMitra.Web.Areas.Shop.Controllers;
 
 public record ProductCard(Product Product, int? ImageId, decimal Stock);
+public record ProductDetails(Product Product, IReadOnlyList<ItemImage> Images, decimal Stock, IReadOnlyList<ProductCard> Related);
 
 /// <summary>
 /// The customer-facing shop at /shop/{salon}: its own look, home page, branch choice, services, hairstyles, products, cart and orders.
@@ -164,16 +165,21 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
     }
 
     [HttpGet("product/{id:int}")]
-    public async Task<IActionResult> Product(int id)
+    public async Task<IActionResult> Product(int id, CancellationToken ct)
     {
         if (_branch is null) return Redirect($"/shop/{_salon.Slug}/products");
-        var product = await shop.VisibleProducts(_branch.Id).SingleOrDefaultAsync(p => p.Id == id);
+        var visible = shop.VisibleProducts(_branch.Id);
+        var product = await visible.SingleOrDefaultAsync(p => p.Id == id, ct);
         if (product is null) return View("NotAvailable");
-        ViewBag.Stock = (await shop.StockAsync(_branch.Id, [id])).GetValueOrDefault(id);
-        ViewBag.Images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "product" && i.ItemId == id).OrderBy(i => i.SortOrder).ToListAsync();
-        ViewBag.Related = await shop.VisibleProducts(_branch.Id).Where(p => p.Id != id && p.Category == product.Category).OrderBy(p => p.Name).Take(4).ToListAsync();
-        ViewBag.RelatedImages = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "product").ToListAsync();
-        return View(product);
+        var related = await visible.Where(p => p.Id != id && p.Category == product.Category)
+            .OrderBy(p => p.Name).ThenBy(p => p.Id).Take(4).ToListAsync(ct);
+        var ids = related.Select(p => p.Id).Append(id).ToArray();
+        var stock = await shop.StockAsync(_branch.Id, ids, ct);
+        var images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "product" && ids.Contains(i.ItemId))
+            .OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToListAsync(ct);
+        var cards = related.Select(p => new ProductCard(p, images.FirstOrDefault(i => i.ItemId == p.Id)?.Id,
+            stock.GetValueOrDefault(p.Id))).ToList();
+        return View(new ProductDetails(product, images.Where(i => i.ItemId == id).ToList(), stock.GetValueOrDefault(id), cards));
     }
 
     [HttpGet("branches")]

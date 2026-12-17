@@ -55,6 +55,53 @@ public class ShopTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Related_products_show_stock_after_holds_at_the_selected_branch()
+    {
+        var (tenant, slug) = await app.CreateGrowthSalonAsync();
+        await using var db = app.Db(new FakeTenant(tenant));
+        const string category = "Recommendation stock test";
+        var salon = await db.Tenants.SingleAsync(t => t.Id == tenant);
+        salon.ShopEnabled = true;
+        var a = await db.Branches.Select(x => x.Id).SingleAsync();
+        var otherBranch = db.Branches.Add(new Branch { Name = "Other product branch" }).Entity;
+        var customer = db.Customers.Add(new Customer { FullName = "Inventory test customer", Mobile = "9000019125" }).Entity;
+        var product = db.Products.Add(new Product { Name = "Main product", Sku = "MAIN-STOCK", ShowOnline = true,
+            Category = category, SellingPrice = 300 }).Entity;
+        var related = db.Products.Add(new Product { Name = "Related branch serum", Sku = "RELATED-STOCK", ShowOnline = true,
+            Category = category, SellingPrice = 200 }).Entity;
+        var excluded = db.Products.Add(new Product { Name = "Offsite recommendation", Sku = "OFFSITE-STOCK", ShowOnline = true,
+            Category = category, SellingPrice = 200 }).Entity;
+        await db.SaveChangesAsync();
+        var b = otherBranch.Id;
+        db.ProductBranches.AddRange(new ProductBranch { BranchId = a, ProductId = product.Id }, new ProductBranch { BranchId = b, ProductId = product.Id },
+            new ProductBranch { BranchId = a, ProductId = related.Id }, new ProductBranch { BranchId = b, ProductId = related.Id },
+            new ProductBranch { BranchId = b, ProductId = excluded.Id });
+        db.Stocks.AddRange(new BranchStock { BranchId = a, ProductId = related.Id, Quantity = 1 },
+            new BranchStock { BranchId = b, ProductId = related.Id, Quantity = 7 });
+        await db.SaveChangesAsync();
+        await Shop(db).PlaceAsync(customer.Id, a, [new(related.Id, 1)], null, Guid.NewGuid());
+
+        using var client = app.Browser();
+        async Task<string> PageAt(int branch)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/shop/{slug}/product/{product.Id}");
+            request.Headers.Add("Cookie", $"sm_branch_{tenant}={branch}");
+            using var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsStringAsync();
+        }
+
+        var first = await PageAt(a);
+        Assert.Contains(related.Name, first);
+        Assert.Contains("Out of stock", first);
+        Assert.DoesNotContain(excluded.Name, first);
+        var second = await PageAt(b);
+        Assert.Contains(related.Name, second);
+        Assert.Contains(excluded.Name, second);
+        Assert.Contains("In stock", second);
+    }
+
+    [Fact]
     public async Task The_cart_is_priced_and_capped_on_the_server_and_items_not_sold_at_a_branch_are_dropped_on_switch()
     {
         var (tenant, _, product, a, b) = await ArrangeAsync(stock: 4);

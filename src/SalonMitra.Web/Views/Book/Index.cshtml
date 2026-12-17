@@ -4,6 +4,7 @@
     var salon = (Tenant)ViewBag.Salon; var me = ViewBag.Me as Customer; DateOnly last = ViewBag.Last;
     ViewData["Title"] = "Book an appointment";
     var back = Context.Request.Path + Context.Request.QueryString;
+    var selectedServices = Model.Services.Where(s => Model.ServiceIds.Contains(s.Id)).ToList();
 }
 <h1 class="h3">Book an appointment</h1>
 @if (salon.About is not null) { <p style="white-space:pre-wrap">@salon.About</p> }
@@ -13,6 +14,10 @@
     <div class="gallery mb-3">@foreach (var id in gallery) { <img src="/files/@id" alt="Inside @salon.Name" loading="lazy" /> }</div>
 }
 <form method="get" class="panel">
+    @if (Model.ReviewSelection)
+    {
+        <p class="alert alert-warning" role="alert">Some choices are unavailable at this branch. Review your selection before checking times.</p>
+    }
     @if (Model.Branches.Count > 1)
     {
         <label class="form-label">Branch</label><select name="branchId" class="form-select mb-2">@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select>
@@ -28,6 +33,13 @@
         <div class="col-6"><label class="form-label">Date</label><input type="date" name="date" class="form-control" required value="@Model.Date.ToString("yyyy-MM-dd")" max="@last.ToString("yyyy-MM-dd")" /></div>
         <div class="col-6"><label class="form-label">Staff</label><select name="employeeId" class="form-select"><option value="">Anyone</option>@foreach (var e in Model.Staff) { <option value="@e.Id" selected="@(e.Id == Model.EmployeeId)">@e.FullName</option> }</select></div>
     </div>
+    @if (selectedServices.Count > 0)
+    {
+        <dl class="d-flex flex-wrap gap-3 mt-3 mb-0" aria-label="Selected services">
+            <div><dt>Estimated service total</dt><dd class="mb-0">@(Prefs.Symbol)@selectedServices.Sum(s => s.Price).ToString("N2")</dd></div>
+            <div><dt>Duration in minutes</dt><dd class="mb-0">@selectedServices.Sum(s => s.DurationMinutes)</dd></div>
+        </dl>
+    }
     <button class="btn btn-primary mt-3 w-100">Show free times</button>
 </form>
 @if (Model.Slots is not null)

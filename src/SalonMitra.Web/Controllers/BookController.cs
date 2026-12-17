@@ -14,17 +14,17 @@ using SalonMitra.Web.Infrastructure;
 namespace SalonMitra.Web.Controllers;
 
 public record BookScreen(IReadOnlyList<Branch> Branches, IReadOnlyList<SalonService> Services, IReadOnlyList<Employee> Staff,
-    int BranchId, List<int> ServiceIds, int? EmployeeId, DateOnly Date, IReadOnlyList<Slot>? Slots);
+    int BranchId, List<int> ServiceIds, int? EmployeeId, DateOnly Date, IReadOnlyList<Slot>? Slots, bool ReviewSelection);
 
-public record MineScreen(IReadOnlyList<Appointment> Upcoming, IReadOnlyList<Appointment> Past, IReadOnlyList<Invoice> Invoices,
-    IReadOnlyList<CustomerMembership> Memberships);
+public record MineScreen(IReadOnlyList<Appointment> Upcoming, IReadOnlyList<Appointment> AtSalon, IReadOnlyDictionary<int, int> QueuePositions,
+    IReadOnlyList<Appointment> Past, IReadOnlyList<Invoice> Invoices, IReadOnlyList<CustomerMembership> Memberships);
 
 /// <summary>The salon's public booking pages at /book/{salon}. Customers sign in with their mobile number.</summary>
 [Route("book/{slug}")]
 public class BookController(AppDbContext db, AppointmentService appointments, PortalService portal, SubscriptionService subscriptions, SalonClock clock, WaitlistService waitlist) : Controller
 {
     public const string Scheme = "Customer";
-    private const int MaxUpcoming = 3;
+    private const int MaxUpcomingWaitlist = 3;
 
     private Tenant _salon = null!;
     private Customer? _me;
@@ -61,28 +61,31 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(int? branchId, [FromQuery] List<int> serviceIds, int? employeeId, DateOnly? date)
+    public async Task<IActionResult> Index(int? branchId, [FromQuery] List<int> serviceIds, int? employeeId, DateOnly? date, CancellationToken ct)
     {
-        var branches = await db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync();
+        var branches = await db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync(ct);
         var branch = branches.FirstOrDefault(b => b.Id == branchId) ?? branches.FirstOrDefault();
         var day = date ?? clock.Today;
         var last = clock.Today.AddDays(_salon.BookingDaysAhead);
-        IReadOnlyList<Slot>? slots = null;
-        if (branch is not null && serviceIds.Count > 0 && date is not null)
-            slots = day < clock.Today || day > last ? [] : await appointments.SlotsAsync(branch.Id, day, serviceIds, employeeId);
         ViewBag.Last = last;
-        var local = await db.ServiceBranches.AsNoTracking().IgnoreQueryFilters().Where(x => x.TenantId == _salon.Id && x.BranchId == (branch == null ? 0 : branch.Id)).ToDictionaryAsync(x => x.ServiceId);
-        var services = (await db.Services.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Category).ThenBy(s => s.Name).ToListAsync())
+        var currentBranchId = branch?.Id ?? 0;
+        var local = await db.ServiceBranches.AsNoTracking().IgnoreQueryFilters().Where(x => x.TenantId == _salon.Id && x.BranchId == currentBranchId).ToDictionaryAsync(x => x.ServiceId, ct);
+        var services = (await db.Services.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Category).ThenBy(s => s.Name).ToListAsync(ct))
             .Where(s => local.GetValueOrDefault(s.Id)?.Available ?? true).ToList();
         foreach (var s in services) s.Price = local.GetValueOrDefault(s.Id)?.Price ?? s.Price;
+        var staff = await db.Employees.AsNoTracking().Where(e => e.IsActive && e.BranchId == currentBranchId).OrderBy(e => e.FullName).ToListAsync(ct);
+        var selected = serviceIds.Intersect(services.Select(s => s.Id)).ToList();
+        var stylist = staff.FirstOrDefault(e => e.Id == employeeId && e.CanPerform(selected));
+        var review = (branchId is not null && branchId != branch?.Id) || selected.Count != serviceIds.Distinct().Count()
+            || (employeeId is not null && stylist is null);
+        IReadOnlyList<Slot>? slots = null;
+        if (!review && branch is not null && selected.Count > 0 && date is not null)
+            slots = day < clock.Today || day > last ? [] : await appointments.SlotsAsync(branch.Id, day, selected, stylist?.Id);
         var reviews = await db.Reviews.AsNoTracking().IgnoreQueryFilters().Where(r => r.TenantId == _salon.Id).OrderByDescending(r => r.Id).Take(6).Select(r => new { r.Rating, r.Comment, Name = r.Customer!.FullName }).ToListAsync();
         ViewBag.Reviews = reviews.Select(r => (r.Name.Split(' ')[0], r.Rating, r.Comment)).ToList();
         ViewBag.Average = await db.Reviews.IgnoreQueryFilters().Where(r => r.TenantId == _salon.Id).Select(r => (double?)r.Rating).AverageAsync();
         ViewBag.Gallery = await db.Files.AsNoTracking().Where(f => f.TenantId == _salon.Id && f.Kind == FileKinds.Gallery).OrderByDescending(f => f.Id).Select(f => f.Id).Take(12).ToListAsync();
-        return View(new BookScreen(branches,
-            services,
-            await db.Employees.AsNoTracking().Where(e => e.IsActive && e.BranchId == (branch == null ? 0 : branch.Id)).OrderBy(e => e.FullName).ToListAsync(),
-            branch?.Id ?? 0, serviceIds, employeeId, day, slots));
+        return View(new BookScreen(branches, services, staff, currentBranchId, selected, stylist?.Id, day, slots, review));
     }
 
     [HttpGet("help")]
@@ -101,10 +104,6 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
     {
         if (_me is null) return RedirectToAction(nameof(Login), new { slug = _salon.Slug, returnUrl });
         if (date > clock.Today.AddDays(_salon.BookingDaysAhead)) throw new BusinessException("That date is too far ahead.");
-        var now = clock.UtcNow;
-        if (await db.Appointments.CountAsync(a => a.CustomerId == _me.Id && a.BookedOnline && a.StartUtc > now
-                && (a.Status == AppointmentStatus.Confirmed || a.Status == AppointmentStatus.Pending)) >= MaxUpcoming)
-            throw new BusinessException($"You can hold {MaxUpcoming} upcoming online bookings. Call the salon for more.");
         // The staff member is picked again now, in case the slot changed since the page was shown.
         var slot = (await appointments.SlotsAsync(branchId, date, serviceIds, employeeId)).FirstOrDefault(s => s.Time == time)
             ?? throw new BusinessException("That time has just been taken. Please choose another.");
@@ -123,8 +122,8 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
         if (_me is null) return RedirectToAction(nameof(Login), new { slug = _salon.Slug, returnUrl });
         if (serviceIds.Count != 1) throw new BusinessException("Choose one service to wait for.");
         if (date > clock.Today.AddDays(_salon.BookingDaysAhead)) throw new BusinessException("That date is too far ahead.");
-        if (await db.WaitlistEntries.CountAsync(w => w.CustomerId == _me.Id && w.Status == WaitlistStatus.Waiting && w.Date >= clock.Today) >= MaxUpcoming)
-            throw new BusinessException($"You can wait for {MaxUpcoming} slots at a time. Call the salon for more.");
+        if (await db.WaitlistEntries.CountAsync(w => w.CustomerId == _me.Id && w.Status == WaitlistStatus.Waiting && w.Date >= clock.Today) >= MaxUpcomingWaitlist)
+            throw new BusinessException($"You can wait for {MaxUpcomingWaitlist} slots at a time. Call the salon for more.");
         await waitlist.AddAsync(branchId, _me.Id, serviceIds[0], employeeId, date, from, to, null, online: true);
         db.Notifications.Add(new Notification { Kind = "Booking", Title = $"{_me.FullName} joined the waitlist for {date.ToString(Prefs.DayMonth)}, {from.ToString(Prefs.Time)} to {to.ToString(Prefs.Time)}", Url = "/Waitlist" });
         await db.SaveChangesAsync();
@@ -196,18 +195,68 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
     }
 
     [HttpGet("mine")]
-    public async Task<IActionResult> Mine()
+    public async Task<IActionResult> Mine(CancellationToken ct)
     {
         if (_me is null) return RedirectToAction(nameof(Login), new { slug = _salon.Slug });
         var now = clock.UtcNow;
+        var today = clock.Today;
+        var start = clock.ToUtc(today.ToDateTime(TimeOnly.MinValue));
+        var end = clock.ToUtc(today.AddDays(1).ToDateTime(TimeOnly.MinValue));
         var all = await Visible().AsNoTracking().Include(a => a.Employee).Include(a => a.Branch).Include(a => a.Items).ThenInclude(i => i.Service)
-            .OrderByDescending(a => a.StartUtc).Take(50).ToListAsync();
-        ViewBag.Rated = await db.Reviews.AsNoTracking().Where(r => r.CustomerId == _me.Id).Select(r => r.AppointmentId).ToListAsync();
+            .OrderByDescending(a => a.StartUtc).Take(50).ToListAsync(ct);
+        ViewBag.Rated = await db.Reviews.AsNoTracking().Where(r => r.CustomerId == _me.Id).Select(r => r.AppointmentId).ToListAsync(ct);
         var upcoming = all.Where(a => a.StartUtc > now && a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed).OrderBy(a => a.StartUtc).ToList();
+        var atSalon = all.Where(a => a.StartUtc >= start && a.StartUtc < end
+            && a.Status is AppointmentStatus.CheckedIn or AppointmentStatus.Waiting or AppointmentStatus.InProgress)
+            .OrderBy(a => a.StartUtc).ToList();
+        var waiting = atSalon.Where(a => a.Status is AppointmentStatus.CheckedIn or AppointmentStatus.Waiting).ToList();
+        var positions = new Dictionary<int, int>();
+        if (waiting.Count > 0)
+        {
+            var ownIds = waiting.Select(a => a.Id).ToHashSet();
+            var branches = waiting.Select(a => a.BranchId).Distinct().ToArray();
+            var queue = await db.Appointments.AsNoTracking().Where(a => branches.Contains(a.BranchId) && a.StartUtc >= start && a.StartUtc < end
+                    && (a.Status == AppointmentStatus.CheckedIn || a.Status == AppointmentStatus.Waiting))
+                .OrderBy(a => a.StartUtc).ThenBy(a => a.Id).Select(a => new { a.Id, a.BranchId }).ToListAsync(ct);
+            foreach (var branch in queue.GroupBy(a => a.BranchId))
+                foreach (var item in branch.Select((a, index) => (a.Id, Position: index + 1)))
+                    if (ownIds.Contains(item.Id)) positions[item.Id] = item.Position;
+        }
         // What the salon recorded about this number is shown only once the person is verified.
-        var invoices = _me.PortalVerified ? await db.Invoices.AsNoTracking().Where(i => i.CustomerId == _me.Id).OrderByDescending(i => i.Id).Take(30).ToListAsync() : [];
-        var memberships = _me.PortalVerified ? await db.Memberships.AsNoTracking().Include(m => m.Plan).Where(m => m.CustomerId == _me.Id).ToListAsync() : [];
-        return View(new MineScreen(upcoming, all.Except(upcoming).ToList(), invoices, memberships));
+        var invoices = _me.PortalVerified ? await db.Invoices.AsNoTracking().Where(i => i.CustomerId == _me.Id).OrderByDescending(i => i.Id).Take(30).ToListAsync(ct) : [];
+        var memberships = _me.PortalVerified ? await db.Memberships.AsNoTracking().Include(m => m.Plan).Where(m => m.CustomerId == _me.Id).ToListAsync(ct) : [];
+        return View(new MineScreen(upcoming, atSalon, positions, all.Except(upcoming).Except(atSalon).ToList(), invoices, memberships));
+    }
+
+    [HttpPost("repeat")]
+    public async Task<IActionResult> Repeat(int id, CancellationToken ct)
+    {
+        if (_me is null) return Back(nameof(Login));
+        var visit = await Visible().AsNoTracking().Where(a => a.Id == id && a.Status == AppointmentStatus.Completed)
+            .Select(a => new { a.BranchId, a.EmployeeId, Services = a.Items.Select(i => i.ServiceId).ToList() })
+            .SingleOrDefaultAsync(ct);
+        if (visit is null) return NotFound();
+        if (!await db.Branches.AnyAsync(b => b.Id == visit.BranchId && b.IsActive, ct))
+        {
+            TempData["Error"] = "This branch is no longer available. Choose another branch.";
+            return Back(nameof(Index));
+        }
+
+        var services = await db.Services.AsNoTracking().Where(s => s.IsActive && visit.Services.Contains(s.Id)
+            && !db.ServiceBranches.Any(b => b.BranchId == visit.BranchId && b.ServiceId == s.Id && !b.Available))
+            .OrderBy(s => s.Id).Select(s => s.Id).ToListAsync(ct);
+        if (services.Count < visit.Services.Distinct().Count())
+            TempData["Error"] = "Some services from your previous visit are no longer available. Review your selection.";
+
+        var query = new List<KeyValuePair<string, string?>> { new("branchId", visit.BranchId.ToString()) };
+        query.AddRange(services.Select(id => new KeyValuePair<string, string?>("serviceIds", id.ToString())));
+        if (services.Count > 0)
+        {
+            var stylist = await db.Employees.AsNoTracking().SingleOrDefaultAsync(e => e.Id == visit.EmployeeId
+                && e.BranchId == visit.BranchId && e.IsActive, ct);
+            if (stylist?.CanPerform(services) == true) query.Add(new("employeeId", stylist.Id.ToString()));
+        }
+        return LocalRedirect(Url.Action(nameof(Index), new { slug = _salon.Slug }) + QueryString.Create(query));
     }
 
     [HttpGet("invoice/{id:int}")]

@@ -9,6 +9,26 @@
     <button class="btn btn-outline-secondary" name="allDevices" value="true">Sign out on all devices</button>
 </form>
 @if (me.PortalVerified) { <p><span class="pill">@me.LoyaltyPoints loyalty points</span> @if (me.ReferralCode is not null) { <span class="pill">Your referral code: @me.ReferralCode</span> }</p> }
+@if (Model.AtSalon.Count > 0)
+{
+    <div class="panel">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h2 class="mb-0">At the salon</h2>
+            <a class="btn btn-sm btn-outline-secondary" asp-controller="Book" asp-action="Mine" asp-route-slug="@salon.Slug">Refresh status</a>
+        </div>
+        @foreach (var a in Model.AtSalon)
+        {
+            <div class="border-bottom py-2">
+                <strong>@a.Branch?.Name</strong> <span class="pill">@a.Status</span>
+                <div>@string.Join(", ", a.Items.Select(i => i.Service?.Name))</div>
+                @if (Model.QueuePositions.TryGetValue(a.Id, out var position))
+                {
+                    <div class="small">Estimated queue position <strong data-queue-position>@position</strong></div>
+                }
+            </div>
+        }
+    </div>
+}
 <div class="panel"><h2>Upcoming</h2>
     @if (Model.Upcoming.Count == 0) { <div class="empty">Nothing booked.</div> }
     @foreach (var a in Model.Upcoming)
@@ -40,6 +60,13 @@
         @foreach (var a in Model.Past)
         {
             <div class="small border-bottom py-1">@Clock.ToLocal(a.StartUtc).ToString(Prefs.Date) · @string.Join(", ", a.Items.Select(i => i.Service?.Name)) <span class="pill">@a.Status</span>
+                @if (a.Status == AppointmentStatus.Completed)
+                {
+                    <form asp-controller="Book" asp-action="Repeat" asp-route-slug="@salon.Slug" method="post" class="my-1">
+                        <input type="hidden" name="id" value="@a.Id" />
+                        <button class="btn btn-sm btn-outline-primary">Book again</button>
+                    </form>
+                }
                 @if (a.Status == AppointmentStatus.Completed && !rated.Contains(a.Id))
                 {
                     <form asp-controller="Book" asp-action="Rate" asp-route-slug="@salon.Slug" method="post" class="d-flex flex-wrap gap-2 my-1">

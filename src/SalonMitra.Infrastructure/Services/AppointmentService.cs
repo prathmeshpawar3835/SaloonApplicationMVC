@@ -11,6 +11,8 @@ public record Slot(TimeOnly Time, int EmployeeId);
 
 public class AppointmentService(AppDbContext db, SalonClock clock)
 {
+    private const int MaxUpcomingOnline = 3;
+
     private static readonly Dictionary<AppointmentStatus, AppointmentStatus[]> Next = new()
     {
         [AppointmentStatus.Pending] = [AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn, AppointmentStatus.Cancelled, AppointmentStatus.NoShow],
@@ -31,6 +33,7 @@ public class AppointmentService(AppDbContext db, SalonClock clock)
         await using var tx = await db.Database.BeginTransactionAsync();
         // Count creations across all stylists before any concurrent request can consume the same allowance.
         await db.LockAsync($"appointment-quota:{tenantId}");
+        if (request.Online) await EnsureUpcomingOnlineLimitAsync(tenantId, request.CustomerId);
         await db.LockAsync($"staff:{request.EmployeeId}");
         var checkedTime = await CheckAsync(request.BranchId, request.EmployeeId, request.StartLocal, request.ServiceIds);
         await EnsureMonthlyLimitAsync();
@@ -152,6 +155,16 @@ public class AppointmentService(AppDbContext db, SalonClock clock)
         var month = clock.ToUtc(new DateTime(today.Year, today.Month, 1));
         if (await db.Appointments.IgnoreQueryFilters().CountAsync(a => a.TenantId == db.CurrentTenantId && a.CreatedDate >= month) >= limit)
             throw new BusinessException($"Your plan allows {limit} appointments a month. Upgrade the plan to book more.");
+    }
+
+    private async Task EnsureUpcomingOnlineLimitAsync(int tenantId, int customerId)
+    {
+        var now = clock.UtcNow;
+        var upcoming = await db.Appointments.IgnoreQueryFilters().CountAsync(a => a.TenantId == tenantId
+            && a.CustomerId == customerId && a.BookedOnline && a.StartUtc > now
+            && (a.Status == AppointmentStatus.Confirmed || a.Status == AppointmentStatus.Pending));
+        if (upcoming >= MaxUpcomingOnline)
+            throw new BusinessException($"You can hold {MaxUpcomingOnline} upcoming online bookings. Call the salon for more.");
     }
 
     // Looks across branches too: a person cannot be in two places.

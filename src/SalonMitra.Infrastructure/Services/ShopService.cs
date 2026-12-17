@@ -51,13 +51,13 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
             s.Quantity >= 1 + held.Where(l => l.ProductId == s.ProductId).Sum(l => l.Quantity)).Select(s => s.ProductId);
     }
 
-    public async Task<Dictionary<int, decimal>> StockAsync(int branchId, IEnumerable<int> productIds)
+    public async Task<Dictionary<int, decimal>> StockAsync(int branchId, IEnumerable<int> productIds, CancellationToken ct = default)
     {
         var ids = productIds.Distinct().ToList();
         var held = db.HeldLines(branchId, clock.UtcNow);
         return await db.Stocks.AsNoTracking().Where(s => s.BranchId == branchId && ids.Contains(s.ProductId))
             .Select(s => new { s.ProductId, s.Quantity, Held = held.Where(l => l.ProductId == s.ProductId).Sum(l => l.Quantity) })
-            .ToDictionaryAsync(s => s.ProductId, s => Math.Max(0, Math.Floor(s.Quantity - s.Held)));
+            .ToDictionaryAsync(s => s.ProductId, s => Math.Max(0, Math.Floor(s.Quantity - s.Held)), ct);
     }
 
     public static string StockText(decimal stock) => stock <= 0 ? "Out of stock" : stock <= 5 ? $"Only {stock:0.##} left" : "In stock";

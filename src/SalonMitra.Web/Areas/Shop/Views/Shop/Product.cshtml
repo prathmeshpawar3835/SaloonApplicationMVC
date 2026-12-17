@@ -1,21 +1,21 @@
-@model Product
-@{ ViewData["Title"] = Model.Name; string b = ViewBag.Base; var branch = (Branch)ViewBag.Branch; var images = (List<ItemImage>)ViewBag.Images; decimal stock = ViewBag.Stock; var can = (bool)ViewBag.CanOrder;
-   var related = (List<Product>)ViewBag.Related; var relatedImages = (List<ItemImage>)ViewBag.RelatedImages; var state = stock <= 0 ? "out" : stock <= 5 ? "low" : "in"; }
+@model ProductDetails
+@{ var product = Model.Product; ViewData["Title"] = product.Name; string b = ViewBag.Base; var branch = (Branch)ViewBag.Branch;
+   var images = Model.Images; var stock = Model.Stock; var can = (bool)ViewBag.CanOrder; var state = stock <= 0 ? "out" : stock <= 5 ? "low" : "in"; }
 <div class="s-wrap">
-    <div class="s-crumbs"><a href="@b">Home</a> / <a href="@b/products">Shop</a>@(Model.Category is null ? "" : " / " + Model.Category) / @Model.Name</div>
+    <div class="s-crumbs"><a href="@b">Home</a> / <a href="@b/products">Shop</a>@(product.Category is null ? "" : " / " + product.Category) / @product.Name</div>
     <div class="s-product">
         <div class="s-gallery">
-            <div class="main" data-gallery-main><partial name="_Img" model="@(new ImgModel(images.FirstOrDefault()?.Id, "product", images.FirstOrDefault()?.Alt ?? Model.Name, "(min-width: 992px) 50vw, 100vw", "", true, true))" /></div>
+            <div class="main" data-gallery-main><partial name="_Img" model="@(new ImgModel(images.FirstOrDefault()?.Id, "product", images.FirstOrDefault()?.Alt ?? product.Name, "(min-width: 992px) 50vw, 100vw", "", true, true))" /></div>
             @if (images.Count > 1) { <div class="s-thumbs">@for (var i = 0; i < images.Count; i++) { <button type="button" data-thumb="/media/@images[i].Id?w=960" aria-current="@(i == 0 ? "true" : "false")" aria-label="Picture @(i + 1)"><partial name="_Img" model="@(new ImgModel(images[i].Id, "product", "", "72px"))" /></button> }</div> }
         </div>
         <div class="s-info">
-            @if (Model.Category is not null) { <span class="s-card-cat">@Model.Category</span> }
-            <h1>@Model.Name</h1>
-            <div class="s-price">@Prefs.Symbol@Model.SellingPrice.ToString("0.##")</div>
+            @if (product.Category is not null) { <span class="s-card-cat">@product.Category</span> }
+            <h1>@product.Name</h1>
+            <div class="s-price">@Prefs.Symbol@product.SellingPrice.ToString("0.##")</div>
             <span class="s-stock @state">@ShopService.StockText(stock)</span>
-            @if (Model.Description is not null) { <p style="margin-top:1rem;white-space:pre-wrap">@Model.Description</p> }
+            @if (product.Description is not null) { <p style="margin-top:1rem;white-space:pre-wrap">@product.Description</p> }
             <form method="post" action="@b/cart/add">
-                @Html.AntiForgeryToken()<input type="hidden" name="productId" value="@Model.Id" />
+                @Html.AntiForgeryToken()<input type="hidden" name="productId" value="@product.Id" />
                 <div class="s-buy">
                     <div class="s-qty"><button type="button" data-step="-1" aria-label="Less">−</button><input type="number" name="quantity" value="1" min="1" max="@Math.Max(1, Math.Min(20, (int)stock))" aria-label="Quantity" /><button type="button" data-step="1" aria-label="More">+</button></div>
                     <button class="s-btn" disabled="@(stock <= 0 || !can)"><svg class="icon sm"><use href="/icons/ui.svg#cart"></use></svg>Add to cart</button>
@@ -26,9 +26,9 @@
             <button type="button" class="s-btn s-btn-soft s-btn-sm" data-branch-open>Change branch</button>
         </div>
     </div>
-    @if (related.Count > 0)
+    @if (Model.Related.Count > 0)
     {
         <h2>You may also like</h2>
-        <div class="s-grid" style="margin-bottom:3rem">@foreach (var r in related) { <partial name="_ProductCard" model="@(new ProductCard(r, relatedImages.Where(i => i.ItemId == r.Id).OrderBy(i => i.SortOrder).FirstOrDefault()?.Id, 1))" /> }</div>
+        <div class="s-grid" style="margin-bottom:3rem">@foreach (var item in Model.Related) { <partial name="_ProductCard" model="item" /> }</div>
     }
 </div>

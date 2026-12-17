@@ -37,7 +37,7 @@ public class AppointmentsController(AppDbContext db, AppointmentService appointm
         var dayStart = clock.ToUtc(clock.Today.ToDateTime(TimeOnly.MinValue));
         ViewBag.Queue = await db.Appointments.AsNoTracking().Include(a => a.Customer).Include(a => a.Employee).Include(a => a.Items).ThenInclude(i => i.Service)
             .Where(a => a.StartUtc >= dayStart && a.StartUtc < dayStart.AddDays(1) && (a.Status == AppointmentStatus.Waiting || a.Status == AppointmentStatus.CheckedIn))
-            .OrderBy(a => a.StartUtc).ToListAsync();
+            .OrderBy(a => a.StartUtc).ThenBy(a => a.Id).ToListAsync();
         return View(new AppointmentBoard(day, rows,
             await db.Branches.AsNoTracking().Where(b => b.IsActive && (mine == null || b.Id == mine)).ToListAsync(),
             await db.Customers.AsNoTracking().OrderBy(c => c.FullName).Take(1000).ToListAsync(),

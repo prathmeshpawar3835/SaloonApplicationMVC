@@ -63,6 +63,108 @@ public class PortalTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Repeat_booking_uses_only_visible_visits_and_current_branch_offers()
+    {
+        var (tenantId, slug) = await app.CreateGrowthSalonAsync();
+        var booking = $"/book/{slug}";
+        const string mobile = "9000019121";
+        using var client = Client();
+        using var registered = await PostAsync(client, booking + "/login", booking + "/register",
+            ("name", "Repeat visitor"), ("mobile", mobile), ("password", Password));
+        Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);
+
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var customer = await db.Customers.SingleAsync(c => c.Mobile == mobile);
+        Assert.False(customer.PortalVerified);
+        var other = db.Customers.Add(new Customer { FullName = "Other visitor", Mobile = "9000019122" }).Entity;
+        var branch = db.Branches.Add(new Branch { Name = "Repeat branch" }).Entity;
+        var available = db.Services.Add(new SalonService { Name = "Repeat trim", Price = 100m, DurationMinutes = 30 }).Entity;
+        var removed = db.Services.Add(new SalonService { Name = "Repeat styling", Price = 200m, DurationMinutes = 15 }).Entity;
+        await db.SaveChangesAsync();
+        var stylist = db.Employees.Add(new Employee { FullName = "Repeat stylist", BranchId = branch.Id, Code = "REPEAT" }).Entity;
+        db.ServiceBranches.AddRange(new ServiceBranch { ServiceId = available.Id, BranchId = branch.Id, Available = true, Price = 321.50m },
+            new ServiceBranch { ServiceId = removed.Id, BranchId = branch.Id, Available = false });
+        await db.SaveChangesAsync();
+
+        Appointment Visit(int customerId, bool online, AppointmentStatus status = AppointmentStatus.Completed) => new()
+        {
+            CustomerId = customerId, BranchId = branch.Id, EmployeeId = stylist.Id, Status = status, BookedOnline = online,
+            StartUtc = app.Clock.UtcNow.AddDays(-1), EndUtc = app.Clock.UtcNow.AddDays(-1).AddMinutes(45),
+            Items = [new AppointmentItem { ServiceId = available.Id }, new AppointmentItem { ServiceId = removed.Id }]
+        };
+        var ownVisit = db.Appointments.Add(Visit(customer.Id, true)).Entity;
+        var notRepeatable = new[] { Visit(other.Id, true), Visit(customer.Id, false), Visit(customer.Id, true, AppointmentStatus.Cancelled) };
+        db.Appointments.AddRange(notRepeatable);
+        await db.SaveChangesAsync();
+
+        Assert.Contains("Book again", await client.GetStringAsync(booking + "/mine"));
+        foreach (var visit in notRepeatable)
+        {
+            using var denied = await PostAsync(client, booking + "/mine", booking + "/repeat", ("id", visit.Id.ToString()));
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        }
+
+        using var repeated = await PostAsync(client, booking + "/mine", booking + "/repeat", ("id", ownVisit.Id.ToString()));
+        Assert.Equal(HttpStatusCode.Redirect, repeated.StatusCode);
+        var target = repeated.Headers.Location!.OriginalString;
+        Assert.Equal($"{booking}?branchId={branch.Id}&serviceIds={available.Id}&employeeId={stylist.Id}", target);
+        var page = await client.GetStringAsync(target);
+        Assert.Contains("321.50", page);
+        Assert.Contains("Some services from your previous visit are no longer available", page);
+        Assert.DoesNotContain("Repeat styling", page);
+        var date = app.Clock.Today.AddDays(2).ToString("yyyy-MM-dd");
+        var staleBranchSelection = await client.GetStringAsync($"{target}&serviceIds={removed.Id}&date={date}");
+        Assert.Contains("Some choices are unavailable at this branch", staleBranchSelection);
+        Assert.DoesNotContain("name=\"time\"", staleBranchSelection);
+        Assert.Contains("name=\"time\"", await client.GetStringAsync($"{target}&date={date}"));
+        Assert.Equal(4, await db.Appointments.CountAsync(a => a.BranchId == branch.Id));
+    }
+
+    [Fact]
+    public async Task Queue_position_is_branch_scoped_and_updates_when_the_visit_starts()
+    {
+        var (tenantId, slug) = await app.CreateGrowthSalonAsync();
+        var booking = $"/book/{slug}";
+        const string mobile = "9000019123";
+        using var client = Client();
+        using var registered = await PostAsync(client, booking + "/login", booking + "/register",
+            ("name", "Queue visitor"), ("mobile", mobile), ("password", Password));
+        Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);
+
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var customerId = await db.Customers.Where(c => c.Mobile == mobile).Select(c => c.Id).SingleAsync();
+        var other = db.Customers.Add(new Customer { FullName = "Private queue guest", Mobile = "9000019124" }).Entity;
+        var branch = db.Branches.Add(new Branch { Name = "Queue branch" }).Entity;
+        var otherBranch = db.Branches.Add(new Branch { Name = "Offsite queue" }).Entity;
+        await db.SaveChangesAsync();
+        var stylist = db.Employees.Add(new Employee { FullName = "Queue stylist", BranchId = branch.Id, Code = "QUEUE" }).Entity;
+        var otherStylist = db.Employees.Add(new Employee { FullName = "Offsite stylist", BranchId = otherBranch.Id, Code = "OFFSITE" }).Entity;
+        await db.SaveChangesAsync();
+        var start = app.Clock.ToUtc(app.Clock.Today.ToDateTime(new TimeOnly(11, 0)));
+        Appointment Visit(int guest, Employee staff, bool online, DateTime time) => new()
+        {
+            CustomerId = guest, BranchId = staff.BranchId, EmployeeId = staff.Id, Status = AppointmentStatus.Waiting,
+            BookedOnline = online, StartUtc = time, EndUtc = time.AddMinutes(30)
+        };
+        db.Appointments.AddRange(Visit(other.Id, stylist, false, start), Visit(other.Id, otherStylist, false, start));
+        var ownVisit = db.Appointments.Add(Visit(customerId, stylist, true, start.AddMinutes(30))).Entity;
+        await db.SaveChangesAsync();
+
+        using var queued = await client.GetAsync(booking + "/mine");
+        Assert.True(queued.Headers.CacheControl?.NoStore);
+        var page = await queued.Content.ReadAsStringAsync();
+        Assert.Contains("At the salon", page);
+        Assert.Contains("data-queue-position>2", page);
+        Assert.DoesNotContain("Private queue guest", page);
+        Assert.DoesNotContain("Offsite queue", page);
+
+        await new AppointmentService(db, app.Clock).SetStatusAsync(ownVisit.Id, AppointmentStatus.InProgress);
+        var inProgress = await client.GetStringAsync(booking + "/mine");
+        Assert.Contains("InProgress", inProgress);
+        Assert.DoesNotContain("data-queue-position", inProgress);
+    }
+
+    [Fact]
     public async Task A_number_the_salon_already_knows_cannot_be_claimed()
     {
         await using var db = app.Db(new FakeTenant(null));

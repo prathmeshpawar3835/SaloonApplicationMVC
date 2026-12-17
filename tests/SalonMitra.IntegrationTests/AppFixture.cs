@@ -59,6 +59,17 @@ public sealed class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public AppDbContext Db(ITenantContext tenant) =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(_connection).Options, tenant);
 
+    public async Task<(int TenantId, string Slug)> CreateGrowthSalonAsync()
+    {
+        var slug = $"test-{Guid.NewGuid():N}";
+        await using var platform = Db(new FakeTenant(null));
+        var plan = await platform.Plans.SingleAsync(p => p.Code == "GROWTH");
+        using var scope = Services.CreateScope();
+        var tenant = await scope.ServiceProvider.GetRequiredService<OnboardingService>().RegisterAsync(
+            new NewSalon(slug, slug, "Test owner", $"owner@{slug}.test", Password, "Main", plan.Id, Trial: false));
+        return (tenant.Id, tenant.Slug);
+    }
+
     public SalonClock Clock => Services.GetRequiredService<SalonClock>();
 
     public HttpClient Browser() => CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
