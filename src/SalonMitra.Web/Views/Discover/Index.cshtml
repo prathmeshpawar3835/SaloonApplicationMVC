@@ -3,7 +3,7 @@
 @{ ViewData["Title"] = "Discover salons"; }
 <section class="panel directory-search">
     <h1 class="h3">Discover salons</h1>
-    <form method="get" class="row g-3" role="search">
+    <form method="get" asp-action="Index" class="row g-3" role="search" id="directory-search">
         <div class="col-md-8">
             <label for="directory-query" class="form-label">Salon, area or service</label>
             <input id="directory-query" class="form-control" type="search" name="q" value="@Model.Query" maxlength="100" />
@@ -35,13 +35,42 @@
             <a class="btn btn-outline-secondary" asp-action="Index">Clear filters</a>
         </div>
     </form>
+    <form asp-action="Nearby" method="post" id="directory-nearby" class="d-flex flex-wrap align-items-end gap-2 mt-3" hidden="@(Model.Location is null)">
+        <input type="hidden" name="latitude" value="@Model.Location?.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+        <input type="hidden" name="longitude" value="@Model.Location?.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+        <input type="hidden" name="q" value="@Model.Query" />
+        <input type="hidden" name="city" value="@Model.City" />
+        <input type="hidden" name="category" value="@Model.Category" />
+        <input type="hidden" name="maxPrice" value="@Model.MaxPrice" />
+        <input type="hidden" name="minRating" value="@Model.MinRating" />
+        <div>
+            <label class="form-label" for="directory-radius">Distance</label>
+            <select id="directory-radius" name="radius" class="form-select">
+                @foreach (var radius in new[] { 5, 15, 30, 50, 100 })
+                {
+                    <option value="@radius" selected="@((Model.Location?.Radius ?? 15) == radius)">@radius km</option>
+                }
+            </select>
+        </div>
+        <button class="btn btn-outline-primary" type="button" data-directory-locate>Use my location</button>
+        @if (Model.Location is not null) { <button class="btn btn-outline-secondary" type="submit">Apply distance filter</button> }
+        <p class="text-muted small my-2" data-location-error role="status" hidden>Could not get your location. Search by city or area.</p>
+    </form>
 </section>
+@if (Model.Salons.Count > 1)
+{
+    <form id="salon-compare" method="get" asp-action="Compare" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <button class="btn btn-outline-primary">Compare selected salons</button>
+        <span id="salon-compare-help" class="text-muted small">Select two or three salons to compare.</span>
+    </form>
+}
 <div class="grid3">
     @foreach (var salon in Model.Salons)
     {
         <article class="panel directory-card">
             <h2 class="h5">@salon.Name</h2>
             @if (salon.City is not null) { <p class="text-muted small mb-2">@salon.City</p> }
+            @if (salon.DistanceKm is double distance) { <p class="text-muted small mb-2">@distance.ToString("0.0") km</p> }
             @if (salon.Reviews > 0)
             {
                 <p class="mb-2"><strong>@salon.Rating.ToString("0.0") / 5</strong> <span class="text-muted small">(@salon.Reviews verified ratings)</span></p>
@@ -49,9 +78,16 @@
             else { <p class="text-muted small mb-2">No ratings yet</p> }
             @if (salon.From is decimal price)
             {
-                <p class="small text-muted">@salon.Services services <span aria-hidden="true">·</span> From @Prefs.Symbol@price.ToString("N2")</p>
+                <p class="small text-muted">@salon.Services services <span aria-hidden="true">·</span> From @salon.Currency @price.ToString("N2")</p>
             }
             <a class="btn btn-primary btn-sm" href="/book/@salon.Slug">View and book</a>
+            @if (Model.Salons.Count > 1)
+            {
+                <label class="d-flex align-items-center gap-2 mt-3">
+                    <input class="form-check-input" type="checkbox" name="salon" value="@salon.Slug" form="salon-compare" aria-describedby="salon-compare-help" />
+                    <span>Compare <span class="visually-hidden">@salon.Name</span></span>
+                </label>
+            }
         </article>
     }
 </div>
@@ -61,12 +97,26 @@
     <nav class="d-flex gap-3 align-items-center my-3" aria-label="Search results pages">
         @if (Model.Page > 1)
         {
-            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-q="@Model.Query" asp-route-city="@Model.City" asp-route-category="@Model.Category" asp-route-maxPrice="@Model.MaxPrice" asp-route-minRating="@Model.MinRating">Previous</a>
+            if (Model.Location is not null)
+            {
+                <button class="btn btn-outline-secondary" type="submit" form="directory-nearby" name="page" value="@(Model.Page - 1)">Previous</button>
+            }
+            else
+            {
+                <a class="btn btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-q="@Model.Query" asp-route-city="@Model.City" asp-route-category="@Model.Category" asp-route-maxPrice="@Model.MaxPrice" asp-route-minRating="@Model.MinRating">Previous</a>
+            }
         }
         <span>@Model.Page / @Model.PageCount</span>
         @if (Model.Page < Model.PageCount)
         {
-            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-q="@Model.Query" asp-route-city="@Model.City" asp-route-category="@Model.Category" asp-route-maxPrice="@Model.MaxPrice" asp-route-minRating="@Model.MinRating">Next</a>
+            if (Model.Location is not null)
+            {
+                <button class="btn btn-outline-secondary" type="submit" form="directory-nearby" name="page" value="@(Model.Page + 1)">Next</button>
+            }
+            else
+            {
+                <a class="btn btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-q="@Model.Query" asp-route-city="@Model.City" asp-route-category="@Model.Category" asp-route-maxPrice="@Model.MaxPrice" asp-route-minRating="@Model.MinRating">Next</a>
+            }
         }
     </nav>
 }

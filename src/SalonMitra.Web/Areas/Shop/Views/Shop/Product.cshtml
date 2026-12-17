@@ -1,6 +1,6 @@
 @model Product
 @{ ViewData["Title"] = Model.Name; string b = ViewBag.Base; var branch = (Branch)ViewBag.Branch; var images = (List<ItemImage>)ViewBag.Images; decimal stock = ViewBag.Stock; var can = (bool)ViewBag.CanOrder;
-   var related = (List<Product>)ViewBag.Related; var relatedImages = (List<ItemImage>)ViewBag.RelatedImages; var state = stock <= 0 ? "out" : stock <= 5 ? "low" : "in"; }
+   var related = (IReadOnlyList<ProductCard>)ViewBag.Related; var state = stock <= 0 ? "out" : stock <= 5 ? "low" : "in"; }
 <div class="s-wrap">
     <div class="s-crumbs"><a href="@b">Home</a> / <a href="@b/products">Shop</a>@(Model.Category is null ? "" : " / " + Model.Category) / @Model.Name</div>
     <div class="s-product">
@@ -24,11 +24,21 @@
             </form>
             <div class="s-facts"><div><span>Selected branch</span><b>@branch.Name</b></div><div><span>Pickup</span><b>Collect and pay at the branch</b></div><div><span>Opens</span><b>@branch.OpensAt.ToString("hh:mm tt") to @branch.ClosesAt.ToString("hh:mm tt")</b></div></div>
             <button type="button" class="s-btn s-btn-soft s-btn-sm" data-branch-open>Change branch</button>
+            @if (ViewBag.Me is Customer)
+            {
+                var saved = (bool)ViewBag.Saved;
+                <form method="post" action="@b/saved" class="s-save-product">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="productId" value="@Model.Id" />
+                    <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                    <button class="s-btn s-btn-ghost s-btn-sm" name="save" value="@(!saved ? "true" : "false")">@(saved ? "Remove from saved products" : "Save product")</button>
+                </form>
+            }
         </div>
     </div>
     @if (related.Count > 0)
     {
         <h2>You may also like</h2>
-        <div class="s-grid" style="margin-bottom:3rem">@foreach (var r in related) { <partial name="_ProductCard" model="@(new ProductCard(r, relatedImages.Where(i => i.ItemId == r.Id).OrderBy(i => i.SortOrder).FirstOrDefault()?.Id, 1))" /> }</div>
+        <div class="s-grid" style="margin-bottom:3rem">@foreach (var r in related) { <partial name="_ProductCard" model="r" /> }</div>
     }
 </div>

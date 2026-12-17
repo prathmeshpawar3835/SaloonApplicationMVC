@@ -3,7 +3,7 @@
 @inject SalonClock Clock
 @inject SalonMitra.Infrastructure.Integrations.Razorpay Gateway
 @model MineScreen
-@{ var salon = (Tenant)ViewBag.Salon; var me = (Customer)ViewBag.Me; ViewData["Title"] = "My bookings"; }
+@{ var salon = (Tenant)ViewBag.Salon; var me = (Customer)ViewBag.Me; var canBook = ViewBag.CanBook is true; ViewData["Title"] = "My bookings"; }
 <h1 class="h3">Hello, @me.FullName</h1>
 @if (me.PortalVerified) { <p><span class="pill">@me.LoyaltyPoints loyalty points</span> @if (me.ReferralCode is not null) { <span class="pill">Your referral code: @me.ReferralCode</span> }</p> }
 <div class="panel"><h2>Upcoming</h2>
@@ -13,12 +13,15 @@
         <div class="border-bottom py-2"><strong>@Clock.ToLocal(a.StartUtc).ToString("ddd dd MMM, hh:mm tt")</strong>
             <div class="small text-muted">@string.Join(", ", a.Items.Select(i => i.Service?.Name)) with @a.Employee?.FullName · @a.Branch?.Name</div>
             @if (a.AdvancePaid > 0) { <div class="pill">Advance paid @(Prefs.Symbol)@a.AdvancePaid.ToString("N2")</div> }
-            else if (salon.BookingAdvance > 0 && Gateway.IsConfigured)
+            else if (canBook && salon.BookingAdvance > 0 && Gateway.IsConfigured)
             {
                 <form asp-controller="Book" asp-action="Advance" asp-route-slug="@salon.Slug" method="post" class="my-1"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-primary">Pay @(Prefs.Symbol)@salon.BookingAdvance.ToString("N0") advance</button></form>
             }
-            <form asp-controller="Book" asp-action="Reschedule" asp-route-slug="@salon.Slug" method="post" class="d-flex gap-2 my-1"><input type="hidden" name="id" value="@a.Id" /><input type="datetime-local" name="start" class="form-control form-control-sm" required /><button class="btn btn-sm btn-outline-secondary">Move</button></form>
-            <form asp-controller="Book" asp-action="Cancel" asp-route-slug="@salon.Slug" method="post" data-confirm="Cancel this appointment?"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-outline-danger">Cancel</button></form>
+            @if (canBook)
+            {
+                <form asp-controller="Book" asp-action="Reschedule" asp-route-slug="@salon.Slug" method="post" class="d-flex gap-2 my-1"><input type="hidden" name="id" value="@a.Id" /><input type="datetime-local" name="start" class="form-control form-control-sm" required /><button class="btn btn-sm btn-outline-secondary">Move</button></form>
+                <form asp-controller="Book" asp-action="Cancel" asp-route-slug="@salon.Slug" method="post" data-confirm="Cancel this appointment?"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-outline-danger">Cancel</button></form>
+            }
         </div>
     }
 </div>
@@ -37,7 +40,15 @@
         @foreach (var a in Model.Past)
         {
             <div class="small border-bottom py-1">@Clock.ToLocal(a.StartUtc).ToString(Prefs.Date) · @string.Join(", ", a.Items.Select(i => i.Service?.Name)) <span class="pill">@a.Status</span>
-                @if (a.Status == AppointmentStatus.Completed && !rated.Contains(a.Id))
+                @if (canBook && a.Status == AppointmentStatus.Completed)
+                {
+                    <form asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug" method="get" class="my-1">
+                        <input type="hidden" name="branchId" value="@a.BranchId" />
+                        @foreach (var item in a.Items) { <input type="hidden" name="serviceIds" value="@item.ServiceId" /> }
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Book again</button>
+                    </form>
+                }
+                @if (canBook && a.Status == AppointmentStatus.Completed && !rated.Contains(a.Id))
                 {
                     <form asp-controller="Book" asp-action="Rate" asp-route-slug="@salon.Slug" method="post" class="d-flex flex-wrap gap-2 my-1">
                         <input type="hidden" name="id" value="@a.Id" />

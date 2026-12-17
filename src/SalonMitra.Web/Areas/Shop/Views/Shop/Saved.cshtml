@@ -1,0 +1,37 @@
+@model SavedProductsScreen
+@{ ViewData["Title"] = "Saved products"; string b = ViewBag.Base; }
+<section class="s-wrap s-section">
+    <h1>Saved products</h1>
+    @if (Model.Products.Count == 0)
+    {
+        <div class="s-empty">
+            <p>No saved products are available at this branch.</p>
+            <a class="s-btn" href="@b/products">Browse products</a>
+        </div>
+    }
+    else
+    {
+        <div class="s-grid">
+            @foreach (var card in Model.Products)
+            {
+                <div>
+                    <partial name="_ProductCard" model="card" />
+                    <form method="post" action="@b/saved" class="s-save-product">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="productId" value="@card.Product.Id" />
+                        <button class="s-btn s-btn-ghost s-btn-sm" aria-label="Remove @card.Product.Name">Remove</button>
+                    </form>
+                </div>
+            }
+        </div>
+    }
+    @foreach (var id in Model.Unavailable)
+    {
+        <form method="post" action="@b/saved" class="s-save-product">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="productId" value="@id" />
+            <span class="s-muted">Product unavailable at this branch</span>
+            <button class="s-btn s-btn-ghost s-btn-sm">Remove</button>
+        </form>
+    }
+</section>

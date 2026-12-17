@@ -1,3 +1,7 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SalonMitra.Domain.Entities;
@@ -10,9 +14,11 @@ namespace SalonMitra.Web.Areas.Owner.Controllers;
 
 public record MarketingScreen(IReadOnlyList<OutboxMessage> History, IReadOnlyDictionary<MessageChannel, bool> Ready,
     IReadOnlyList<MessageTemplate> Templates, IReadOnlyList<string> Tags, IReadOnlyList<string> Groups, bool SendGreetings);
+public record CampaignPreview(string Segment, MessageChannel Channel, string Message, DateTime? SendAt,
+    int Recipients, IReadOnlyList<string> Names, string Confirmation);
 
 [SalonMitra.Web.Infrastructure.RequireFeature(SalonMitra.Application.BusinessLogic.Features.Marketing)]
-public class MarketingController(AppDbContext db, IMessageSender sender, SalonClock clock) : OwnerController
+public class MarketingController(AppDbContext db, IMessageSender sender, SalonClock clock, IDataProtectionProvider protection) : OwnerController
 {
     public async Task<IActionResult> Index()
     {
@@ -28,8 +34,10 @@ public class MarketingController(AppDbContext db, IMessageSender sender, SalonCl
 
     /// <summary>Only customers who agreed to marketing, and not on a channel they refused, are ever included.</summary>
     [HttpPost]
-    public async Task<IActionResult> Send(string segment, MessageChannel channel, string? message, int? templateId, DateTime? sendAt)
+    public async Task<IActionResult> Send(string segment, MessageChannel channel, string? message, int? templateId, DateTime? sendAt,
+        string? confirmation, CancellationToken ct)
     {
+        if (!ModelState.IsValid || string.IsNullOrEmpty(segment) || !Enum.IsDefined(channel)) return BadRequest();
         if (string.IsNullOrWhiteSpace(message) && templateId is int t) message = await db.Templates.Where(x => x.Id == t).Select(x => x.Body).SingleOrDefaultAsync();
         if (string.IsNullOrWhiteSpace(message) || message.Length > 600) throw new BusinessException("Write a message of up to 600 characters.");
         if (!sender.IsConfigured(channel)) throw new BusinessException($"{channel} is not set up, so nothing can be sent.");
@@ -61,14 +69,43 @@ public class MarketingController(AppDbContext db, IMessageSender sender, SalonCl
             MessageChannel.Sms => customers.Where(c => !c.NoSms).ToList(),
             _ => customers.Where(c => !c.NoWhatsApp).ToList()
         };
+        var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            segment, channel, message, sendAt,
+            Contacts = customers.OrderBy(c => c.Id).Select(c => new { c.Id, c.FullName, Address = channel == MessageChannel.Email ? c.Email : c.Mobile })
+        })));
+        var protector = protection.CreateProtector("SalonMitra.CampaignConfirmation", TenantId.ToString(), User.FindFirstValue(ClaimTypes.NameIdentifier)!)
+            .ToTimeLimitedDataProtector();
+        Guid batch = default;
+        string? signed = null;
+        if (confirmation is { Length: > 0 and <= 1024 })
+        {
+            try { signed = protector.Unprotect(confirmation); }
+            catch (CryptographicException) { }
+        }
+        if (signed?.Split(':') is not [var batchText, var selection] || !Guid.TryParseExact(batchText, "N", out batch) || selection != fingerprint)
+        {
+            if (confirmation is not null) ViewBag.SelectionChanged = true;
+            var token = protector.Protect($"{Guid.NewGuid():N}:{fingerprint}", TimeSpan.FromMinutes(20));
+            return View("Preview", new CampaignPreview(segment, channel, message, sendAt, customers.Count,
+                customers.OrderBy(c => c.FullName).Take(10).Select(c => c.FullName).ToList(), token));
+        }
+        if (customers.Count == 0) return Done("No eligible customers for this campaign.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockAsync($"campaign:{TenantId}:{batch:N}", ct);
+        var prefix = $"campaign:{batch:N}:";
+        if (await db.Messages.AnyAsync(m => m.DedupeKey != null && m.DedupeKey.StartsWith(prefix), ct))
+            return Done("This campaign was already queued.");
         var salon = await db.Tenants.AsNoTracking().Where(x => x.Id == TenantId).Select(x => x.Name).SingleAsync();
         db.Messages.AddRange(customers.Select(c => new OutboxMessage
         {
+            CustomerId = c.Id, RequiresMarketingConsent = true, DedupeKey = prefix + c.Id,
             Channel = channel, Recipient = channel == MessageChannel.Email ? c.Email! : c.Mobile, Subject = salon,
             Body = message.Replace("{name}", c.FullName), NextAttemptUtc = due
         }));
         db.Audit("Campaign queued", $"{segment} {channel}: {customers.Count}");
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return Done($"{customers.Count} messages {(sendAt is null ? "queued" : "scheduled")}. Delivery status appears below.");
     }
 
@@ -86,8 +123,8 @@ public class MarketingController(AppDbContext db, IMessageSender sender, SalonCl
             var c = g.First().Customer!;
             var to = channel == MessageChannel.Email ? c.Email : c.Mobile;
             var key = $"due:{c.Id}:{clock.Today:yyyyMMdd}:{channel}";
-            if (string.IsNullOrEmpty(to) || await db.Messages.AnyAsync(m => m.DedupeKey == key)) continue;
-            db.Messages.Add(new OutboxMessage { Channel = channel, Recipient = to, Subject = salon, DedupeKey = key, NextAttemptUtc = clock.UtcNow,
+            if (string.IsNullOrEmpty(to) || !MessageQueue.CanSendTo(c, channel, to) || await db.Messages.AnyAsync(m => m.DedupeKey == key)) continue;
+            db.Messages.Add(new OutboxMessage { CustomerId = c.Id, Channel = channel, Recipient = to, Subject = salon, DedupeKey = key, NextAttemptUtc = clock.UtcNow,
                 Body = $"Hello {c.FullName}, a balance of {Prefs.Symbol}{g.Sum(i => i.Balance):N2} is due at {salon}. Thank you." });
             added++;
         }

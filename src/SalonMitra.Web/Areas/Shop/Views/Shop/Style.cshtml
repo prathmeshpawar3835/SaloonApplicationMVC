@@ -1,0 +1,40 @@
+@model StyleDetails
+@{ ViewData["Title"] = Model.Style.Name; string b = ViewBag.Base; var salon = (Tenant)ViewBag.Salon; var branch = ViewBag.Branch as Branch; }
+<section class="s-section"><div class="s-wrap">
+    <div class="s-crumbs"><a href="@b/styles">Hairstyles</a></div>
+    <div class="s-product">
+        <div class="s-gallery">
+            <div class="main" data-gallery-main>
+                <partial name="_Img" model="@(new ImgModel(Model.Images.FirstOrDefault()?.Id, "style", Model.Style.Name, "(min-width: 992px) 50vw, 100vw", "", true, true))" />
+            </div>
+            @if (Model.Images.Count > 1)
+            {
+                <div class="s-thumbs">@foreach (var photo in Model.Images)
+                    {
+                        <button type="button" data-thumb="/media/@photo.Id?w=960" aria-label="View picture" aria-current="@(photo == Model.Images[0] ? "true" : "false")">
+                            <partial name="_Img" model="@(new ImgModel(photo.Id, "style", photo.Alt ?? "", "72px"))" />
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+        <div class="s-info">
+            <h1>@Model.Style.Name</h1>
+            @if (Model.Style.Description is not null) { <p>@Model.Style.Description</p> }
+            <p class="s-muted">@string.Join(" · ", new[] { Model.Style.Category, Model.Style.HairLength, Model.Style.HairColor }.Where(value => value is not null))</p>
+            @if (Model.Service is SalonService service && branch is not null)
+            {
+                <p>@service.Name <span aria-hidden="true">·</span> @service.DurationMinutes min <span aria-hidden="true">·</span> @Prefs.Symbol@service.Price.ToString("N2")</p>
+                <a class="s-btn" href="/book/@salon.Slug?branchId=@branch.Id&serviceIds=@service.Id">Book this look</a>
+            }
+            else
+            {
+                <a class="s-btn" href="/book/@salon.Slug">Browse bookable services</a>
+            }
+            <details class="s-share-look">
+                <summary>Share this look</summary>
+                <input class="s-input" type="url" readonly value="@($"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.PathBase}{Context.Request.Path}")" aria-label="Link to this look" />
+            </details>
+        </div>
+    </div>
+</div></section>

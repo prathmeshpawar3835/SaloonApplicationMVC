@@ -1,8 +1,9 @@
 @using SalonMitra.Web.Areas.Owner.Controllers
 @model OwnerDashboard
+@inject SalonClock Clock
 @{ ViewData["Title"] = "Dashboard"; }
 @foreach (var a in (List<Announcement>)ViewBag.Announcements) { <div class="alert alert-info"><strong>@a.Title</strong> @a.Body</div> }
-@{ var first = (User.FindFirst("full_name")?.Value ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(); var hour = DateTime.Now.Hour; }
+@{ var first = (User.FindFirst("full_name")?.Value ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(); var hour = Clock.Now.Hour; }
 <section class="welcome">
     <div>
         <h2>@(hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening")@(first is null ? "" : ", " + first)</h2>
@@ -23,7 +24,7 @@
 </form>
 @if (Model.Subscription is { Current: { } plan } sub)
 {
-    var left = plan.EndsOn is DateOnly e ? e.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber : (int?)null;
+    var left = plan.EndsOn is DateOnly e ? e.DayNumber - Clock.Today.DayNumber : (int?)null;
     <div class="panel d-flex flex-wrap gap-2 align-items-center py-2 @(left is <= 7 ? "border-warning" : "")">
         <span class="me-auto">Subscription: <strong>@plan.Plan?.Name</strong> @(plan.IsTrial ? "(trial)" : "") · @(plan.EndsOn is DateOnly end ? (left >= 0 ? $"{left} days left, ends {end.ToString(Prefs.DayMonth)}" : $"ended {end.ToString(Prefs.DayMonth)}") : "no end date")</span>
         <a class="btn btn-sm btn-outline-secondary" asp-controller="Subscription" asp-action="Index">Plans and renewal</a>
@@ -45,7 +46,9 @@
     <div class="stat"><span>Still to do</span><b>@Model.Pending</b></div>
     <div class="stat"><span>New customers</span><b>@Model.NewCustomers</b></div>
     <div class="stat"><span>Walk-in bills</span><b>@Model.WalkInBills</b></div>
+    <div class="stat"><span>Walk-in appointments</span><b>@Model.WalkInAppointments</b></div>
     <div class="stat"><span>Returning customers</span><b>@Model.Returning</b></div>
+    <div class="stat"><span>Returning customer share</span><b>@(Model.VisitingCustomers == 0 ? "—" : ((decimal)Model.Returning / Model.VisitingCustomers).ToString("P0"))</b></div>
     <div class="stat"><span>Staff in today</span><b>@Model.PresentToday of @Model.ActiveStaff</b></div>
     <div class="stat"><span>Expenses</span><b>@(Prefs.Symbol)@Model.Expenses.ToString("N2")</b></div>
     <div class="stat"><span>Gross profit</span><b>@(Prefs.Symbol)@Model.GrossProfit.ToString("N2")</b></div>
@@ -54,22 +57,23 @@
     <div class="stat"><span>UPI</span><b>@(Prefs.Symbol)@Model.ByMode.Where(m => m.Label == "Upi").Sum(m => m.Value).ToString("N2")</b></div>
     <div class="stat"><span>Card</span><b>@(Prefs.Symbol)@Model.ByMode.Where(m => m.Label == "Card").Sum(m => m.Value).ToString("N2")</b></div>
 </div>
-<div class="grid2">
-    <div class="panel"><h2>Sales, last 7 days</h2><partial name="_Bars" model="Model.Trend" /></div>
-    <div class="panel"><h2>Collections by payment mode</h2><partial name="_Bars" model="Model.ByMode" /></div>
-    <div class="panel"><h2>Top services</h2><partial name="_Bars" model="Model.TopServices" /></div>
-    <div class="panel"><h2>Top staff</h2><partial name="_Bars" model="Model.TopStaff" /></div>
-    <div class="panel"><h2>Branch comparison</h2><partial name="_Bars" model="Model.ByBranch" /></div>
-    <div class="panel"><h2>Birthdays this week</h2>
+<div class="grid2 dashboard-widgets" data-dashboard-widgets="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
+    <details open class="panel" data-widget="trend"><summary>Sales, last 7 days</summary><partial name="_Bars" model="Model.Trend" /></details>
+    <details open class="panel" data-widget="payments"><summary>Collections by payment mode</summary><partial name="_Bars" model="Model.ByMode" /></details>
+    <details open class="panel" data-widget="services"><summary>Top services</summary><partial name="_Bars" model="Model.TopServices" /></details>
+    <details open class="panel" data-widget="products"><summary>Top products by net sales</summary><partial name="_Bars" model="Model.TopProducts" /></details>
+    <details open class="panel" data-widget="staff"><summary>Top staff</summary><partial name="_Bars" model="Model.TopStaff" /></details>
+    <details open class="panel" data-widget="branches"><summary>Branch comparison</summary><partial name="_Bars" model="Model.ByBranch" /></details>
+    <details open class="panel" data-widget="birthdays"><summary>Birthdays this week</summary>
         @if (Model.Birthdays.Count == 0) { <div class="empty">No birthdays in the next 7 days.</div> }
         else { <ul class="mb-0">@foreach (var b in Model.Birthdays) { <li>@b</li> }</ul> }
-    </div>
-    <div class="panel"><h2>Memberships ending soon</h2>
+    </details>
+    <details open class="panel" data-widget="memberships"><summary>Memberships ending soon</summary>
         @if (Model.MembershipsEnding.Count == 0) { <div class="empty">None end in the next 14 days.</div> }
         else { <ul class="mb-0">@foreach (var m in Model.MembershipsEnding) { <li>@m</li> }</ul> }
-    </div>
-    <div class="panel"><h2>Low stock</h2>
+    </details>
+    <details open class="panel" data-widget="stock"><summary>Low stock</summary>
         @if (Model.LowStock.Count == 0) { <div class="empty">Nothing is running low.</div> }
         else { <ul class="mb-0">@foreach (var l in Model.LowStock) { <li>@l</li> }</ul> }
-    </div>
+    </details>
 </div>

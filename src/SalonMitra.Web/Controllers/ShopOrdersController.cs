@@ -27,7 +27,9 @@ public class ShopOrdersController(AppDbContext db, ShopService shop, ITenantCont
         };
         ViewBag.Status = status;
         ViewBag.Branches = await db.Branches.AsNoTracking().ToDictionaryAsync(b => b.Id, b => b.Name);
-        ViewBag.Modes = (await db.Tenants.AsNoTracking().Where(t => t.Id == tenant.TenantId).Select(t => t.PaymentMethods).SingleAsync()).Split(',', StringSplitOptions.RemoveEmptyEntries);
+        ViewBag.Modes = (await db.Tenants.AsNoTracking().Where(t => t.Id == tenant.TenantId).Select(t => t.PaymentMethods).SingleAsync())
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Where(mode => Enum.TryParse<PaymentMode>(mode, out var value) && value.IsMoney() && value != PaymentMode.Online).ToArray();
         return View(await query.OrderByDescending(o => o.Id).Take(100).ToListAsync());
     }
 

@@ -21,11 +21,19 @@ public class BillingService(AppDbContext db, SalonClock clock)
     public async Task<Invoice> CreateAsync(BillRequest request)
     {
         var tenantId = db.CurrentTenantId ?? throw new UnauthorizedAccessException();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.LockAsync($"billing:{tenantId}");
+        var invoice = await CreateInTransactionAsync(request);
+        await tx.CommitAsync();
+        return invoice;
+    }
+
+    internal async Task<Invoice> CreateInTransactionAsync(BillRequest request, int? completingShopOrderId = null)
+    {
+        var tenantId = db.CurrentTenantId ?? throw new UnauthorizedAccessException();
         if (request.RequestId == Guid.Empty) throw new BusinessException("Reload the billing screen and try again.");
         if (request.Items.Count == 0) throw new BusinessException("Add at least one item.");
 
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await db.LockAsync($"billing:{tenantId}");
         var existing = await db.Invoices.SingleOrDefaultAsync(i => i.RequestId == request.RequestId);
         if (existing is not null) return existing;
 
@@ -76,11 +84,12 @@ public class BillingService(AppDbContext db, SalonClock clock)
         if (advance > 0) invoice.Payments.Add(new Payment { Mode = PaymentMode.Online, Amount = advance, Reference = "Booking advance" });
         db.Invoices.Add(invoice);
 
+        var held = ShopReservations.ActiveLines(db, request.BranchId, clock.UtcNow, completingShopOrderId);
         foreach (var sold in lines.Where(l => l.Kind == ItemKind.Product).GroupBy(l => l.ItemId))
         {
             var quantity = sold.Sum(l => l.Quantity);
-            // Conditional update: it cannot take stock below zero even against a concurrent sale.
-            var updated = await db.Stocks.Where(s => s.BranchId == request.BranchId && s.ProductId == sold.Key && s.Quantity >= quantity)
+            var reserved = await held.Where(line => line.ProductId == sold.Key).SumAsync(line => line.Quantity);
+            var updated = await db.Stocks.Where(s => s.BranchId == request.BranchId && s.ProductId == sold.Key && s.Quantity >= quantity + reserved)
                 .ExecuteUpdateAsync(u => u.SetProperty(s => s.Quantity, s => s.Quantity - quantity));
             if (updated == 0) throw new BusinessException($"Not enough stock of {sold.First().Description}.");
             db.StockMovements.Add(new StockMovement { BranchId = request.BranchId, ProductId = sold.Key, Type = StockMovementType.Sale, Quantity = -quantity, Reference = invoice.Number });
@@ -133,7 +142,6 @@ public class BillingService(AppDbContext db, SalonClock clock)
 
         db.Audit("Invoice created", $"{invoice.Number} {invoice.Total:0.00}");
         await db.SaveChangesAsync();
-        await tx.CommitAsync();
         return invoice;
     }
 
@@ -164,7 +172,8 @@ public class BillingService(AppDbContext db, SalonClock clock)
                 if (!left.TryGetValue(group.Key, out var stock))
                 {
                     var row = await db.Stocks.AsNoTracking().SingleOrDefaultAsync(s => s.BranchId == branchId && s.ProductId == group.Key);
-                    stock = (row?.Id, row?.Quantity ?? 0);
+                    var reserved = await ShopReservations.ReservedAsync(db, branchId, group.Key, clock.UtcNow);
+                    stock = (row?.Id, Math.Max(0, (row?.Quantity ?? 0) - reserved));
                 }
                 var used = Math.Min(needed, stock.Quantity);
                 // Safe under the billing lock: every stock writer takes it.
@@ -502,6 +511,8 @@ public class BillingService(AppDbContext db, SalonClock clock)
         var stock = await db.Stocks.SingleOrDefaultAsync(s => s.BranchId == branchId && s.ProductId == productId);
         if (stock is null) db.Stocks.Add(stock = new BranchStock { BranchId = branchId, ProductId = productId });
         if (stock.Quantity + change < 0) throw new BusinessException("Stock cannot go below zero.");
+        if (change < 0 && stock.Quantity + change < await ShopReservations.ReservedAsync(db, branchId, productId, clock.UtcNow))
+            throw new BusinessException("Cancel or fulfil the open shop orders before reducing this stock.");
         stock.Quantity += change;
         db.StockMovements.Add(new StockMovement { BranchId = branchId, ProductId = productId, Type = StockMovementType.Adjustment, Quantity = change, Reference = reason?.Trim() });
         db.Audit("Stock adjusted", $"Product {productId} branch {branchId}: {change}");

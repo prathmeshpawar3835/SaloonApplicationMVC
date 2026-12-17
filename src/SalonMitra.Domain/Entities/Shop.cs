@@ -29,6 +29,9 @@ public class HairStyle : BaseEntity, ITenantOwned
     public string Name { get; set; } = "";
     public string? Description { get; set; }
     public string Gender { get; set; } = "Unisex";
+    public string? Category { get; set; }
+    public string? HairLength { get; set; }
+    public string? HairColor { get; set; }
     public int? ServiceId { get; set; }
     public bool IsPopular { get; set; }
     public bool IsTrending { get; set; }
@@ -46,7 +49,7 @@ public class ProductBranch : BaseEntity, IBranchOwned
 
 public enum ShopOrderStatus { Placed, Confirmed, Ready, Completed, Cancelled }
 
-/// <summary>An order placed on the customer site, collected and paid at the branch. Stock moves only when staff bill it.</summary>
+/// <summary>An order placed online for collection and payment at the branch.</summary>
 public class ShopOrder : BaseEntity, IBranchOwned
 {
     public int TenantId { get; set; }
@@ -62,6 +65,7 @@ public class ShopOrder : BaseEntity, IBranchOwned
     /// <summary>Stops one checkout being turned into two orders by a double click or a reload.</summary>
     public Guid RequestId { get; set; }
     public int? InvoiceId { get; set; }
+    public DateTime? ReservedUntilUtc { get; set; }
     public string? StatusNote { get; set; }
     public List<ShopOrderLine> Lines { get; set; } = [];
 }
@@ -76,4 +80,18 @@ public class ShopOrderLine : BaseEntity, ITenantOwned
     public decimal UnitPrice { get; set; }
     public decimal GstPercent { get; set; }
     public decimal Total { get; set; }
+}
+
+public class SavedProduct : BaseEntity, ITenantOwned
+{
+    public int TenantId { get; set; }
+    public int CustomerId { get; set; }
+    public int ProductId { get; set; }
+}
+
+public class SavedStylist : BaseEntity, ITenantOwned
+{
+    public int TenantId { get; set; }
+    public int CustomerId { get; set; }
+    public int EmployeeId { get; set; }
 }

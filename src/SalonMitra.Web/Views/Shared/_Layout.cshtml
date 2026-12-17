@@ -58,6 +58,10 @@
         else { nav.Add(("", "Help", "Help", "Support", "help")); }
     }
     var here = $"{ViewContext.RouteData.Values["area"]}/{ViewContext.RouteData.Values["controller"]}/{ViewContext.RouteData.Values["action"]}";
+    var staffMobile = !owner && User.IsInRole(Roles.Employee);
+    var mobileNav = staffMobile
+        ? nav.Where(n => n.Area == "Employee" && n.Controller == "Dashboard").Take(4)
+        : nav.Take(4);
     var subscription = Context.Items["subscription"] as SubscriptionStatusInfo;
     string Group(string controller) => !owner ? "" : controller switch
     {
@@ -84,7 +88,12 @@
         <aside class="sidebar" id="sidebar" aria-label="Main menu">
             <button type="button" class="icon-btn drawer-close" data-toggle="sidebar" aria-label="Close menu" aria-controls="sidebar"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#x"></use></svg></button>
             <div class="brand">@if (theme.LogoFileId is int logo) { <img class="logo" src="/files/@logo" alt="" /> } else { <span class="logo"><svg class="icon"><use href="/icons/ui.svg#scissors"></use></svg></span> }<span><strong>@theme.BrandName</strong><small>Style. Manage. Grow.</small></span></div>
-            <nav aria-label="Main navigation">
+            <div class="sidebar-filter" data-menu-filter hidden>
+                <label class="visually-hidden" for="menu-filter">Find a page</label>
+                <input id="menu-filter" type="search" class="form-control form-control-sm" placeholder="Find a page" aria-controls="main-navigation" autocomplete="off" />
+                <p class="sidebar-filter-empty" role="status" hidden>No pages match your search.</p>
+            </div>
+            <nav id="main-navigation" aria-label="Main navigation">
                 @foreach (var group in nav.GroupBy(n => Group(n.Controller)))
                 {
                     var links = group.ToList();
@@ -150,7 +159,7 @@
     @if (signedIn)
     {
         <nav class="bottom-nav" aria-label="Quick links">
-            @foreach (var n in nav.Take(4))
+            @foreach (var n in mobileNav)
             {
                 <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" aria-current="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "page" : null)" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
             }

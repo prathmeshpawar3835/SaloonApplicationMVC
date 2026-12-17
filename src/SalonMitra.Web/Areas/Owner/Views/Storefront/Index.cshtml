@@ -64,7 +64,7 @@ else if (Model.Tab == "styles")
     @foreach (var s in Model.Styles)
     {
         <details class="panel"><summary class="d-flex flex-wrap gap-2 align-items-center"><b>@s.Name</b><span class="text-muted small">@s.Gender</span>@if (s.IsPopular) { <span class="pill">Popular</span> }@if (s.IsTrending) { <span class="pill warn">Trending</span> }@if (!s.IsActive) { <span class="pill bad">Hidden</span> }</summary>
-            <partial name="_StyleForm" model="@((new StyleInput { Id = s.Id, Name = s.Name, Description = s.Description, Gender = s.Gender, ServiceId = s.ServiceId, IsPopular = s.IsPopular, IsTrending = s.IsTrending, IsActive = s.IsActive, SortOrder = s.SortOrder }, Model.Services))" />
+            <partial name="_StyleForm" model="@((new StyleInput { Id = s.Id, Name = s.Name, Description = s.Description, Gender = s.Gender, Category = s.Category, HairLength = s.HairLength, HairColor = s.HairColor, ServiceId = s.ServiceId, IsPopular = s.IsPopular, IsTrending = s.IsTrending, IsActive = s.IsActive, SortOrder = s.SortOrder }, Model.Services))" />
             <div class="mt-3"><partial name="_Images" model="@(("style", s.Id, (IEnumerable<ItemImage>)Model.Images))" /></div>
             <form asp-action="DeleteStyle" method="post" class="mt-2"><input type="hidden" name="id" value="@s.Id" /><button class="btn btn-sm btn-outline-danger" data-confirm="Delete this hairstyle and its pictures?">Delete style</button></form></details>
     }

@@ -23,6 +23,7 @@
     <button class="btn btn-outline-secondary text-nowrap">Switch branch</button>
 </form>
 <form asp-action="Create" method="post" id="pos" data-preview="@Url.Action("Preview")" data-resume="@(resume is null ? "" : System.Text.Json.JsonSerializer.Serialize(resume))" data-symbol="@Prefs.Symbol">
+    <div class="alert alert-warning" data-pos-offline role="status" hidden>Connection lost. Keep this tab open and reconnect before saving the bill.</div>
     <input type="hidden" name="HeldId" value="@ViewBag.HeldId" />
     <input type="hidden" name="RequestId" value="@Model.RequestId" />
     <input type="hidden" name="BranchId" value="@Model.BranchId" />
@@ -31,7 +32,7 @@
         <div>
             <div class="panel">
                 <div class="d-flex gap-2 mb-2">
-                    <input type="text" id="barcode" class="form-control" placeholder="Barcode, then Enter" aria-label="Barcode" autocomplete="off" />
+                    <input type="text" id="barcode" class="form-control" placeholder="Barcode, then Enter" aria-label="Barcode" aria-keyshortcuts="Alt+Shift+B" autocomplete="off" />
                     <button type="button" class="btn btn-outline-secondary text-nowrap" id="scanOpen">Scan</button>
                 </div>
                 <div id="scanBox" class="scanbox mb-2" hidden>
@@ -76,7 +77,7 @@
                 index++;
             }
             <p class="small text-muted mb-2">Anything left unpaid stays on the customer's account as credit.</p>
-            <button class="btn btn-primary w-100">Save bill</button>
+            <button class="btn btn-primary w-100" data-save-bill>Save bill</button>
             <div class="d-flex gap-2 mt-2"><input name="label" class="form-control" placeholder="Name for held bill" maxlength="60" /><button class="btn btn-outline-secondary text-nowrap" asp-action="Hold" formnovalidate data-hold>Hold bill</button></div>
         </div>
     </div>

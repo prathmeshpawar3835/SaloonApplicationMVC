@@ -36,12 +36,34 @@ body.app main > *, body.portal-site main > * { animation: rise var(--t-slow) var
 .sidebar nav a.active .icon { color: var(--brand); }
 .sidebar nav details summary { color: color-mix(in srgb, #fff 45%, transparent); font-weight: 600; }
 .sidebar nav details > :not(summary) { animation: fade var(--t) var(--ease); }
+.sidebar-filter { padding: .35rem .8rem .65rem; }
+.sidebar-filter .form-control { color: #fff; background-color: rgb(255 255 255 / .08); border-color: rgb(255 255 255 / .24); }
+.sidebar-filter .form-control::placeholder { color: #e0e2ea; }
+.sidebar-filter-empty { margin: .65rem 0 0; font-size: .85rem; }
+.sidebar [hidden] { display: none !important; }
+@media (min-width: 992px) { .side-collapsed .sidebar-filter { display: none; } }
 .skip-main { position: fixed; top: .75rem; left: .75rem; z-index: 100; padding: .7rem 1rem; border-radius: var(--radius); background: var(--surface); color: var(--ink); transform: translateY(-200%); }
 .skip-main:focus { transform: none; }
 .drawer-close { display: none; }
 .directory-search { margin-bottom: 1.25rem; }
+#directory-nearby[hidden] { display: none !important; }
 .directory-card { display: flex; flex-direction: column; align-items: flex-start; }
 .directory-card .btn { margin-top: auto; }
+.booking-summary { margin: .75rem 0; padding: .9rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.booking-summary li { padding-block: .15rem; }
+.dashboard-widgets { align-items: start; }
+.dashboard-widgets summary { cursor: pointer; font-size: 1.02rem; font-weight: 700; }
+.dashboard-widgets details[open] > summary { margin-bottom: .75rem; }
+.setup-qr { width: min(100%, 11rem); margin-bottom: .75rem; }
+.setup-qr svg { display: block; width: 100%; height: auto; }
+.calendar-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; }
+.calendar-day { min-height: 5rem; padding: .5rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface-2); overflow-wrap: anywhere; }
+.calendar-day.is-drop-target { border-color: var(--brand); outline: 1px dashed var(--brand); }
+.calendar-entry { display: grid; gap: .1rem; margin-bottom: .35rem; padding: .4rem; border-radius: .4rem; background: var(--surface); }
+.calendar-entry[draggable="true"] { cursor: grab; }
+@media (max-width: 767.98px) {
+  .calendar-week { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+}
 .pwa-update:not([hidden]) { position: fixed; inset: auto 1rem calc(5rem + env(safe-area-inset-bottom)) auto; z-index: 65; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg); }
 @media (max-width: 991.98px) {
   .sidebar .drawer-close { display: inline-grid; margin: .65rem .65rem 0 auto; flex-shrink: 0; border-color: currentColor; color: inherit; }
@@ -233,6 +255,23 @@ dialog::backdrop { background: rgba(20, 12, 40, .5); backdrop-filter: blur(3px);
 .crop-dialog { width: min(560px, 94vw); }
 .crop-dialog canvas { width: 100%; border-radius: 14px; background: var(--tint); touch-action: none; cursor: grab; display: block; }
 .btn.is-busy { position: relative; }
+
+.stylist-links { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ai-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-preview { display: block; width: min(100%, 440px); height: auto; border-radius: var(--radius); }
+.stylist-hero { display: flex; align-items: center; gap: clamp(1rem, 4vw, 2rem); overflow-wrap: anywhere; }
+.stylist-portrait { width: clamp(72px, 23vw, 120px); height: auto; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); }
+.stylist-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 135px), 1fr)); gap: .75rem; }
+.stylist-gallery img { display: block; width: 100%; height: auto; border-radius: calc(var(--radius) * .7); }
+.stylist-gallery a { display: block; border-radius: calc(var(--radius) * .7); }
+.portal-nav { display: flex; justify-content: center; gap: .35rem; background: var(--surface); border-block-end: 1px solid var(--line); }
+.portal-nav a { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .45rem .8rem; color: var(--muted); text-decoration: none; }
+.portal-nav a:hover, .portal-nav [aria-current] { color: var(--ink); background: var(--tint); }
+@media (max-width: 767px) {
+  .portal-nav { position: fixed; inset: auto 0 0; z-index: 25; justify-content: space-around; gap: 0; border-block-start: 1px solid var(--line); border-block-end: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .portal-nav a { flex: 1; flex-direction: column; gap: .2rem; min-width: 0; padding: .35rem .15rem; font-size: .75rem; overflow-wrap: anywhere; }
+  .portal-main { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+}
 
 /* The profile menu must never push the page sideways on a phone. */
 @media (max-width: 575px) {

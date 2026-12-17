@@ -1,0 +1,9 @@
+@model string
+@{ ViewData["Title"] = "Verify your email"; }
+<section class="panel">
+    <h1 class="h3">Verify your email</h1>
+    <form method="post" asp-action="ConfirmEmailVerification">
+        <input type="hidden" name="token" value="@Model" />
+        <button type="submit" class="btn btn-primary">Verify email</button>
+    </form>
+</section>

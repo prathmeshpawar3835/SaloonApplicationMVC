@@ -12,3 +12,4 @@
     <div class="text-end">CGST @(Prefs.Symbol)@Model.Cgst.ToString("N2") · SGST @(Prefs.Symbol)@Model.Sgst.ToString("N2")<br /><strong>Total @(Prefs.Symbol)@Model.Total.ToString("N2")</strong><br />Paid @(Prefs.Symbol)@Model.Paid.ToString("N2")</div>
 </div>
 <button type="button" class="btn btn-outline-secondary no-print" data-print>Print</button>
+<a class="btn btn-outline-secondary no-print" asp-action="Invoice" asp-route-id="@Model.Id" asp-route-format="pdf" download>Download invoice</a>

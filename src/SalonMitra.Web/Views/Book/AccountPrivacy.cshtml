@@ -1,0 +1,78 @@
+@using SalonMitra.Web.Controllers
+@inject SalonClock Clock
+@model AccountPrivacyScreen
+@{ ViewData["Title"] = "Account security and privacy"; var customer = Model.Customer; }
+<h1 class="h3">Account security and privacy</h1>
+<p><a class="btn btn-outline-primary" asp-action="FavouriteStylists">Favourite stylists</a></p>
+@if (ViewBag.CanUseAiWhatsApp is true || customer.AiWhatsAppOptIn)
+{
+    <section class="panel">
+        <h2>WhatsApp booking assistant</h2>
+        <p>When enabled, booking messages you send to this salon are processed by OpenAI. Review and confirm appointment requests in SalonMitra.</p>
+        <form method="post" asp-action="SaveAiWhatsAppConsent">
+            <button name="consent" value="@(!customer.AiWhatsAppOptIn ? "true" : "false")" class="btn btn-outline-primary">@(customer.AiWhatsAppOptIn ? "Turn off WhatsApp booking assistant" : "Allow WhatsApp booking assistant")</button>
+        </form>
+    </section>
+}
+@if (!string.IsNullOrWhiteSpace(customer.Email))
+{
+    <section class="panel">
+        <h2>Email verification</h2>
+        <p>@customer.Email <span class="pill">@(customer.Email == customer.VerifiedEmail ? "Verified" : "Unverified")</span></p>
+        @if (customer.Email != customer.VerifiedEmail && ViewBag.CanVerifyEmail is true)
+        {
+            <form method="post" asp-action="SendEmailVerification"><button type="submit" class="btn btn-outline-secondary">Send verification email</button></form>
+        }
+    </section>
+}
+<section class="panel">
+    <h2>Notification preferences</h2>
+    <form method="post" asp-action="SaveContactPreferences">
+        <label class="d-block"><input type="checkbox" name="marketing" value="true" checked="@customer.MarketingOptIn" /> Send me offers and promotions</label>
+        <label class="d-block"><input type="checkbox" name="sms" value="true" checked="@(!customer.NoSms)" /> SMS</label>
+        <label class="d-block"><input type="checkbox" name="whatsapp" value="true" checked="@(!customer.NoWhatsApp)" /> WhatsApp</label>
+        <label class="d-block"><input type="checkbox" name="email" value="true" checked="@(!customer.NoEmail)" /> Email</label>
+        <button type="submit" class="btn btn-outline-secondary mt-2">Save preferences</button>
+    </form>
+</section>
+<section class="panel">
+    <h2>Signed-in devices</h2>
+    @if (Model.Sessions.Count == 0) { <p class="text-muted">Device details appear after your next sign-in.</p> }
+    @foreach (var session in Model.Sessions)
+    {
+        <div class="d-flex gap-2 align-items-center flex-wrap border-bottom py-2">
+            <div class="me-auto">
+                <strong>@session.Device</strong> @if (session.Key == Model.CurrentDevice) { <span class="pill">This device</span> }
+                <div class="text-muted small">@Clock.ToLocal(session.SignedInUtc).ToString(Prefs.DateTime)</div>
+            </div>
+            <form method="post" asp-action="RevokeDevice">
+                <input type="hidden" name="key" value="@session.Key" />
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Sign out</button>
+            </form>
+        </div>
+    }
+    <form method="post" asp-action="LogoutAll" data-confirm="Sign out on all devices?">
+        <button type="submit" class="btn btn-outline-secondary mt-2">Sign out on all devices</button>
+    </form>
+</section>
+<section class="panel">
+    <h2>Download your data</h2>
+    <p>Download your profile, bookings, orders and any verified invoices and memberships.</p>
+    <form method="post" asp-action="ExportAccount" data-download>
+        <button type="submit" class="btn btn-outline-secondary">Download account data</button>
+    </form>
+</section>
+<section class="panel">
+    <h2>Request account deletion</h2>
+    @if (customer.DeletionRequestedUtc is not null)
+    {
+        <p class="mb-0" role="status">Your deletion request is with the salon.</p>
+    }
+    else
+    {
+        <p>The salon will review your request and contact you about your account.</p>
+        <form method="post" asp-action="RequestDeletion" data-confirm="Send a deletion request to the salon?">
+            <button type="submit" class="btn btn-outline-danger">Request account deletion</button>
+        </form>
+    }
+</section>

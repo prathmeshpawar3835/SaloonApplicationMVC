@@ -1,6 +1,8 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using SalonMitra.Domain.Entities;
 using SalonMitra.Domain.Enums;
+using SkiaSharp;
 
 namespace SalonMitra.IntegrationTests;
 
@@ -35,6 +37,152 @@ public class WebTests(AppFixture app)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("probe-request", Assert.Single(response.Headers.GetValues("X-Correlation-ID")));
         Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Public_stylist_profiles_are_owner_published_and_keep_staff_details_private()
+    {
+        await using var platform = app.Db(new FakeTenant(null));
+        var tenant = await platform.Tenants.SingleAsync(t => t.Slug == "glow-studio");
+        await using var db = app.Db(new FakeTenant(tenant.Id));
+        var employee = await db.Employees.Where(e => e.IsActive).OrderBy(e => e.Id).FirstAsync();
+        using var anonymous = app.Browser();
+        using var customer = app.Browser();
+        using var owner = await app.SignInAsync("owner@glow.test", "Owner");
+        var profile = $"/book/{tenant.Slug}/stylists/{employee.Id}";
+        var favourites = $"/book/{tenant.Slug}/stylists/favourites";
+        var ownerProfile = $"/Owner/Team/Profile/{employee.Id}";
+        var uploadToken = await AppFixture.TokenAsync(owner, ownerProfile);
+        using var bitmap = new SKBitmap(32, 32);
+        bitmap.Erase(SKColors.Purple);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        using var upload = new MultipartFormDataContent();
+        upload.Add(new StringContent(uploadToken), "__RequestVerificationToken");
+        upload.Add(new StringContent("stylist"), "kind");
+        upload.Add(new ByteArrayContent(png.ToArray()), "photo", "stylist.png");
+        using var uploaded = await owner.PostAsync($"/Owner/Team/AddStylistImage/{employee.Id}", upload);
+        Assert.Equal(HttpStatusCode.Redirect, uploaded.StatusCode);
+        var imageId = await db.ItemImages.Where(i => i.Kind == "stylist" && i.ItemId == employee.Id).Select(i => i.Id).SingleAsync();
+        var portrait = $"/media/{imageId}";
+        async Task Publish(bool publish)
+        {
+            var token = await AppFixture.TokenAsync(owner, ownerProfile);
+            using var response = await owner.PostAsync($"/Owner/Team/SaveStylist/{employee.Id}", AppFixture.Form(
+                ("__RequestVerificationToken", token), ("Publish", publish.ToString()), ("DisplayName", "Public Styling Name"),
+                ("Specializations", "Curly hair"), ("ExperienceYears", "5")));
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Contains("/Owner/Team/Profile", response.Headers.Location?.ToString() ?? "");
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(profile)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(portrait)).StatusCode);
+        try
+        {
+            await Publish(true);
+            var html = await anonymous.GetStringAsync(profile);
+            Assert.Contains("Public Styling Name", html);
+            Assert.Contains("Curly hair", html);
+            Assert.Contains("Book this stylist", html);
+            Assert.DoesNotContain("Emergency contact", html);
+            Assert.DoesNotContain("Salary", html);
+            using var publicImage = await anonymous.GetAsync(portrait);
+            Assert.Equal(HttpStatusCode.OK, publicImage.StatusCode);
+            Assert.True(publicImage.Headers.CacheControl?.NoStore);
+
+            var registrationToken = await AppFixture.TokenAsync(customer, $"/book/{tenant.Slug}/login");
+            using var registered = await customer.PostAsync($"/book/{tenant.Slug}/register", AppFixture.Form(
+                ("__RequestVerificationToken", registrationToken), ("name", "Stylist Customer"), ("mobile", "9000044181"), ("password", app.Password)));
+            Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);
+            var saveToken = await AppFixture.TokenAsync(customer, profile);
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                using var saved = await customer.PostAsync(profile + "/favourite", AppFixture.Form(("__RequestVerificationToken", saveToken), ("save", "true")));
+                Assert.Equal(favourites, saved.Headers.Location?.OriginalString);
+            }
+            Assert.Equal(1, await db.SavedStylists.CountAsync(row => row.EmployeeId == employee.Id));
+            Assert.Contains("Public Styling Name", await customer.GetStringAsync(favourites));
+            Assert.Equal(HttpStatusCode.Redirect, (await anonymous.GetAsync(favourites)).StatusCode);
+        }
+        finally
+        {
+            await Publish(false);
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(profile)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(portrait)).StatusCode);
+        Assert.Contains("Stylist unavailable", await customer.GetStringAsync(favourites));
+        var removeToken = await AppFixture.TokenAsync(customer, favourites);
+        using var removed = await customer.PostAsync(profile + "/favourite", AppFixture.Form(("__RequestVerificationToken", removeToken), ("save", "false")));
+        Assert.Equal(favourites, removed.Headers.Location?.OriginalString);
+        Assert.False(await db.SavedStylists.AnyAsync(row => row.EmployeeId == employee.Id));
+    }
+
+    [Fact]
+    public async Task Directory_comparison_only_shows_salons_with_public_booking_and_directory_visibility()
+    {
+        const string first = "compare-listed-first";
+        const string second = "compare-listed-second";
+        const string hidden = "compare-hidden";
+        await using var db = app.Db(new FakeTenant(null));
+        db.Tenants.AddRange(
+            new Tenant { Name = "Comparison First", Slug = first, Code = "CMPFIRST", ListInDirectory = true, OnlineBookingEnabled = true },
+            new Tenant { Name = "Comparison Second", Slug = second, Code = "CMPSECOND", ListInDirectory = true, OnlineBookingEnabled = true },
+            new Tenant { Name = "Comparison Hidden", Slug = hidden, Code = "CMPHIDDEN", ListInDirectory = false, OnlineBookingEnabled = true });
+        await db.SaveChangesAsync();
+
+        using var client = app.Browser();
+        var url = $"/discover/compare?salon={first}&salon=";
+        var comparison = await client.GetStringAsync(url + second);
+        Assert.Contains("Comparison First", comparison);
+        Assert.Contains("Comparison Second", comparison);
+        using var unavailable = await client.GetAsync(url + hidden);
+        Assert.Equal(HttpStatusCode.Redirect, unavailable.StatusCode);
+        Assert.DoesNotContain("Comparison Hidden", await unavailable.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Nearby_directory_price_filter_only_matches_prices_inside_the_radius()
+    {
+        const string slug = "compare-radius-salon";
+        await using var db = app.Db(new FakeTenant(null));
+        var tenant = new Tenant { Name = "Radius Salon", Slug = slug, Code = "CMPRADIUS", ListInDirectory = true, OnlineBookingEnabled = true };
+        db.Tenants.Add(tenant);
+        await db.SaveChangesAsync();
+        var local = new Branch { TenantId = tenant.Id, Name = "Local", Latitude = 19, Longitude = 73 };
+        var distant = new Branch { TenantId = tenant.Id, Name = "Distant", Latitude = 22, Longitude = 73 };
+        var service = new SalonService { TenantId = tenant.Id, Name = "Haircut", Category = "Hair", Price = 500, DurationMinutes = 30 };
+        db.AddRange(local, distant, service);
+        await db.SaveChangesAsync();
+        db.ServiceBranches.Add(new ServiceBranch { TenantId = tenant.Id, BranchId = distant.Id, ServiceId = service.Id, Price = 100 });
+        await db.SaveChangesAsync();
+
+        using var client = app.Browser();
+        var token = await AppFixture.TokenAsync(client, "/discover");
+        async Task<string> Nearby(string maximum)
+        {
+            using var response = await client.PostAsync("/discover/nearby", AppFixture.Form(
+                ("__RequestVerificationToken", token), ("latitude", "19"), ("longitude", "73"), ("radius", "5"), ("maxPrice", maximum)));
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsStringAsync();
+        }
+        Assert.DoesNotContain($"/book/{slug}", await Nearby("150"));
+        Assert.Contains($"/book/{slug}", await Nearby("500"));
+    }
+
+    [Fact]
+    public async Task Not_found_responses_preserve_the_requested_browser_or_machine_format()
+    {
+        using var client = app.Browser();
+        using var browserRequest = new HttpRequestMessage(HttpMethod.Get, "/discover/nonexistent-page");
+        browserRequest.Headers.Accept.ParseAdd("text/html");
+        using var browserResponse = await client.SendAsync(browserRequest);
+        Assert.Equal(HttpStatusCode.NotFound, browserResponse.StatusCode);
+        Assert.Equal("text/html", browserResponse.Content.Headers.ContentType?.MediaType);
+
+        using var machineRequest = new HttpRequestMessage(HttpMethod.Get, "/discover/nonexistent-page");
+        machineRequest.Headers.Accept.ParseAdd("application/json");
+        using var machineResponse = await client.SendAsync(machineRequest);
+        Assert.Equal(HttpStatusCode.NotFound, machineResponse.StatusCode);
+        Assert.NotEqual("text/html", machineResponse.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]

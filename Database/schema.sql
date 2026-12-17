@@ -3083,6 +3083,453 @@ BEGIN
     VALUES (N'20261215180927_ShopStorefront', N'9.0.11');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217053957_ShopStockReservations'
+)
+BEGIN
+    ALTER TABLE [ShopOrders] ADD [ReservedUntilUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217053957_ShopStockReservations'
+)
+BEGIN
+    CREATE INDEX [IX_ShopOrders_ReservedUntilUtc] ON [ShopOrders] ([ReservedUntilUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217053957_ShopStockReservations'
+)
+BEGIN
+    CREATE INDEX [IX_ShopOrders_TenantId_BranchId_ReservedUntilUtc_Status] ON [ShopOrders] ([TenantId], [BranchId], [ReservedUntilUtc], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217053957_ShopStockReservations'
+)
+BEGIN
+    CREATE INDEX [IX_Appointments_TenantId_CreatedDate] ON [Appointments] ([TenantId], [CreatedDate]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217053957_ShopStockReservations'
+)
+BEGIN
+    CREATE INDEX [IX_Appointments_TenantId_CustomerId_StartUtc] ON [Appointments] ([TenantId], [CustomerId], [StartUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217053957_ShopStockReservations'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217053957_ShopStockReservations', N'9.0.11');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217054740_CustomerPortalPrivacy'
+)
+BEGIN
+    ALTER TABLE [Customers] ADD [DeletionRequestedUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217054740_CustomerPortalPrivacy'
+)
+BEGIN
+    ALTER TABLE [Customers] ADD [PortalSessionStamp] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217054740_CustomerPortalPrivacy'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217054740_CustomerPortalPrivacy', N'9.0.11');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    ALTER TABLE [Shifts] ADD [BreakStartsAt] time NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    ALTER TABLE [Messages] ADD [CustomerId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    ALTER TABLE [Messages] ADD [RequiresMarketingConsent] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    ALTER TABLE [Customers] ADD [EmailVerificationSentUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    ALTER TABLE [Customers] ADD [VerifiedEmail] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    CREATE TABLE [SavedProducts] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [CustomerId] int NOT NULL,
+        [ProductId] int NOT NULL,
+        [CreatedDate] datetime2 NOT NULL,
+        [CreatedBy] nvarchar(max) NULL,
+        [ModifiedDate] datetime2 NULL,
+        [ModifiedBy] nvarchar(max) NULL,
+        CONSTRAINT [PK_SavedProducts] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SavedProducts_Customers_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [Customers] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_SavedProducts_Products_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [Products] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    CREATE INDEX [IX_SavedProducts_CustomerId] ON [SavedProducts] ([CustomerId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    CREATE INDEX [IX_SavedProducts_ProductId] ON [SavedProducts] ([ProductId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SavedProducts_TenantId_CustomerId_ProductId] ON [SavedProducts] ([TenantId], [CustomerId], [ProductId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217060139_CustomerEngagementAndShiftBreaks'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217060139_CustomerEngagementAndShiftBreaks', N'9.0.11');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217061050_HairstyleCatalogFilters'
+)
+BEGIN
+    ALTER TABLE [HairStyles] ADD [Category] nvarchar(60) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217061050_HairstyleCatalogFilters'
+)
+BEGIN
+    ALTER TABLE [HairStyles] ADD [HairColor] nvarchar(60) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217061050_HairstyleCatalogFilters'
+)
+BEGIN
+    ALTER TABLE [HairStyles] ADD [HairLength] nvarchar(20) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217061050_HairstyleCatalogFilters'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217061050_HairstyleCatalogFilters', N'9.0.11');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217063001_CustomerSessionTracking'
+)
+BEGIN
+    CREATE TABLE [CustomerSessions] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [CustomerId] int NOT NULL,
+        [Key] uniqueidentifier NOT NULL,
+        [SecurityStamp] nvarchar(32) NOT NULL,
+        [Device] nvarchar(100) NOT NULL,
+        [SignedInUtc] datetime2 NOT NULL,
+        [ExpiresUtc] datetime2 NOT NULL,
+        [RevokedUtc] datetime2 NULL,
+        [CreatedDate] datetime2 NOT NULL,
+        [CreatedBy] nvarchar(max) NULL,
+        [ModifiedDate] datetime2 NULL,
+        [ModifiedBy] nvarchar(max) NULL,
+        CONSTRAINT [PK_CustomerSessions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_CustomerSessions_Customers_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [Customers] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217063001_CustomerSessionTracking'
+)
+BEGIN
+    CREATE INDEX [IX_CustomerSessions_CustomerId] ON [CustomerSessions] ([CustomerId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217063001_CustomerSessionTracking'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_CustomerSessions_Key] ON [CustomerSessions] ([Key]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217063001_CustomerSessionTracking'
+)
+BEGIN
+    CREATE INDEX [IX_CustomerSessions_TenantId_CustomerId_ExpiresUtc] ON [CustomerSessions] ([TenantId], [CustomerId], [ExpiresUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217063001_CustomerSessionTracking'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217063001_CustomerSessionTracking', N'9.0.11');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217065626_PublicStylistProfiles'
+)
+BEGIN
+    ALTER TABLE [Employees] ADD [PublishStylistProfile] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217065626_PublicStylistProfiles'
+)
+BEGIN
+    ALTER TABLE [Employees] ADD [StylistDisplayName] nvarchar(100) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217065626_PublicStylistProfiles'
+)
+BEGIN
+    ALTER TABLE [Employees] ADD [StylistExperienceYears] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217065626_PublicStylistProfiles'
+)
+BEGIN
+    ALTER TABLE [Employees] ADD [StylistSpecializations] nvarchar(300) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217065626_PublicStylistProfiles'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217065626_PublicStylistProfiles', N'9.0.11');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217070941_CustomerFavouriteStylists'
+)
+BEGIN
+    CREATE TABLE [SavedStylists] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [CustomerId] int NOT NULL,
+        [EmployeeId] int NOT NULL,
+        [CreatedDate] datetime2 NOT NULL,
+        [CreatedBy] nvarchar(max) NULL,
+        [ModifiedDate] datetime2 NULL,
+        [ModifiedBy] nvarchar(max) NULL,
+        CONSTRAINT [PK_SavedStylists] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SavedStylists_Customers_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [Customers] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_SavedStylists_Employees_EmployeeId] FOREIGN KEY ([EmployeeId]) REFERENCES [Employees] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217070941_CustomerFavouriteStylists'
+)
+BEGIN
+    CREATE INDEX [IX_SavedStylists_CustomerId] ON [SavedStylists] ([CustomerId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217070941_CustomerFavouriteStylists'
+)
+BEGIN
+    CREATE INDEX [IX_SavedStylists_EmployeeId] ON [SavedStylists] ([EmployeeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217070941_CustomerFavouriteStylists'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SavedStylists_TenantId_CustomerId_EmployeeId] ON [SavedStylists] ([TenantId], [CustomerId], [EmployeeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217070941_CustomerFavouriteStylists'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217070941_CustomerFavouriteStylists', N'9.0.11');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217073334_SalonAiAndWhatsAppBooking'
+)
+BEGIN
+    ALTER TABLE [Customers] ADD [AiWhatsAppOptIn] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217073334_SalonAiAndWhatsAppBooking'
+)
+BEGIN
+    CREATE TABLE [AiUsages] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [CustomerId] int NULL,
+        [DayUtc] date NOT NULL,
+        [IsImage] bit NOT NULL,
+        [CreatedDate] datetime2 NOT NULL,
+        [CreatedBy] nvarchar(max) NULL,
+        [ModifiedDate] datetime2 NULL,
+        [ModifiedBy] nvarchar(max) NULL,
+        CONSTRAINT [PK_AiUsages] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217073334_SalonAiAndWhatsAppBooking'
+)
+BEGIN
+    CREATE TABLE [AiWhatsAppMessages] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [CustomerId] int NOT NULL,
+        [MessageKey] nvarchar(64) NOT NULL,
+        [ProtectedPayload] nvarchar(max) NULL,
+        [ExpiresUtc] datetime2 NOT NULL,
+        [CreatedDate] datetime2 NOT NULL,
+        [CreatedBy] nvarchar(max) NULL,
+        [ModifiedDate] datetime2 NULL,
+        [ModifiedBy] nvarchar(max) NULL,
+        CONSTRAINT [PK_AiWhatsAppMessages] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217073334_SalonAiAndWhatsAppBooking'
+)
+BEGIN
+    CREATE INDEX [IX_AiUsages_DayUtc_IsImage_TenantId_CustomerId] ON [AiUsages] ([DayUtc], [IsImage], [TenantId], [CustomerId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217073334_SalonAiAndWhatsAppBooking'
+)
+BEGIN
+    CREATE INDEX [IX_AiWhatsAppMessages_ExpiresUtc] ON [AiWhatsAppMessages] ([ExpiresUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217073334_SalonAiAndWhatsAppBooking'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_AiWhatsAppMessages_MessageKey] ON [AiWhatsAppMessages] ([MessageKey]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217073334_SalonAiAndWhatsAppBooking'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217073334_SalonAiAndWhatsAppBooking', N'9.0.11');
+END;
+
 COMMIT;
 GO
 

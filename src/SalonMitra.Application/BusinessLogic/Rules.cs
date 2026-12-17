@@ -15,7 +15,8 @@ public static class Features
     public const string Marketing = "Marketing";
     public const string Payroll = "Payroll";
     public const string Reports = "Reports";
-    public static readonly string[] All = [Appointments, Billing, Inventory, Staff, Customers, Branding, OnlineBooking, Memberships, Marketing, Payroll, Reports];
+    public const string Ai = "Ai";
+    public static readonly string[] All = [Appointments, Billing, Inventory, Staff, Customers, Branding, OnlineBooking, Memberships, Marketing, Payroll, Reports, Ai];
 }
 
 public static class SubscriptionRules

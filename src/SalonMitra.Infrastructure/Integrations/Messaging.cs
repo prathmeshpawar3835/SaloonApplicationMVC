@@ -46,12 +46,16 @@ public class MessageSender(IConfiguration config, IHttpClientFactory http, Micro
         {
             if (channel == MessageChannel.Email)
             {
+                if (Get("Email:From") is not { Length: > 0 } from || Get("Email:Host") is not { Length: > 0 } host)
+                    return new(false, true, "Email is not set up.");
                 var mail = new MimeMessage { Subject = subject ?? "SalonMitra", Body = new TextPart("plain") { Text = body } };
-                mail.From.Add(MailboxAddress.Parse(Get("Email:From")));
+                mail.From.Add(MailboxAddress.Parse(from));
                 mail.To.Add(MailboxAddress.Parse(to));
                 using var smtp = new SmtpClient();
-                await smtp.ConnectAsync(Get("Email:Host"), int.TryParse(Get("Email:Port"), out var port) ? port : 587, MailKit.Security.SecureSocketOptions.StartTlsWhenAvailable, ct);
-                if (!string.IsNullOrEmpty(Get("Email:User"))) await smtp.AuthenticateAsync(Get("Email:User"), Get("Email:Password") ?? "", ct);
+                var port = int.TryParse(Get("Email:Port"), out var configuredPort) ? configuredPort : 587;
+                var tls = port == 465 ? MailKit.Security.SecureSocketOptions.SslOnConnect : MailKit.Security.SecureSocketOptions.StartTls;
+                await smtp.ConnectAsync(host, port, tls, ct);
+                if (Get("Email:User") is { Length: > 0 } user) await smtp.AuthenticateAsync(user, Get("Email:Password") ?? "", ct);
                 await smtp.SendAsync(new MailKit.SendRequest(mail), ct);
                 await smtp.DisconnectAsync(true, ct);
                 return new(true, false, null);

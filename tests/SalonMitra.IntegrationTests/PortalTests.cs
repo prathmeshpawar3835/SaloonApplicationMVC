@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using SalonMitra.Domain.Entities;
 
 namespace SalonMitra.IntegrationTests;
 
@@ -74,6 +76,54 @@ public class PortalTests(AppFixture app)
         var mine = await client.GetAsync("/book/glow-studio/mine");
         Assert.Equal(HttpStatusCode.Redirect, mine.StatusCode);
         Assert.Null((await db.Customers.IgnoreQueryFilters().SingleAsync(c => c.Mobile == "9000022222")).PasswordHash);
+    }
+
+    [Fact]
+    public async Task A_passwordless_customer_can_use_one_time_codes_export_data_and_revoke_every_device()
+    {
+        const string root = "/book/glow-studio";
+        await using var platform = app.Db(new FakeTenant(null));
+        var tenantId = await platform.Tenants.Where(t => t.Slug == "glow-studio").Select(t => t.Id).SingleAsync();
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var customer = new Customer { FullName = "Code Login", Mobile = "9000033333", PrivateNotes = "Owner-only note" };
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync();
+
+        async Task IssueCodeAsync(string code)
+        {
+            var row = await db.Customers.SingleAsync(c => c.Id == customer.Id);
+            row.OtpHash = new PasswordHasher<Customer>().HashPassword(row, code);
+            row.OtpExpiresUtc = app.Clock.UtcNow.AddMinutes(10);
+            row.OtpAttempts = 0;
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
+
+        using var first = Client();
+        using var second = Client();
+        using var outsider = Client();
+        await IssueCodeAsync("123456");
+        using var firstSignIn = await PostAsync(first, root + "/login", root + "/codelogin", ("mobile", customer.Mobile), ("code", "123456"));
+        Assert.Equal(HttpStatusCode.Redirect, firstSignIn.StatusCode);
+        using var reusedCode = await PostAsync(outsider, root + "/login", root + "/codelogin", ("mobile", customer.Mobile), ("code", "123456"));
+        Assert.Equal(HttpStatusCode.Redirect, (await outsider.GetAsync(root + "/account")).StatusCode);
+
+        await IssueCodeAsync("654321");
+        using var secondSignIn = await PostAsync(second, root + "/login", root + "/codelogin", ("mobile", customer.Mobile), ("code", "654321"));
+        Assert.Equal(HttpStatusCode.OK, (await second.GetAsync(root + "/account")).StatusCode);
+        using var export = await PostAsync(first, root + "/account", root + "/account/export");
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+        var json = await export.Content.ReadAsStringAsync();
+        Assert.Contains("Code Login", json);
+        Assert.DoesNotContain("Owner-only note", json);
+        Assert.DoesNotContain("OtpHash", json);
+
+        using var deletion = await PostAsync(first, root + "/account", root + "/account/deletion-request");
+        Assert.Equal(HttpStatusCode.Redirect, deletion.StatusCode);
+        Assert.NotNull(await db.Customers.Where(c => c.Id == customer.Id).Select(c => c.DeletionRequestedUtc).SingleAsync());
+        using var revoked = await PostAsync(first, root + "/account", root + "/account/logout-all");
+        Assert.Equal(HttpStatusCode.Redirect, revoked.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await second.GetAsync(root + "/account")).StatusCode);
     }
 
     [Fact]

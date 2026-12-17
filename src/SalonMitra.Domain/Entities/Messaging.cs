@@ -6,6 +6,8 @@ namespace SalonMitra.Domain.Entities;
 public class OutboxMessage : BaseEntity, ITenantOwned
 {
     public int TenantId { get; set; }
+    public int? CustomerId { get; set; }
+    public bool RequiresMarketingConsent { get; set; }
     public MessageChannel Channel { get; set; }
     public string Recipient { get; set; } = "";
     public string? Subject { get; set; }

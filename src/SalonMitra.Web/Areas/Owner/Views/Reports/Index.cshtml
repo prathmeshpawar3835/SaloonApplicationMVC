@@ -10,19 +10,21 @@
 <form method="get" class="panel no-print">
     <div class="filters">
         <div class="flex-grow-1" style="min-width:220px"><label class="form-label">Report</label><select name="key" class="form-select">
-            @foreach (var group in ReportService.All.GroupBy(r => r.Group)) { <optgroup label="@group.Key">@foreach (var r in group) { <option value="@r.Key" selected="@(r.Key == Model.Key)">@r.Title</option> }</optgroup> }</select></div>
+            @foreach (var group in ReportService.All.Where(r => !Model.BranchRestricted || !ReportService.RequiresSalonWideScope(r.Key)).GroupBy(r => r.Group)) { <optgroup label="@group.Key">@foreach (var r in group) { <option value="@r.Key" selected="@(r.Key == Model.Key)">@r.Title</option> }</optgroup> }</select></div>
         <div><label class="form-label">From</label><input type="date" name="from" class="form-control" value="@F(Model.From)" /></div>
         <div><label class="form-label">To</label><input type="date" name="to" class="form-control" value="@F(Model.To)" /></div>
-        <div style="min-width:170px"><label class="form-label">Branch</label><select name="branchId" class="form-select"><option value="">All branches</option>@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select></div>
+        <div style="min-width:170px"><label class="form-label">Branch</label><select name="branchId" class="form-select">@if (!Model.BranchRestricted) { <option value="">All branches</option> }@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select></div>
+        <div><label class="form-label" for="report-query">Search report rows</label><input id="report-query" name="q" class="form-control" type="search" value="@Model.Query" maxlength="100" /></div>
         <div><button class="btn btn-primary">Show report</button></div>
     </div>
     <div class="presets mt-2"><button type="button" data-range="today">Today</button><button type="button" data-range="week">Last 7 days</button><button type="button" data-range="month">This month</button><button type="button" data-range="last">Last month</button><button type="button" data-range="year">This year</button></div>
 </form>
 @if (Model.Report is { } report)
 {
-    const int size = 100;
+    const int size = ReportScreen.PageSize;
     var totals = report.Totals();
     var query = new Dictionary<string, string> { ["key"] = Model.Key!, ["from"] = F(Model.From), ["to"] = F(Model.To), ["branchId"] = Model.BranchId?.ToString() ?? "" };
+    if (!string.IsNullOrEmpty(Model.Query)) query["q"] = Model.Query;
     var money = report.Columns.Select((_, i) => totals[i] is not null).ToArray();
 
     // KPI cards: the footer totals the table already shows, and the same total for the stretch just before when the report follows the date range.
@@ -89,7 +91,6 @@
         <button type="button" class="btn btn-sm btn-outline-secondary" data-print>Print</button>
     </div>
     <div class="panel">
-        <div class="table-tools no-print"><div class="search"><svg class="icon"><use href="/icons/ui.svg#search"></use></svg><input type="search" class="form-control" placeholder="Search these rows" aria-label="Search these rows" data-filter="#rows" /></div></div>
         <div class="table-wrap table-responsive">
             <table class="table no-enhance" id="rows" data-sortable>
                 <thead><tr>@foreach (var c in report.Columns) { <th role="button">@c</th> }</tr></thead>
@@ -97,7 +98,7 @@
                 @if (Model.Key != "profit" && totals.Any(t => t is not null)) { <tfoot><tr>@foreach (var t in totals) { <th>@ReportExport.Text(t)</th> }</tr></tfoot> }
             </table>
         </div>
-        @if (report.Rows.Count == 0) { <div class="empty">Nothing to show for these dates.</div> }
+        @if (report.Rows.Count == 0) { <div class="empty">No rows match your filters.</div> }
         <div class="d-flex justify-content-between small mt-2"><span>@report.Rows.Count rows</span><span class="no-print">
             @if (Model.Page > 1) { <a asp-action="Index" asp-all-route-data="query" asp-route-page="@(Model.Page - 1)">Previous</a> }
             @if (Model.Page * size < report.Rows.Count) { <a class="ms-3" asp-action="Index" asp-all-route-data="query" asp-route-page="@(Model.Page + 1)">Next</a> }
@@ -107,6 +108,6 @@
 }
 else
 {
-    <div class="panel"><div class="skeleton skeleton-line" style="width:40%"></div><div class="empty">Choose a report and dates, then press Show report.</div></div>
+    <div class="panel"><div class="empty">Choose a report and dates, then press Show report.</div></div>
 }
 @section Scripts { <script src="~/js/report-charts.js" asp-append-version="true"></script> }

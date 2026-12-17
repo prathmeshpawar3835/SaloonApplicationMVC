@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SalonMitra.Application.BusinessLogic;
@@ -14,12 +15,50 @@ public record CommissionScreen(IReadOnlyList<CommissionRule> Rules, IReadOnlyLis
     IReadOnlyList<SalonService> Services, IReadOnlyList<Product> Products, IReadOnlyList<StaffRole> Roles);
 
 public record ProfileScreen(Domain.Entities.Employee Employee, IReadOnlyList<SalonService> Services, IReadOnlyList<Shift> Shifts,
-    IReadOnlyList<StoredFile> Documents, IReadOnlyList<Payslip> Payslips, IReadOnlyList<AuditLog> History, PerformanceSummary Performance);
+    IReadOnlyList<StoredFile> Documents, IReadOnlyList<Payslip> Payslips, IReadOnlyList<AuditLog> History, PerformanceSummary Performance,
+    IReadOnlyList<ItemImage> StylistImages, bool CanPublishStylist);
 
 /// <summary>Commission rules, custom roles and each person's profile.</summary>
 [RequireFeature(Features.Staff)]
-public class TeamController(AppDbContext db, PerformanceService performance, FileService files, SubscriptionService subscriptions) : OwnerController
+public class TeamController(AppDbContext db, PerformanceService performance, FileService files, SubscriptionService subscriptions, ImageService images) : OwnerController
 {
+    [HttpPost, RequireFeature(Features.OnlineBooking)]
+    public async Task<IActionResult> SaveStylist(int id, StylistProfileInput input, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || input.Publish && string.IsNullOrWhiteSpace(input.DisplayName))
+            throw new BusinessException("Enter a public display name and check the experience and specializations.");
+        var employee = await db.Employees.SingleOrDefaultAsync(e => e.Id == id, ct);
+        if (employee is null) return NotFound();
+        employee.PublishStylistProfile = input.Publish;
+        employee.StylistDisplayName = input.DisplayName?.Trim();
+        employee.StylistSpecializations = input.Specializations?.Trim();
+        employee.StylistExperienceYears = input.ExperienceYears;
+        db.Audit("Settings changes", $"Public stylist profile updated for staff {id}");
+        await db.SaveChangesAsync(ct);
+        return RedirectToAction(nameof(Profile), new { id });
+    }
+
+    [HttpPost, RequireFeature(Features.OnlineBooking)]
+    public async Task<IActionResult> AddStylistImage(int id, string kind, IFormFile? photo, CancellationToken ct)
+    {
+        if (kind is not ("stylist" or "stylist-portfolio") || photo is not { Length: > 0 })
+            throw new BusinessException("Choose a picture to upload.");
+        if (!await db.Employees.AnyAsync(e => e.Id == id, ct)) return NotFound();
+        var limit = (await subscriptions.GetStatusAsync(TenantId)).Current?.MaxStorageMb;
+        await using var content = photo.OpenReadStream();
+        await images.AddAsync(kind, id, photo.FileName, content, .5m, .5m, 1m, null, limit);
+        return RedirectToAction(nameof(Profile), new { id });
+    }
+
+    [HttpPost, RequireFeature(Features.OnlineBooking)]
+    public async Task<IActionResult> RemoveStylistImage(int id, int imageId, CancellationToken ct)
+    {
+        if (!await db.Employees.AnyAsync(e => e.Id == id, ct) || !await db.ItemImages.AnyAsync(i =>
+            i.Id == imageId && i.ItemId == id && (i.Kind == "stylist" || i.Kind == "stylist-portfolio"), ct)) return NotFound();
+        await images.DeleteAsync(imageId);
+        return RedirectToAction(nameof(Profile), new { id });
+    }
+
     public async Task<IActionResult> Index() => View(new CommissionScreen(
         await db.CommissionRules.AsNoTracking().OrderBy(r => r.Kind).ThenBy(r => r.Id).ToListAsync(),
         await db.CommissionSlabs.AsNoTracking().OrderBy(s => s.MinRevenue).ToListAsync(),
@@ -90,7 +129,10 @@ public class TeamController(AppDbContext db, PerformanceService performance, Fil
             await db.Payslips.AsNoTracking().Where(p => p.EmployeeId == id).OrderByDescending(p => p.Year).ThenByDescending(p => p.Month).Take(12).ToListAsync(),
             await db.AuditLogs.AsNoTracking().Where(a => a.TenantId == TenantId && ((userName != null && a.UserName == userName) || (a.Entity == "Employee" && a.EntityId == id.ToString())))
                 .OrderByDescending(a => a.Id).Take(30).ToListAsync(),
-            await performance.ForAsync(id, 6)));
+            await performance.ForAsync(id, 6),
+            await db.ItemImages.AsNoTracking().Where(i => i.ItemId == id && (i.Kind == "stylist" || i.Kind == "stylist-portfolio"))
+                .OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToListAsync(),
+            (await subscriptions.GetStatusAsync(TenantId)).Has(Features.OnlineBooking)));
     }
 
     private IActionResult Back(int id, string message)
@@ -148,4 +190,12 @@ public class TeamController(AppDbContext db, PerformanceService performance, Fil
         await files.DeleteAsync(fileId, TenantId);
         return Back(id, "Document removed.");
     }
+}
+
+public sealed class StylistProfileInput
+{
+    public bool Publish { get; set; }
+    [StringLength(100)] public string? DisplayName { get; set; }
+    [StringLength(300)] public string? Specializations { get; set; }
+    [Range(0, 80)] public int? ExperienceYears { get; set; }
 }

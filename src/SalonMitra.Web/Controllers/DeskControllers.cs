@@ -22,26 +22,32 @@ public record AppointmentBoard(DateOnly Date, IReadOnlyList<Appointment> Rows, I
 [Authorize(Policy = Policies.Appointments), RequireFeature(Features.Appointments)]
 public class AppointmentsController(AppDbContext db, AppointmentService appointments, SalonClock clock, ITenantContext tenant, SubscriptionService subscriptions) : Controller
 {
-    public async Task<IActionResult> Index(DateOnly? date, string? view)
+    public async Task<IActionResult> Index(DateOnly? date, string? view, int? staffId, CancellationToken ct)
     {
         var day = date ?? clock.Today;
         var first = view switch { "week" => day.AddDays(-(((int)day.DayOfWeek + 6) % 7)), "month" => new DateOnly(day.Year, day.Month, 1), _ => day };
         var days = view switch { "week" => 7, "month" => DateTime.DaysInMonth(day.Year, day.Month), _ => 1 };
         ViewBag.View = view is "week" or "month" ? view : "day";
+        ViewBag.StaffId = staffId;
+        ViewBag.FirstDay = first;
         var from = clock.ToUtc(first.ToDateTime(TimeOnly.MinValue));
-        var to = from.AddDays(days);
+        var to = clock.ToUtc(first.AddDays(days).ToDateTime(TimeOnly.MinValue));
+        var staff = await db.Employees.AsNoTracking().Include(e => e.Branch).Where(e => e.IsActive).OrderBy(e => e.FullName).ToListAsync(ct);
+        if (staffId is int selected && !staff.Any(e => e.Id == selected)) return NotFound();
         var rows = await db.Appointments.AsNoTracking().Include(a => a.Customer).Include(a => a.Employee).Include(a => a.Branch)
             .Include(a => a.Items).ThenInclude(i => i.Service)
-            .Where(a => a.StartUtc >= from && a.StartUtc < to).OrderBy(a => a.StartUtc).ToListAsync();
+            .Where(a => a.StartUtc >= from && a.StartUtc < to && (staffId == null || a.EmployeeId == staffId))
+            .OrderBy(a => a.StartUtc).ToListAsync(ct);
         var mine = tenant.BranchId;
         var dayStart = clock.ToUtc(clock.Today.ToDateTime(TimeOnly.MinValue));
+        var dayEnd = clock.ToUtc(clock.Today.AddDays(1).ToDateTime(TimeOnly.MinValue));
         ViewBag.Queue = await db.Appointments.AsNoTracking().Include(a => a.Customer).Include(a => a.Employee).Include(a => a.Items).ThenInclude(i => i.Service)
-            .Where(a => a.StartUtc >= dayStart && a.StartUtc < dayStart.AddDays(1) && (a.Status == AppointmentStatus.Waiting || a.Status == AppointmentStatus.CheckedIn))
+            .Where(a => a.StartUtc >= dayStart && a.StartUtc < dayEnd && (a.Status == AppointmentStatus.Waiting || a.Status == AppointmentStatus.CheckedIn))
             .OrderBy(a => a.StartUtc).ToListAsync();
         return View(new AppointmentBoard(day, rows,
             await db.Branches.AsNoTracking().Where(b => b.IsActive && (mine == null || b.Id == mine)).ToListAsync(),
             await db.Customers.AsNoTracking().OrderBy(c => c.FullName).Take(1000).ToListAsync(),
-            await db.Employees.AsNoTracking().Include(e => e.Branch).Where(e => e.IsActive).OrderBy(e => e.FullName).ToListAsync(),
+            staff,
             await db.Services.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ToListAsync()));
     }
 
@@ -79,11 +85,11 @@ public class AppointmentsController(AppDbContext db, AppointmentService appointm
     }
 
     [HttpPost]
-    public async Task<IActionResult> Reschedule(int id, DateTime start)
+    public async Task<IActionResult> Reschedule(int id, DateTime start, string? view, int? staffId)
     {
         var a = await appointments.RescheduleAsync(id, start);
         TempData["Success"] = "Appointment moved.";
-        return RedirectToAction(nameof(Index), new { date = clock.ToLocal(a.StartUtc).ToString("yyyy-MM-dd") });
+        return RedirectToAction(nameof(Index), new { date = clock.ToLocal(a.StartUtc).ToString("yyyy-MM-dd"), view, staffId });
     }
 
     [HttpPost]

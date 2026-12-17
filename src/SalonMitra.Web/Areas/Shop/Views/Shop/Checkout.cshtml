@@ -19,7 +19,7 @@
             <h3>Order summary</h3>
             @foreach (var l in cart.Lines) { <div class="s-sum" style="margin-bottom:.4rem"><div><span>@l.Quantity.ToString("0.##") × @l.Name</span><span>@Prefs.Symbol@l.LineTotal.ToString("N2")</span></div></div> }
             <div class="s-sum" style="margin-top:.7rem"><div><span>Subtotal</span><span>@Prefs.Symbol@cart.Subtotal.ToString("N2")</span></div><div><span>GST</span><span>@Prefs.Symbol@cart.Tax.ToString("N2")</span></div><div class="grand"><span>Total to pay at pickup</span><span>@Prefs.Symbol@cart.Total.ToString("N2")</span></div></div>
-            <p class="s-small s-muted" style="margin:.8rem 0">Your items are held for you only once the salon confirms the order; stock is taken when it is billed at pickup.</p>
+            <p class="s-small s-muted" style="margin:.8rem 0">Placing the order reserves your items. The order page shows when the reservation expires.</p>
             @if (!Model.CanOrder) { <p class="s-toast bad" style="position:static">This salon is not taking orders right now.</p> }
             <button class="s-btn s-btn-block" disabled="@(!cart.CanCheckOut || !Model.CanOrder)">Place order</button>
         </aside>

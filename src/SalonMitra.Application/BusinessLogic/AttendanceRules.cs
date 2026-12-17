@@ -1,6 +1,11 @@
 namespace SalonMitra.Application.BusinessLogic;
 
-public record DayShift(TimeOnly Start, TimeOnly End, int BreakMinutes, int GraceMinutes);
+public record DayShift(TimeOnly Start, TimeOnly End, int BreakMinutes, int GraceMinutes, TimeOnly? BreakStartsAt = null)
+{
+    public bool OverlapsBreak(TimeOnly from, TimeOnly to) =>
+        BreakStartsAt is TimeOnly breakStart && BreakMinutes > 0 && to > breakStart
+        && from.ToTimeSpan() < breakStart.ToTimeSpan().Add(TimeSpan.FromMinutes(BreakMinutes));
+}
 public record DayResult(int WorkedMinutes, int LateMinutes, int EarlyMinutes, int OvertimeMinutes);
 
 public static class AttendanceRules

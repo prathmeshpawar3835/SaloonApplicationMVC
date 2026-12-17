@@ -37,7 +37,7 @@ if (sidebar) {
         if (!sidebar.classList.contains('open')) return;
         if (event.key === 'Escape') setDrawer(false);
         if (event.key !== 'Tab') return;
-        const items = [...sidebar.querySelectorAll('button, a[href], summary')].filter(item => item.getClientRects().length);
+        const items = [...sidebar.querySelectorAll('button, a[href], summary, input')].filter(item => item.getClientRects().length);
         const first = items[0];
         const last = items.at(-1);
         if (event.shiftKey && document.activeElement === first) {
@@ -48,6 +48,43 @@ if (sidebar) {
             first?.focus();
         }
     });
+
+    const filterControls = sidebar.querySelector('[data-menu-filter]');
+    const menu = sidebar.querySelector('#main-navigation');
+    if (filterControls && menu) {
+        const input = filterControls.querySelector('input');
+        const empty = filterControls.querySelector('[role="status"]');
+        const groups = [...menu.querySelectorAll('details')];
+        const links = [...menu.querySelectorAll('a')];
+        let groupStates;
+        const normalize = value => value.normalize('NFC').trim().toLocaleLowerCase(document.documentElement.lang);
+
+        function filterMenu() {
+            const term = normalize(input.value);
+            if (term && !groupStates) groupStates = groups.map(group => group.open);
+            links.forEach(link => link.hidden = term !== '' && !normalize(link.textContent).includes(term));
+            groups.forEach((group, index) => {
+                group.hidden = !!term && !group.querySelector('a:not([hidden])');
+                if (term) group.open = !group.hidden;
+                else if (groupStates) group.open = groupStates[index];
+            });
+            if (!term) groupStates = undefined;
+            empty.hidden = !term || links.some(link => !link.hidden);
+        }
+
+        input.addEventListener('input', filterMenu);
+        input.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !input.value) return;
+            event.stopPropagation();
+            input.value = '';
+            filterMenu();
+        });
+        document.querySelector('.collapse-btn')?.addEventListener('click', () => {
+            input.value = '';
+            filterMenu();
+        });
+        filterControls.hidden = false;
+    }
 }
 
 document.addEventListener('click', e => {
@@ -75,6 +112,87 @@ function labelTables(root) {
 }
 labelTables(document);
 
+const dashboard = document.querySelector('[data-dashboard-widgets]');
+if (dashboard?.dataset.dashboardWidgets) {
+    const key = 'salonmitra:dashboard:' + dashboard.dataset.dashboardWidgets;
+    const widgets = [...dashboard.querySelectorAll('details[data-widget]')];
+    try {
+        const collapsed = new Set(JSON.parse(localStorage.getItem(key) || '[]'));
+        widgets.forEach(widget => widget.open = !collapsed.has(widget.dataset.widget));
+        dashboard.addEventListener('toggle', () => {
+            try {
+                localStorage.setItem(key, JSON.stringify(widgets.filter(widget => !widget.open).map(widget => widget.dataset.widget)));
+            } catch {}
+        }, true);
+    } catch {}
+}
+
+const calendar = document.querySelector('[data-appointment-calendar]');
+if (calendar) {
+    let dragged;
+    calendar.addEventListener('dragstart', event => {
+        dragged = event.target.closest('[data-move-id]');
+        if (dragged) event.dataTransfer.setData('text/plain', dragged.dataset.moveId);
+    });
+    calendar.addEventListener('dragover', event => {
+        const day = event.target.closest('[data-drop-date]');
+        if (!dragged || !day || dragged.closest('[data-drop-date]') === day) return;
+        event.preventDefault();
+        day.classList.add('is-drop-target');
+    });
+    calendar.addEventListener('dragleave', event => {
+        const day = event.target.closest('[data-drop-date]');
+        if (day && !day.contains(event.relatedTarget)) day.classList.remove('is-drop-target');
+    });
+    calendar.addEventListener('drop', event => {
+        const day = event.target.closest('[data-drop-date]');
+        if (!day || !dragged) return;
+        event.preventDefault();
+        day.classList.remove('is-drop-target');
+        if (dragged.closest('[data-drop-date]') === day) return;
+        const form = [...document.querySelectorAll('[data-reschedule]')].find(item => item.dataset.reschedule === dragged.dataset.moveId);
+        if (!form) return;
+        form.elements.start.value = day.dataset.dropDate + 'T' + dragged.dataset.moveTime;
+        form.requestSubmit();
+    });
+    calendar.addEventListener('dragend', () => {
+        dragged = undefined;
+        calendar.querySelectorAll('.is-drop-target').forEach(day => day.classList.remove('is-drop-target'));
+    });
+}
+
+document.querySelector('[data-booking-branch]')?.addEventListener('change', event => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('branchId', event.target.value);
+    url.searchParams.delete('serviceIds');
+    url.searchParams.delete('employeeId');
+    window.location.assign(url);
+});
+
+const nearby = document.getElementById('directory-nearby');
+if (nearby && 'geolocation' in navigator) {
+    nearby.hidden = false;
+    const locate = nearby.querySelector('[data-directory-locate]');
+    const search = document.getElementById('directory-search');
+    locate.addEventListener('click', () => {
+        if (!search.reportValidity()) return;
+        const error = nearby.querySelector('[data-location-error]');
+        error.hidden = true;
+        locate.disabled = true;
+        navigator.geolocation.getCurrentPosition(({ coords }) => {
+            nearby.elements.latitude.value = coords.latitude.toFixed(5);
+            nearby.elements.longitude.value = coords.longitude.toFixed(5);
+            const filters = new FormData(search);
+            for (const name of ['q', 'city', 'category', 'maxPrice', 'minRating']) nearby.elements[name].value = filters.get(name);
+            nearby.requestSubmit();
+            locate.disabled = false;
+        }, () => {
+            error.hidden = false;
+            locate.disabled = false;
+        }, { maximumAge: 60000, timeout: 10000 });
+    });
+}
+
 // Destructive actions ask first, in a dialog; other forms show progress and cannot be sent twice.
 document.addEventListener('submit', e => {
     const form = e.target;
@@ -86,7 +204,7 @@ document.addEventListener('submit', e => {
     }
     if (e.defaultPrevented) return;
     if (form.dataset.sent) { e.preventDefault(); return; }
-    if ((form.method || '').toLowerCase() === 'post') {
+    if ((form.method || '').toLowerCase() === 'post' && !form.hasAttribute('data-download')) {
         form.dataset.sent = '1';
         const bar = document.createElement('div');
         bar.className = 'busy-bar';

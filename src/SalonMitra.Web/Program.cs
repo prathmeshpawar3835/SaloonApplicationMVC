@@ -24,6 +24,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<SalonClock>();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
+builder.Services.AddScoped<BackgroundSalonContext>();
 static string Database(IServiceProvider sp) => sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")
     ?? throw new InvalidOperationException("Set the ConnectionStrings:Default setting.");
 builder.Services.AddSignalR();
@@ -58,13 +59,17 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.SlidingExpiration = true;
 });
 builder.Services.AddAuthorization(Policies.Add);
+builder.Services.AddScoped<CustomerCookieEvents>();
+builder.Services.AddScoped<CustomerSignIn>();
 builder.Services.AddAuthentication().AddCookie(SalonMitra.Web.Controllers.BookController.Scheme, o =>
 {
     o.Cookie.Name = "salonmitra.customer";
     o.Cookie.HttpOnly = true;
     o.Cookie.SameSite = SameSiteMode.Lax;
     o.Cookie.SecurePolicy = builder.Environment.IsProduction() ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
-    o.ExpireTimeSpan = TimeSpan.FromDays(7);
+    o.ExpireTimeSpan = CustomerSignIn.SessionLifetime;
+    o.SlidingExpiration = false;
+    o.EventsType = typeof(CustomerCookieEvents);
 });
 
 builder.Services.AddScoped<SubscriptionService>();
@@ -75,6 +80,9 @@ builder.Services.AddScoped<ConsentService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<ImageService>();
 builder.Services.AddScoped<ShopService>();
+builder.Services.AddOptions<ShopReservationOptions>().BindConfiguration("Shop:Reservations")
+    .Validate(options => options.HoldHours is >= 1 and <= 168, "Shop:Reservations:HoldHours must be between 1 and 168.")
+    .ValidateOnStart();
 builder.Services.AddScoped<RebookService>();
 builder.Services.AddScoped<AccountingExportService>();
 builder.Services.AddScoped<InsightService>();
@@ -108,6 +116,19 @@ builder.Services.AddSingleton<IMessageSender, MessageSender>();
 builder.Services.AddScoped<MessageQueue>();
 builder.Services.AddScoped<BackupService>();
 builder.Services.AddScoped<ScheduledJobs>();
+builder.Services.AddOptions<SalonAiOptions>().BindConfiguration("Ai");
+builder.Services.AddHttpClient("salon-ai", client =>
+{
+    client.BaseAddress = new Uri("https://api.openai.com/v1/");
+    client.Timeout = TimeSpan.FromSeconds(120);
+    client.MaxResponseContentBufferSize = 12 * 1024 * 1024;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<ISalonAi, OpenAiSalonAi>();
+builder.Services.AddScoped<SalonAiService>();
+builder.Services.AddSingleton<AiPreviewStore>();
+builder.Services.AddScoped<AiBusinessMetrics>();
+builder.Services.AddOptions<AiWhatsAppOptions>().BindConfiguration("AiWhatsApp");
+builder.Services.AddScoped<AiWhatsAppAssistant>();
 builder.Services.AddHangfire((sp, config) => config.UseRecommendedSerializerSettings().UseSimpleAssemblyNameTypeSerializer().UseSqlServerStorage(Database(sp)));
 builder.Services.AddHangfireServer(o => o.WorkerCount = 2);
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
@@ -158,7 +179,12 @@ static bool BrowserPage(HttpContext context) =>
     HttpMethods.IsGet(context.Request.Method)
     && !context.Request.Path.StartsWithSegments("/hubs")
     && !context.Request.Path.StartsWithSegments("/files")
-    && !context.Request.Path.StartsWithSegments("/health");
+    && !context.Request.Path.StartsWithSegments("/health")
+    && !context.Request.Path.StartsWithSegments("/api")
+    && (context.Request.GetTypedHeaders().Accept is not { Count: > 0 } accepted
+        || accepted.Any(type => type.Quality.GetValueOrDefault(1) > 0
+            && (type.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase)
+                || type.MediaType.Equals("*/*", StringComparison.Ordinal))));
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseWhen(BrowserPage, b => b.UseStatusCodePagesWithReExecute("/Account/Status", "?code={0}"));
 if (!app.Environment.IsDevelopment())
@@ -193,7 +219,8 @@ app.UseRequestLocalization(new RequestLocalizationOptions
     DefaultRequestCulture = new RequestCulture(culture), SupportedCultures = [culture], SupportedUICultures = [culture],
     RequestCultureProviders = []
 });
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options => options.EnrichDiagnosticContext = (diagnostics, context) =>
+    diagnostics.Set("TraceId", context.TraceIdentifier));
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using SalonMitra.Domain.Entities;
 using SalonMitra.Domain.Enums;
 using SalonMitra.Infrastructure.Services;
+using SalonMitra.Infrastructure.Integrations;
 
 namespace SalonMitra.IntegrationTests;
 
@@ -92,6 +93,47 @@ public class GrowthToolsTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Queued_marketing_messages_are_suppressed_when_the_customer_withdraws_consent()
+    {
+        var tenantId = await TenantAsync("glow-studio");
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var customer = new Customer { FullName = "Consent test", Mobile = "9000042424", MarketingOptIn = true };
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync();
+        var due = app.Clock.UtcNow.AddYears(-1);
+        var note = new OutboxMessage
+        {
+            CustomerId = customer.Id, RequiresMarketingConsent = true, Channel = MessageChannel.Sms,
+            Recipient = customer.Mobile, Body = "Test campaign", NextAttemptUtc = due, DedupeKey = "consent-fixture:" + customer.Id
+        };
+        db.Messages.Add(note);
+        await db.SaveChangesAsync();
+        customer.MarketingOptIn = false;
+        await db.SaveChangesAsync();
+        await using var job = app.Db(new FakeTenant(null));
+        var sender = new CapturingSender();
+        await new MessageQueue(job, sender, new SalonClock(new FixedTime(new DateTimeOffset(due)))).SendDueAsync();
+        Assert.DoesNotContain(customer.Mobile, sender.Recipients);
+        Assert.Equal(MessageStatus.Suppressed, await db.Messages.Where(message => message.Id == note.Id).Select(message => message.Status).SingleAsync());
+    }
+
+    private sealed class CapturingSender : IMessageSender
+    {
+        public List<string> Recipients { get; } = [];
+        public bool IsConfigured(MessageChannel channel) => true;
+        public Task<SendResult> SendAsync(MessageChannel channel, string to, string? subject, string body, CancellationToken ct = default)
+        {
+            Recipients.Add(to);
+            return Task.FromResult(new SendResult(false, true, "Test transport"));
+        }
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
     public async Task The_directory_search_uses_only_active_branch_offers_and_effective_prices()
     {
         var tenantId = await TenantAsync("glow-studio");
@@ -103,6 +145,9 @@ public class GrowthToolsTests(AppFixture app)
         db.Services.Add(service);
         await db.SaveChangesAsync();
         var branches = await db.Branches.Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync();
+        var main = branches[0];
+        var originalLocation = (main.Latitude, main.Longitude);
+        (main.Latitude, main.Longitude) = (18.5204, 73.8567);
         foreach (var branch in branches)
             db.ServiceBranches.Add(new ServiceBranch { ServiceId = service.Id, BranchId = branch.Id, Available = branch == branches[0], Price = 200 });
         await db.SaveChangesAsync();
@@ -113,12 +158,21 @@ public class GrowthToolsTests(AppFixture app)
             Assert.DoesNotContain("href=\"/book/glow-studio\"", await browser.GetStringAsync(search + "199"));
             Assert.Contains("href=\"/book/glow-studio\"", await browser.GetStringAsync(search + "200"));
             Assert.DoesNotContain("href=\"/book/urban-cuts\"", await browser.GetStringAsync(search + "200"));
+            var token = await AppFixture.TokenAsync(browser, "/discover");
+            using var nearby = await browser.PostAsync("/discover/nearby", AppFixture.Form(
+                ("__RequestVerificationToken", token), ("latitude", "18.5254"), ("longitude", "73.8567"),
+                ("radius", "5"), ("category", service.Category), ("maxPrice", "200")));
+            Assert.Equal(HttpStatusCode.OK, nearby.StatusCode);
+            var page = await nearby.Content.ReadAsStringAsync();
+            Assert.Contains("href=\"/book/glow-studio\"", page);
+            Assert.DoesNotContain("href=\"/book/urban-cuts\"", page);
         }
         finally
         {
             db.ServiceBranches.RemoveRange(await db.ServiceBranches.Where(s => s.ServiceId == service.Id).ToListAsync());
             db.Services.Remove(service);
             salon.ListInDirectory = previous;
+            (main.Latitude, main.Longitude) = originalLocation;
             await db.SaveChangesAsync();
         }
     }

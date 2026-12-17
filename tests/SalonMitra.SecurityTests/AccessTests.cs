@@ -91,6 +91,27 @@ public class AccessTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Branch_report_permissions_cannot_expose_other_branches_or_salon_wide_reports()
+    {
+        var salon = await NewSalonAsync();
+        await using var db = app.Db(new FakeTenant(salon.TenantId));
+        var privateBranch = new Branch { Name = "Separate branch" };
+        db.Branches.Add(privateBranch);
+        await db.SaveChangesAsync();
+        using var owner = await app.SignInAsync(salon.Email, "Owner");
+        var email = $"reports-{Guid.NewGuid():N}@salon.test";
+        Assert.Equal(HttpStatusCode.Redirect, await PostAsync(owner, "/Owner/Staff", "/Owner/Staff/Create", ("FullName", "Report staff"), ("Email", email),
+            ("Password", app.Password), ("Designation", "Reception"), ("BranchId", salon.BranchId.ToString()),
+            ("Permissions", SalonMitra.Infrastructure.Identity.Permissions.Reports)));
+        using var staff = await app.SignInAsync(email, "Employee");
+        var allowed = await staff.GetStringAsync("/Owner/Reports?key=branchcompare");
+        Assert.DoesNotContain(privateBranch.Name, allowed);
+        Assert.NotEqual(HttpStatusCode.OK, (await staff.GetAsync($"/Owner/Reports?key=sales-day&branchId={privateBranch.Id}&format=xlsx")).StatusCode);
+        Assert.NotEqual(HttpStatusCode.OK, (await staff.GetAsync("/Owner/Reports?key=giftcards&format=xlsx")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/Owner/Reports?key=giftcards&format=xlsx")).StatusCode);
+    }
+
+    [Fact]
     public async Task The_plan_limit_cannot_be_bypassed_by_posting_directly()
     {
         var salon = await NewSalonAsync("STARTER");

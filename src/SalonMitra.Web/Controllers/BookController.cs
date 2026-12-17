@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -21,7 +20,8 @@ public record MineScreen(IReadOnlyList<Appointment> Upcoming, IReadOnlyList<Appo
 
 /// <summary>The salon's public booking pages at /book/{salon}. Customers sign in with their mobile number.</summary>
 [Route("book/{slug}")]
-public class BookController(AppDbContext db, AppointmentService appointments, PortalService portal, SubscriptionService subscriptions, SalonClock clock, WaitlistService waitlist) : Controller
+public partial class BookController(AppDbContext db, AppointmentService appointments, PortalService portal, SubscriptionService subscriptions,
+    SalonClock clock, WaitlistService waitlist, CustomerSignIn signIn) : Controller
 {
     public const string Scheme = "Customer";
     private const int MaxUpcoming = 3;
@@ -40,28 +40,25 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
         ViewBag.Salon = salon;
 
         var status = await subscriptions.GetStatusAsync(salon.Id);
-        if (!salon.OnlineBookingEnabled || !status.AllowsChanges || !status.Has(Features.Appointments) || !status.Has(Features.OnlineBooking))
+        var accountAction = context.ActionDescriptor.RouteValues["action"] is nameof(AccountPrivacy) or nameof(ExportAccount)
+            or nameof(RequestDeletion) or nameof(LogoutAll) or nameof(Login) or nameof(Code) or nameof(CodeLogin)
+            or nameof(Password) or nameof(Logout) or nameof(Mine) or nameof(Invoice)
+            or nameof(SendEmailVerification) or nameof(VerifyEmail) or nameof(ConfirmEmailVerification) or nameof(SaveContactPreferences) or nameof(RevokeDevice)
+            or nameof(FavouriteStylists) or nameof(SaveStylist) or nameof(SaveAiWhatsAppConsent) or nameof(DeleteAiPreview);
+        ViewBag.CanBook = salon.OnlineBookingEnabled && status.AllowsChanges && status.Has(Features.Appointments) && status.Has(Features.OnlineBooking);
+        if (!accountAction && !(bool)ViewBag.CanBook)
         {
             context.Result = View("Closed");
             return;
         }
 
-        var auth = await HttpContext.AuthenticateAsync(Scheme);
-        if (auth.Succeeded && auth.Principal.FindFirstValue("salon") == salon.Id.ToString()
-            && int.TryParse(auth.Principal.FindFirstValue("customer"), out var id))
-        {
-            var me = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id);
-            // A password change signs out older sessions.
-            if (me?.PasswordHash is not null && auth.Principal.FindFirstValue("stamp") == Stamp(me)) _me = me;
-        }
+        await HttpContext.AuthenticateAsync(Scheme);
+        _me = CustomerCookieEvents.ForTenant(HttpContext, salon.Id);
         ViewBag.Me = _me;
         await next();
     }
 
-    internal static string Stamp(Customer c) => c.PasswordHash![^16..];
-
-    private Task SignAsync(Customer c) => HttpContext.SignInAsync(Scheme, new ClaimsPrincipal(new ClaimsIdentity(
-        [new Claim("customer", c.Id.ToString()), new Claim("salon", _salon.Id.ToString()), new Claim("stamp", Stamp(c))], Scheme)));
+    private Task SignAsync(Customer c) => signIn.SignInAsync(HttpContext, c, HttpContext.RequestAborted);
 
     private IActionResult Back(string action, string? returnUrl = null)
     {
@@ -70,27 +67,27 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(int? branchId, [FromQuery] List<int> serviceIds, int? employeeId, DateOnly? date)
+    public async Task<IActionResult> Index(int? branchId, [FromQuery] List<int> serviceIds, int? employeeId, DateOnly? date, CancellationToken ct = default)
     {
-        var branches = await db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync();
+        var branches = await db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync(ct);
         var branch = branches.FirstOrDefault(b => b.Id == branchId) ?? branches.FirstOrDefault();
         var day = date ?? clock.Today;
         var last = clock.Today.AddDays(_salon.BookingDaysAhead);
         IReadOnlyList<Slot>? slots = null;
         if (branch is not null && serviceIds.Count > 0 && date is not null)
-            slots = day < clock.Today || day > last ? [] : await appointments.SlotsAsync(branch.Id, day, serviceIds, employeeId);
+            slots = day < clock.Today || day > last ? [] : await appointments.SlotsAsync(branch.Id, day, serviceIds, employeeId, ct);
         ViewBag.Last = last;
-        var local = await db.ServiceBranches.AsNoTracking().IgnoreQueryFilters().Where(x => x.TenantId == _salon.Id && x.BranchId == (branch == null ? 0 : branch.Id)).ToDictionaryAsync(x => x.ServiceId);
-        var services = (await db.Services.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Category).ThenBy(s => s.Name).ToListAsync())
+        var local = await db.ServiceBranches.AsNoTracking().IgnoreQueryFilters().Where(x => x.TenantId == _salon.Id && x.BranchId == (branch == null ? 0 : branch.Id)).ToDictionaryAsync(x => x.ServiceId, ct);
+        var services = (await db.Services.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Category).ThenBy(s => s.Name).ToListAsync(ct))
             .Where(s => local.GetValueOrDefault(s.Id)?.Available ?? true).ToList();
         foreach (var s in services) s.Price = local.GetValueOrDefault(s.Id)?.Price ?? s.Price;
-        var reviews = await db.Reviews.AsNoTracking().IgnoreQueryFilters().Where(r => r.TenantId == _salon.Id).OrderByDescending(r => r.Id).Take(6).Select(r => new { r.Rating, r.Comment, Name = r.Customer!.FullName }).ToListAsync();
+        var reviews = await db.Reviews.AsNoTracking().IgnoreQueryFilters().Where(r => r.TenantId == _salon.Id).OrderByDescending(r => r.Id).Take(6).Select(r => new { r.Rating, r.Comment, Name = r.Customer!.FullName }).ToListAsync(ct);
         ViewBag.Reviews = reviews.Select(r => (r.Name.Split(' ')[0], r.Rating, r.Comment)).ToList();
-        ViewBag.Average = await db.Reviews.IgnoreQueryFilters().Where(r => r.TenantId == _salon.Id).Select(r => (double?)r.Rating).AverageAsync();
-        ViewBag.Gallery = await db.Files.AsNoTracking().Where(f => f.TenantId == _salon.Id && f.Kind == FileKinds.Gallery).OrderByDescending(f => f.Id).Select(f => f.Id).Take(12).ToListAsync();
+        ViewBag.Average = await db.Reviews.IgnoreQueryFilters().Where(r => r.TenantId == _salon.Id).Select(r => (double?)r.Rating).AverageAsync(ct);
+        ViewBag.Gallery = await db.Files.AsNoTracking().Where(f => f.TenantId == _salon.Id && f.Kind == FileKinds.Gallery).OrderByDescending(f => f.Id).Select(f => f.Id).Take(12).ToListAsync(ct);
         return View(new BookScreen(branches,
             services,
-            await db.Employees.AsNoTracking().Where(e => e.IsActive && e.BranchId == (branch == null ? 0 : branch.Id)).OrderBy(e => e.FullName).ToListAsync(),
+            await db.Employees.AsNoTracking().Where(e => e.IsActive && e.BranchId == (branch == null ? 0 : branch.Id)).OrderBy(e => e.FullName).ToListAsync(ct),
             branch?.Id ?? 0, serviceIds, employeeId, day, slots));
     }
 
@@ -112,7 +109,7 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
         if (_me is null) return RedirectToAction(nameof(Login), new { slug = _salon.Slug, returnUrl });
         if (date > clock.Today.AddDays(_salon.BookingDaysAhead)) throw new BusinessException("That date is too far ahead.");
         // The staff member is picked again now, in case the slot changed since the page was shown.
-        var slot = (await appointments.SlotsAsync(branchId, date, serviceIds, employeeId)).FirstOrDefault(s => s.Time == time)
+        var slot = (await appointments.SlotsAsync(branchId, date, serviceIds, employeeId, ct)).FirstOrDefault(s => s.Time == time)
             ?? throw new BusinessException("That time has just been taken. Please choose another.");
         var a = await appointments.BookAsync(new BookingRequest(branchId, _me.Id, slot.EmployeeId, date.ToDateTime(time), serviceIds,
             notes is { Length: > 500 } ? notes[..500] : notes, Online: true, NotifySalon: _salon.NotifyBooking), ct);
@@ -170,18 +167,18 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
     }
 
     [HttpPost("code"), EnableRateLimiting("login")]
-    public async Task<IActionResult> Code(string mobile)
+    public async Task<IActionResult> Code(string mobile, string? returnUrl)
     {
         await portal.SendCodeAsync(mobile);
         TempData["Success"] = "If the salon knows this number, a code is on its way.";
-        return RedirectToAction(nameof(Login), new { slug = _salon.Slug });
+        return RedirectToAction(nameof(Login), new { slug = _salon.Slug, returnUrl });
     }
 
     [HttpPost("password"), EnableRateLimiting("login")]
-    public async Task<IActionResult> Password(string mobile, string code, string password)
+    public async Task<IActionResult> Password(string mobile, string code, string password, string? returnUrl)
     {
         await SignAsync(await portal.SetPasswordWithCodeAsync(mobile, code, password));
-        return Back(nameof(Mine));
+        return Back(nameof(Mine), returnUrl);
     }
 
     [HttpPost("codelogin"), EnableRateLimiting("login")]
@@ -194,7 +191,7 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
-        await HttpContext.SignOutAsync(Scheme);
+        await signIn.SignOutAsync(HttpContext, _me, HttpContext.RequestAborted);
         return Back(nameof(Index));
     }
 
@@ -213,12 +210,15 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
         return View(new MineScreen(upcoming, all.Except(upcoming).ToList(), invoices, memberships));
     }
 
-    [HttpGet("invoice/{id:int}")]
-    public async Task<IActionResult> Invoice(int id)
+    [HttpGet("invoice/{id:int}"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Invoice(int id, string? format, CancellationToken ct)
     {
         if (_me is null || !_me.PortalVerified) return NotFound();
-        var invoice = await db.Invoices.AsNoTracking().Include(i => i.Lines).SingleOrDefaultAsync(i => i.Id == id && i.CustomerId == _me.Id);
-        return invoice is null ? NotFound() : View(invoice);
+        var invoice = await db.Invoices.AsNoTracking().Include(i => i.Lines).Include(i => i.Payments).Include(i => i.Branch).Include(i => i.Customer)
+            .SingleOrDefaultAsync(i => i.Id == id && i.CustomerId == _me.Id, ct);
+        if (invoice is null) return NotFound();
+        return format == "pdf" ? File(InvoicePdf.Build(_salon, invoice, clock.ToLocal(invoice.CreatedDate).ToString(Prefs.DateTime), false),
+            "application/pdf", invoice.Number.Replace('/', '-') + ".pdf") : View(invoice);
     }
 
     /// <summary>Opens the gateway for the salon's booking advance on one of the customer's own appointments.</summary>

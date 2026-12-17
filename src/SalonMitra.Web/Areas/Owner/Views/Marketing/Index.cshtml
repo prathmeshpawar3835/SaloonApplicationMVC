@@ -4,7 +4,7 @@
 @model MarketingScreen
 @{ ViewData["Title"] = "Marketing"; }
 @if (!Model.Ready.Values.Any(v => v)) { <div class="alert alert-warning">No email, WhatsApp or SMS account is set up on this server, so nothing can be sent yet. See the integration guide.</div> }
-<form asp-action="Send" method="post" class="panel" data-confirm="Send this message to the selected customers?"><h2>New campaign</h2>
+<form asp-action="Send" method="post" class="panel"><h2>New campaign</h2>
     <div class="row g-2 mb-2">
         <div class="col-12 col-md-3"><label class="form-label">To (opted-in only)</label><select name="segment" class="form-select"><option value="all">All opted-in customers</option><option value="birthday">Birthdays this month</option><option value="anniversary">Anniversaries this month</option><option value="inactive">No visit in 60 days</option><option value="members">Current members</option>@foreach (var t in Model.Tags) { <option value="tag:@t">Tag: @t</option> }@foreach (var g in Model.Groups) { <option value="group:@g">Group: @g</option> }</select></div>
         <div class="col-6 col-md-3"><label class="form-label">Channel</label><select name="channel" class="form-select">@foreach (var c in Model.Ready) { <option value="@c.Key" disabled="@(!c.Value)">@c.Key@(c.Value ? "" : " (not set up)")</option> }</select></div>
@@ -12,7 +12,7 @@
         <div class="col-12 col-md-3"><label class="form-label">Send at (empty = now)</label><input type="datetime-local" name="sendAt" class="form-control" /></div>
     </div>
     <textarea name="message" class="form-control mb-2" rows="3" maxlength="600" placeholder="Hello {name}, ... (leave empty to use the template)" aria-label="Message"></textarea>
-    <button class="btn btn-primary">Queue messages</button>
+    <button class="btn btn-primary">Preview campaign</button>
 </form>
 <div class="grid2">
     <div class="panel"><h2>Templates</h2>

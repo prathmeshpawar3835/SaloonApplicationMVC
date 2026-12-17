@@ -18,7 +18,7 @@ public enum SalaryKind { Monthly, Daily, Hourly, Attendance }
 public enum TicketPriority { Low, Normal, High }
 public enum TicketStatus { Open, InProgress, Resolved, Closed }
 public enum MessageChannel { Email, WhatsApp, Sms }
-public enum MessageStatus { Queued, Sent, Failed, NotConfigured }
+public enum MessageStatus { Queued, Sent, Failed, NotConfigured, Suppressed }
 public enum BillingCycle { Monthly, Quarterly, HalfYearly, Yearly, Lifetime, Custom }
 public enum SubscriptionChange { New, Renewal, Upgrade, Downgrade, Trial }
 public enum InvoicePaymentStatus { Pending, Paid, Failed, Cancelled }

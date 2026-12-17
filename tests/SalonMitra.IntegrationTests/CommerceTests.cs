@@ -63,22 +63,32 @@ public class CommerceTests(AppFixture app)
         db.PaymentOrders.Add(new PaymentOrder { TenantId = tenantId, Purpose = PaymentPurpose.Subscription, ReferenceId = invoice.Id, Amount = invoice.Total, ProviderOrderId = orderId });
         await db.SaveChangesAsync();
 
-        var body = System.Text.Json.JsonSerializer.Serialize(new { @event = "payment.captured", payload = new { payment = new { entity = new { id = "pay_1", order_id = orderId } } } });
+        var expectedAmount = (long)Math.Round(invoice.Total * 100m);
         var client = app.Browser();
-        async Task<HttpStatusCode> SendAsync(string signature)
+        async Task<HttpStatusCode> SendAsync(long amount, string currency = "INR", string status = "captured", bool validSignature = true)
         {
+            var body = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                @event = "payment.captured",
+                payload = new { payment = new { entity = new { id = "pay_1", order_id = orderId, amount, currency, status } } }
+            });
             var request = new HttpRequestMessage(HttpMethod.Post, "/pay/webhook") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            var signature = validSignature
+                ? Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(AppFixture.WebhookSecret), Encoding.UTF8.GetBytes(body))).ToLowerInvariant()
+                : "forged";
             request.Headers.Add("X-Razorpay-Signature", signature);
             request.Headers.Add("X-Razorpay-Event-Id", "evt_" + orderId);
             return (await client.SendAsync(request)).StatusCode;
         }
 
-        Assert.Equal(HttpStatusCode.Unauthorized, await SendAsync("forged"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendAsync(expectedAmount, validSignature: false));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, await SendAsync(expectedAmount - 1));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, await SendAsync(expectedAmount, currency: "USD"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, await SendAsync(expectedAmount, status: "authorized"));
         Assert.Equal(1, await db.Subscriptions.CountAsync(s => s.TenantId == tenantId));
 
-        var good = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(AppFixture.WebhookSecret), Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
-        Assert.Equal(HttpStatusCode.OK, await SendAsync(good));
-        Assert.Equal(HttpStatusCode.OK, await SendAsync(good));
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(expectedAmount));
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(expectedAmount));
 
         Assert.Equal(2, await db.Subscriptions.CountAsync(s => s.TenantId == tenantId));
         Assert.Equal(1, await db.PaymentLogs.CountAsync(l => l.EventId == "evt_" + orderId));

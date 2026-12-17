@@ -32,6 +32,10 @@ public class Employee : BaseEntity, IBranchOwned
     public string? Skills { get; set; }
     public int? PhotoFileId { get; set; }
     public int? ShiftId { get; set; }
+    public bool PublishStylistProfile { get; set; }
+    public string? StylistDisplayName { get; set; }
+    public string? StylistSpecializations { get; set; }
+    public int? StylistExperienceYears { get; set; }
     /// <summary>Comma-separated service ids this person performs; empty means all.</summary>
     public string EligibleServices { get; set; } = "";
 
@@ -85,18 +89,35 @@ public class Customer : BaseEntity, ITenantOwned, ISoftDelete
     public string? ReferralCode { get; set; }
     public bool NoSms { get; set; }
     public bool NoWhatsApp { get; set; }
+    public bool AiWhatsAppOptIn { get; set; }
     public bool NoEmail { get; set; }
     /// <summary>The most this customer may owe at once; empty means no limit.</summary>
     public decimal? CreditLimit { get; set; }
 
     // Online booking account. Never exported.
     [JsonIgnore] public string? PasswordHash { get; set; }
+    [JsonIgnore] public Guid? PortalSessionStamp { get; set; }
+    [JsonIgnore] public string? VerifiedEmail { get; set; }
+    [JsonIgnore] public DateTime? EmailVerificationSentUtc { get; set; }
+    public DateTime? DeletionRequestedUtc { get; set; }
     public bool PortalVerified { get; set; }
     [JsonIgnore] public int FailedLogins { get; set; }
     [JsonIgnore] public DateTime? LockedUntilUtc { get; set; }
     [JsonIgnore] public string? OtpHash { get; set; }
     [JsonIgnore] public DateTime? OtpExpiresUtc { get; set; }
     [JsonIgnore] public int OtpAttempts { get; set; }
+}
+
+public class CustomerSession : BaseEntity, ITenantOwned
+{
+    public int TenantId { get; set; }
+    public int CustomerId { get; set; }
+    public Guid Key { get; set; }
+    [JsonIgnore] public string SecurityStamp { get; set; } = "";
+    public string Device { get; set; } = "";
+    public DateTime SignedInUtc { get; set; }
+    public DateTime ExpiresUtc { get; set; }
+    public DateTime? RevokedUtc { get; set; }
 }
 
 public class SalonService : BaseEntity, ITenantOwned, ISoftDelete

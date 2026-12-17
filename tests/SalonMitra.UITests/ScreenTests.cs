@@ -18,6 +18,22 @@ public class ScreenTests(UiFixture app)
     public static readonly string[] Anonymous = ["/Account/Login", "/Security/Forgot", "/book/glow-studio", "/book/glow-studio/login", "/discover",
         "/shop/glow-studio", "/shop/glow-studio/products", "/shop/glow-studio/services", "/shop/glow-studio/styles", "/shop/glow-studio/cart", "/shop/glow-studio/login"];
 
+    [Fact]
+    public async Task Phone_menu_search_filters_links_and_escape_restores_the_menu()
+    {
+        await using var context = await app.ContextAsync(phone: true);
+        var page = await app.SignInAsync(context, "owner@glow.test", "Owner");
+        await page.Locator(".topbar button.menu").ClickAsync();
+        var filter = page.GetByRole(AriaRole.Searchbox, new() { Name = "Find a page" });
+        await filter.FillAsync("inventory");
+        var menu = page.Locator("#main-navigation");
+        await Assertions.Expect(menu.GetByRole(AriaRole.Link, new() { Name = "Inventory" })).ToBeVisibleAsync();
+        await Assertions.Expect(menu.GetByRole(AriaRole.Link, new() { Name = "Appointments", Exact = true })).ToBeHiddenAsync();
+        await filter.PressAsync("Escape");
+        await Assertions.Expect(filter).ToHaveValueAsync("");
+        await Assertions.Expect(menu.GetByRole(AriaRole.Link, new() { Name = "Appointments", Exact = true })).ToBeVisibleAsync();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

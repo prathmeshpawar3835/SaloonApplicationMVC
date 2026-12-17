@@ -13,6 +13,9 @@ public record Report(string Title, string[] Columns, List<object?[]> Rows, strin
 
 public partial class ReportService(AppDbContext db, SalonClock clock)
 {
+    public static bool RequiresSalonWideScope(string key) =>
+        key is "new-customers" or "loyalty" or "referrals" or "giftcards";
+
     public static readonly (string Key, string Title, string Group)[] All =
     [
         ("sales-day", "Daily sales", "Sales"), ("sales-month", "Monthly sales", "Sales"), ("sales-year", "Yearly sales", "Sales"),
@@ -34,7 +37,13 @@ public partial class ReportService(AppDbContext db, SalonClock clock)
     {
         var meta = All.FirstOrDefault(r => r.Key == key);
         if (meta.Key is null) throw new BusinessException("Unknown report.");
-        if (to < from || to.DayNumber - from.DayNumber > 3660) throw new BusinessException("Choose a sensible date range.");
+        if (db.CurrentBranchId is int assigned)
+        {
+            if (RequiresSalonWideScope(key) || branch is int requested && requested != assigned)
+                throw new UnauthorizedAccessException("This report is outside your assigned branch.");
+        }
+        if (to < from || to == DateOnly.MaxValue || to.DayNumber - from.DayNumber > 3660)
+            throw new BusinessException("Choose a sensible date range.");
         var start = clock.ToUtc(from.ToDateTime(TimeOnly.MinValue));
         var end = clock.ToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue));
         DateOnly Day(DateTime utc) => DateOnly.FromDateTime(clock.ToLocal(utc));
@@ -120,7 +129,7 @@ public partial class ReportService(AppDbContext db, SalonClock clock)
                 return Make(["Date", "Invoice", "Customer", "Mobile", "Balance"], rows.Select(i => new object?[] { Day(i.CreatedDate), i.Number, i.Customer?.FullName, i.Customer?.Mobile, i.Balance }), "All unpaid bills, whatever the dates chosen.");
             }
             case "branchcompare":
-                return await BranchCompareAsync(meta.Title, start, end);
+                return await BranchCompareAsync(meta.Title, start, end, db.CurrentBranchId);
             case "giftcards":
                 return await GiftCardsAsync(meta.Title, from, to);
             case "aging":

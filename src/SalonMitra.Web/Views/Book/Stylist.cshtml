@@ -1,0 +1,64 @@
+@using SalonMitra.Web.Controllers
+@inject SalonClock Clock
+@model StylistScreen
+@{
+    var salon = (Tenant)ViewBag.Salon;
+    ViewData["Title"] = Model.Name;
+    var portrait = Model.Pictures.FirstOrDefault(picture => picture.Kind == "stylist");
+    var portfolio = Model.Pictures.Where(picture => picture.Kind == "stylist-portfolio").ToList();
+}
+<a class="btn btn-link px-0" asp-action="Index" asp-route-slug="@salon.Slug" asp-route-branchId="@Model.BranchId">Back to booking</a>
+<header class="panel stylist-hero">
+    @if (portrait is not null)
+    {
+        <img class="stylist-portrait" src="/media/@(portrait.Id)?w=320" srcset="/media/@(portrait.Id)?w=160 160w, /media/@(portrait.Id)?w=320 320w" sizes="120px" width="320" height="320" alt="" />
+    }
+    <div>
+        <h1 class="h3">@Model.Name</h1>
+        <p class="text-muted">@Model.Branch</p>
+        @if (Model.Rating is double rating) { <p><strong>@rating.ToString("0.0") / 5</strong> <span class="text-muted">(@Model.Reviews)</span></p> }
+        @if (Model.Specializations is not null) { <p class="mb-2">@Model.Specializations</p> }
+        @if (Model.Experience is int years) { <p class="mb-0"><strong>@years</strong> <span>years of experience</span></p> }
+    </div>
+</header>
+@if (ViewBag.Me is Customer)
+{
+    <form asp-action="SaveStylist" asp-route-slug="@salon.Slug" asp-route-id="@Model.Id" method="post" class="mb-3">
+        <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+        <button class="btn btn-outline-primary" name="save" value="@(!Model.IsSaved ? "true" : "false")">@(Model.IsSaved ? "Remove from favourites" : "Save to favourites")</button>
+    </form>
+}
+@if (Model.Services.Count > 0)
+{
+    <form class="panel" method="get" asp-action="Index" asp-route-slug="@salon.Slug">
+        <h2 class="h5">Book this stylist</h2>
+        <input type="hidden" name="branchId" value="@Model.BranchId" />
+        <input type="hidden" name="employeeId" value="@Model.Id" />
+        <label class="form-label" for="stylist-service">Service</label>
+        <select class="form-select mb-3" id="stylist-service" name="serviceIds" required>
+            @foreach (var service in Model.Services)
+            {
+                <option value="@service.Id">@service.Name · @service.Duration min · @Prefs.Symbol@service.Price.ToString("N2")</option>
+            }
+        </select>
+        <label class="form-label" for="stylist-date">Date</label>
+        <input class="form-control mb-3" id="stylist-date" type="date" name="date" required value="@Clock.Today.ToString("yyyy-MM-dd")"
+               min="@Clock.Today.ToString("yyyy-MM-dd")" max="@Clock.Today.AddDays(salon.BookingDaysAhead).ToString("yyyy-MM-dd")" />
+        <button class="btn btn-primary">Show free times</button>
+    </form>
+}
+@if (portfolio.Count > 0)
+{
+    <section class="panel">
+        <h2 class="h5">Portfolio</h2>
+        <div class="stylist-gallery">
+            @foreach (var picture in portfolio)
+            {
+                <a href="/media/@(picture.Id)?w=960" aria-label="View portfolio picture">
+                    <img src="/media/@(picture.Id)?w=320" srcset="/media/@(picture.Id)?w=160 160w, /media/@(picture.Id)?w=320 320w, /media/@(picture.Id)?w=480 480w"
+                         sizes="(max-width: 480px) 45vw, 180px" loading="lazy" width="320" height="400" alt="" />
+                </a>
+            }
+        </div>
+    </section>
+}

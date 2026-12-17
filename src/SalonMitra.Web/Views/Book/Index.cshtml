@@ -1,11 +1,18 @@
 @using SalonMitra.Web.Controllers
+@inject SalonAiService SalonAi
 @model BookScreen
 @{
     var salon = (Tenant)ViewBag.Salon; var me = ViewBag.Me as Customer; DateOnly last = ViewBag.Last;
     ViewData["Title"] = "Book an appointment";
     var back = Context.Request.Path + Context.Request.QueryString;
+    var selectedServices = Model.Services.Where(service => Model.ServiceIds.Contains(service.Id)).ToList();
+    var selectedBranch = Model.Branches.SingleOrDefault(branch => branch.Id == Model.BranchId);
 }
 <h1 class="h3">Book an appointment</h1>
+@if (await SalonAi.IsAvailableAsync(SalonAiFeature.ImagePreviews) || await SalonAi.IsAvailableAsync(SalonAiFeature.CustomerRecommendations))
+{
+    <p><a class="btn btn-outline-primary" asp-action="AiStudio" asp-route-slug="@salon.Slug">AI style studio</a></p>
+}
 @if (salon.About is not null) { <p style="white-space:pre-wrap">@salon.About</p> }
 @{ var gallery = (List<int>)ViewBag.Gallery; }
 @if (gallery.Count > 0 && Model.Slots is null)
@@ -15,9 +22,13 @@
 <form method="get" class="panel">
     @if (Model.Branches.Count > 1)
     {
-        <label class="form-label">Branch</label><select name="branchId" class="form-select mb-2">@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select>
+        <label class="form-label" for="booking-branch">Branch</label><select id="booking-branch" name="branchId" class="form-select mb-2" data-booking-branch>@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select>
     }
     else { <input type="hidden" name="branchId" value="@Model.BranchId" /> }
+    @if (selectedBranch is not null)
+    {
+        <p class="small text-muted">@selectedBranch.Name @if (selectedBranch.Address is not null) { <span>· @selectedBranch.Address</span> } <span>· @selectedBranch.OpensAt.ToString(Prefs.Time) – @selectedBranch.ClosesAt.ToString(Prefs.Time)</span></p>
+    }
     <label class="form-label">Services</label>
     @foreach (var group in Model.Services.GroupBy(s => s.Category))
     {
@@ -30,6 +41,18 @@
     </div>
     <button class="btn btn-primary mt-3 w-100">Show free times</button>
 </form>
+@if (Model.Slots is null && Model.Staff.Any(staff => staff.PublishStylistProfile && staff.StylistDisplayName is not null))
+{
+    <section class="panel" aria-labelledby="meet-stylists">
+        <h2 id="meet-stylists" class="h5">Meet the stylists</h2>
+        <div class="stylist-links">
+            @foreach (var stylist in Model.Staff.Where(staff => staff.PublishStylistProfile && staff.StylistDisplayName is not null))
+            {
+                <a class="btn btn-outline-primary" asp-action="Stylist" asp-route-slug="@salon.Slug" asp-route-id="@stylist.Id">@stylist.StylistDisplayName</a>
+            }
+        </div>
+    </section>
+}
 @if (Model.Slots is not null)
 {
     <form asp-controller="Book" asp-action="Confirm" asp-route-slug="@salon.Slug" method="post" class="panel">
@@ -53,6 +76,17 @@
             <input type="hidden" name="branchId" value="@Model.BranchId" /><input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" />
             <input type="hidden" name="employeeId" value="@Model.EmployeeId" /><input type="hidden" name="returnUrl" value="@back" />
             @foreach (var id in Model.ServiceIds) { <input type="hidden" name="serviceIds" value="@id" /> }
+            <div class="booking-summary">
+                <h3 class="h6">Booking summary</h3>
+                <ul class="list-unstyled small mb-2">
+                    @foreach (var service in selectedServices)
+                    {
+                        <li>@service.Name <span>· @service.DurationMinutes min <span aria-hidden="true">·</span> @Prefs.Symbol@service.Price.ToString("N2")</span></li>
+                    }
+                </ul>
+                <p class="mb-2"><strong>@selectedServices.Sum(s => s.DurationMinutes) min <span aria-hidden="true">·</span> @Prefs.Symbol@selectedServices.Sum(s => s.Price).ToString("N2")</strong></p>
+                <a class="small" asp-action="Terms" asp-route-slug="@salon.Slug">Terms and cancellation policy</a>
+            </div>
             <div class="slots">@foreach (var s in Model.Slots) { <label><input type="radio" name="time" value="@s.Time.ToString("HH:mm")" required /> <span>@s.Time.ToString(Prefs.Time)</span></label> }</div>
             <input name="notes" class="form-control my-2" placeholder="Anything we should know?" maxlength="500" />
             @if (me is null) { <a class="btn btn-primary w-100" asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug" asp-route-returnUrl="@back">Sign in to book</a> }

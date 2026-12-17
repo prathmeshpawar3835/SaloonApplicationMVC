@@ -116,7 +116,7 @@ public class PlansController(AppDbContext db) : SuperAdminController
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
-        if (id == 0) return View(new PlanInput { Features = [.. Features.All] });
+        if (id == 0) return View(new PlanInput { Features = Features.All.Where(feature => feature != Features.Ai).ToList() });
         var p = await db.Plans.FindAsync(id);
         if (p is null) return NotFound();
         return View(new PlanInput

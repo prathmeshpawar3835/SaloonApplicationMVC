@@ -60,7 +60,8 @@ public class ReviewService(AppDbContext db, SalonClock clock, IConfiguration con
             {
                 db.Messages.Add(new OutboxMessage
                 {
-                    TenantId = visit.TenantId, Channel = channel.Value, Recipient = visit.Customer.Mobile, DedupeKey = $"review:{visit.Id}", NextAttemptUtc = now,
+                    TenantId = visit.TenantId, CustomerId = visit.Customer.Id, RequiresMarketingConsent = true, Channel = channel.Value,
+                    Recipient = visit.Customer.Mobile, DedupeKey = $"review:{visit.Id}", NextAttemptUtc = now,
                     Body = $"Thank you for visiting {salons[visit.TenantId]}. How was your visit? Rate us here: {root}/review/{request.Token}"
                 });
                 request.QueuedUtc = now;

@@ -30,7 +30,7 @@ public static class DbSeeder
 
         if (!await db.Plans.AnyAsync())
         {
-            var all = string.Join(',', Features.All);
+            var all = string.Join(',', Features.All.Where(feature => feature != Features.Ai));
             db.Plans.AddRange(
                 new SubscriptionPlan { Name = "Starter", Code = "STARTER", Cycle = BillingCycle.Monthly, Price = 499, TaxPercent = 18, ValidityDays = 30, TrialDays = 14, GraceDays = 5, MaxBranches = 1, MaxStaff = 3, MaxCustomers = 500, DisplayOrder = 1, Features = "Appointments,Billing,Customers,Staff,OnlineBooking,Reports" },
                 new SubscriptionPlan { Name = "Growth", Code = "GROWTH", Cycle = BillingCycle.Monthly, Price = 999, TaxPercent = 18, ValidityDays = 30, TrialDays = 14, GraceDays = 7, MaxBranches = 3, MaxStaff = 15, DisplayOrder = 2, IsRecommended = true, Features = all },

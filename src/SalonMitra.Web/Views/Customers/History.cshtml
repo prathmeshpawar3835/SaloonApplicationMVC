@@ -10,6 +10,10 @@
     <div class="stat"><span>Loyalty points</span><b>@c.LoyaltyPoints</b></div>
     <div class="stat"><span>Visits billed</span><b>@Model.Invoices.Count(i => i.Status == InvoiceStatus.Finalized)</b></div>
 </div>
+@if (User.IsInRole("Owner") && c.DeletionRequestedUtc is DateTime requested)
+{
+    <div class="alert alert-warning">Account deletion requested <time datetime="@DateTime.SpecifyKind(requested, DateTimeKind.Utc).ToString("O")">@Clock.ToLocal(requested).ToString(Prefs.Date)</time>.</div>
+}
 <div class="panel">
     @if (c.PhotoFileId is int photo) { <img class="photo mb-2" src="/files/@photo" alt="Photo of @c.FullName" /> }
     <div>@c.Mobile @c.Email</div>

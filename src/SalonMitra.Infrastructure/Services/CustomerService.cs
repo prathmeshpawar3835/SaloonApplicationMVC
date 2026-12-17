@@ -79,6 +79,10 @@ public partial class CustomerService(AppDbContext db, SubscriptionService subscr
         if (keepId == removeId) throw new BusinessException("Choose two different customers.");
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.LockAsync($"billing:{TenantId}");
+        await db.LockAsync($"saved-products:{TenantId}:{Math.Min(keepId, removeId)}");
+        await db.LockAsync($"saved-products:{TenantId}:{Math.Max(keepId, removeId)}");
+        await db.LockAsync($"saved-stylists:{TenantId}:{Math.Min(keepId, removeId)}");
+        await db.LockAsync($"saved-stylists:{TenantId}:{Math.Max(keepId, removeId)}");
         db.ChangeTracker.Clear();
         var keep = await db.Customers.SingleOrDefaultAsync(c => c.Id == keepId);
         var remove = await db.Customers.SingleOrDefaultAsync(c => c.Id == removeId);
@@ -90,6 +94,13 @@ public partial class CustomerService(AppDbContext db, SubscriptionService subscr
         await db.Reviews.Where(x => x.CustomerId == removeId).ExecuteUpdateAsync(u => u.SetProperty(x => x.CustomerId, keepId));
         await db.Feedback.Where(x => x.CustomerId == removeId).ExecuteUpdateAsync(u => u.SetProperty(x => x.CustomerId, keepId));
         await db.LoyaltyTransactions.Where(x => x.CustomerId == removeId).ExecuteUpdateAsync(u => u.SetProperty(x => x.CustomerId, keepId));
+        await db.ShopOrders.Where(x => x.CustomerId == removeId).ExecuteUpdateAsync(u => u.SetProperty(x => x.CustomerId, keepId));
+        var alreadySaved = db.SavedProducts.Where(row => row.CustomerId == keepId).Select(row => row.ProductId);
+        await db.SavedProducts.Where(row => row.CustomerId == removeId && alreadySaved.Contains(row.ProductId)).ExecuteDeleteAsync();
+        await db.SavedProducts.Where(row => row.CustomerId == removeId).ExecuteUpdateAsync(update => update.SetProperty(row => row.CustomerId, keepId));
+        var savedStylists = db.SavedStylists.Where(row => row.CustomerId == keepId).Select(row => row.EmployeeId);
+        await db.SavedStylists.Where(row => row.CustomerId == removeId && savedStylists.Contains(row.EmployeeId)).ExecuteDeleteAsync();
+        await db.SavedStylists.Where(row => row.CustomerId == removeId).ExecuteUpdateAsync(update => update.SetProperty(row => row.CustomerId, keepId));
         await db.PaymentOrders.Where(x => x.TenantId == TenantId && x.CustomerId == removeId).ExecuteUpdateAsync(u => u.SetProperty(x => x.CustomerId, keepId));
         await db.Customers.Where(x => x.ReferredById == removeId).ExecuteUpdateAsync(u => u.SetProperty(x => x.ReferredById, x => x.Id == keepId ? null : (int?)keepId));
 
@@ -102,7 +113,8 @@ public partial class CustomerService(AppDbContext db, SubscriptionService subscr
         keep.Address ??= remove.Address;
         string? Both(string? a, string? b) => string.IsNullOrWhiteSpace(b) || a == b ? a : string.IsNullOrWhiteSpace(a) ? b : Cut($"{a}; {b}", 1000);
         (keep.Notes, keep.AllergyNotes, keep.PrivateNotes) = (Both(keep.Notes, remove.Notes), Both(keep.AllergyNotes, remove.AllergyNotes), Both(keep.PrivateNotes, remove.PrivateNotes));
-        db.Customers.Remove(remove);
+        (remove.IsDeleted, remove.Mobile, remove.Email, remove.PasswordHash, remove.ReferralCode, remove.PortalVerified)
+            = (true, $"del{remove.Id}", null, null, null, false);
         db.Audit("Customers merged", $"{removeId} into {keepId}");
         await db.SaveChangesAsync();
         await tx.CommitAsync();

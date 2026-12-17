@@ -13,5 +13,28 @@
         <label class="s-small"><input type="checkbox" name="marketing" value="true" checked="@Model.MarketingOptIn" /> Send me offers and reminders</label>
         <div style="margin-top:1rem;display:flex;gap:.6rem;flex-wrap:wrap"><button class="s-btn">Save</button><a class="s-btn s-btn-ghost" href="@b/orders">My orders</a><a class="s-btn s-btn-ghost" href="/book/@(((Tenant)ViewBag.Salon).Slug)/mine">My bookings</a></div>
     </form>
-    <form method="post" action="@b/logout" style="margin:1.2rem 0 3rem">@Html.AntiForgeryToken()<button class="s-btn s-btn-ghost">Sign out</button></form>
+    @if (ViewBag.Wallet is decimal wallet)
+    {
+        <section class="s-box" style="margin-top:1.2rem">
+            <h2>Wallet and rewards</h2>
+            <p>Wallet balance <strong>@Prefs.Symbol@wallet.ToString("N2")</strong></p>
+            <p>Loyalty points <strong>@Model.LoyaltyPoints.ToString("N0")</strong></p>
+            @if (Model.ReferralCode is not null) { <p>Your referral code <strong>@Model.ReferralCode</strong></p> }
+            @if (ViewBag.GiftCards is List<GiftCardSummary> { Count: > 0 } giftCards)
+            {
+                <h3>Gift cards you bought</h3>
+                <ul>
+                    @foreach (var card in giftCards)
+                    {
+                        <li>@Prefs.Symbol@card.Balance.ToString("N2") @if (card.ExpiresOn is DateOnly end) { <span>· Expires @end.ToString(Prefs.Date)</span> }</li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin:1.2rem 0 3rem">
+        <a class="s-btn s-btn-ghost" href="@b/saved">Saved products</a>
+        <a class="s-btn s-btn-ghost" href="/book/@(((Tenant)ViewBag.Salon).Slug)/account">Account security and privacy</a>
+        <form method="post" action="@b/logout">@Html.AntiForgeryToken()<button class="s-btn s-btn-ghost">Sign out</button></form>
+    </div>
 </div>

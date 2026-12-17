@@ -82,6 +82,31 @@ public class ConcurrencyTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Booking_slots_and_writes_both_exclude_a_scheduled_shift_break()
+    {
+        var (tenantId, branchId) = await NewSalonAsync();
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var shift = new Shift { Name = "Day", Start = new(9, 0), End = new(18, 0), BreakStartsAt = new(12, 0), BreakMinutes = 60 };
+        var customer = new Customer { FullName = "Asha", Mobile = "9000000013" };
+        var product = new SalonService { Name = "Haircut", DurationMinutes = 30 };
+        db.AddRange(shift, customer, product);
+        await db.SaveChangesAsync();
+        var employee = new Employee { BranchId = branchId, FullName = "Stylist", ShiftId = shift.Id };
+        db.Employees.Add(employee);
+        await db.SaveChangesAsync();
+        var date = app.Clock.Today.AddDays(2);
+        var service = new AppointmentService(db, app.Clock);
+
+        var times = await service.SlotsAsync(branchId, date, [product.Id], employee.Id);
+        Assert.Contains(times, s => s.Time == new TimeOnly(11, 30));
+        Assert.DoesNotContain(times, s => s.Time >= new TimeOnly(11, 45) && s.Time < new TimeOnly(13, 0));
+        Assert.Contains(times, s => s.Time == new TimeOnly(13, 0));
+        await Assert.ThrowsAsync<BusinessException>(() => service.BookAsync(
+            new BookingRequest(branchId, customer.Id, employee.Id, date.ToDateTime(new(12, 15)), [product.Id], null)));
+        Assert.Empty(await db.Appointments.ToListAsync());
+    }
+
+    [Fact]
     public async Task The_same_bill_sent_many_times_is_saved_once()
     {
         var (tenantId, branchId) = await NewSalonAsync();
@@ -124,7 +149,12 @@ public class ConcurrencyTests(AppFixture app)
         db.PaymentOrders.Add(new PaymentOrder { TenantId = tenantId, Purpose = PaymentPurpose.Subscription, ReferenceId = invoice.Id, Amount = invoice.Total, ProviderOrderId = orderId });
         await db.SaveChangesAsync();
         var before = await db.Subscriptions.CountAsync(s => s.TenantId == tenantId);
-        var body = System.Text.Json.JsonSerializer.Serialize(new { @event = "payment.captured", payload = new { payment = new { entity = new { id = "pay_r", order_id = orderId } } } });
+        var amount = (long)Math.Round(invoice.Total * 100m);
+        var body = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            @event = "payment.captured",
+            payload = new { payment = new { entity = new { id = "pay_r", order_id = orderId, amount, currency = "INR", status = "captured" } } }
+        });
         var signature = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(AppFixture.WebhookSecret), Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
 
         await Task.WhenAll(Enumerable.Range(0, 5).Select(async n =>

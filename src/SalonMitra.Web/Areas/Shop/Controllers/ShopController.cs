@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
@@ -17,6 +16,9 @@ using SalonMitra.Web.Infrastructure;
 namespace SalonMitra.Web.Areas.Shop.Controllers;
 
 public record ProductCard(Product Product, int? ImageId, decimal Stock);
+public record StyleGallery(IReadOnlyList<(HairStyle Style, int? Image)> Styles, IReadOnlyList<string> Categories,
+    IReadOnlyList<string> Colors, string? Query, string? Gender, string? Category, string? Length, string? Color, bool Trending);
+public record StyleDetails(HairStyle Style, IReadOnlyList<ItemImage> Images, SalonService? Service);
 
 /// <summary>
 /// The customer-facing shop at /shop/{salon}: its own look, home page, branch choice, services, hairstyles, products, cart and orders.
@@ -24,7 +26,8 @@ public record ProductCard(Product Product, int? ImageId, decimal Stock);
 /// </summary>
 [Area("Shop")]
 [Route("shop/{slug}")]
-public partial class ShopController(AppDbContext db, ShopService shop, PortalService portal, SubscriptionService subscriptions, SalonClock clock, IDataProtectionProvider protection) : Controller
+public partial class ShopController(AppDbContext db, ShopService shop, PortalService portal, SubscriptionService subscriptions,
+    SalonClock clock, IDataProtectionProvider protection, CustomerSignIn signIn) : Controller
 {
     private Tenant _salon = null!;
     private Customer? _me;
@@ -46,12 +49,8 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
         if (!salon.ShopEnabled || !status.Has(Features.OnlineBooking) || !status.Has(Features.Inventory)) { context.Result = View("Closed"); return; }
         _canOrder = status.AllowsChanges;
 
-        var auth = await HttpContext.AuthenticateAsync(BookController.Scheme);
-        if (auth.Succeeded && auth.Principal.FindFirstValue("salon") == salon.Id.ToString() && int.TryParse(auth.Principal.FindFirstValue("customer"), out var id))
-        {
-            var me = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id);
-            if (me?.PasswordHash is not null && auth.Principal.FindFirstValue("stamp") == BookController.Stamp(me)) _me = me;
-        }
+        await HttpContext.AuthenticateAsync(BookController.Scheme);
+        _me = CustomerCookieEvents.ForTenant(HttpContext, salon.Id);
         _branches = await db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync();
         // One branch is chosen for the customer; with several the remembered choice is used only while it is still an active branch.
         _branch = _branches.Count == 1 ? _branches[0] : _branches.FirstOrDefault(b => Request.Cookies[BranchCookie] == b.Id.ToString());
@@ -99,6 +98,7 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
             var products = await shop.VisibleProducts(_branch.Id).OrderByDescending(p => p.IsFeatured).ThenBy(p => p.Name).Take(8).ToListAsync();
             var stock = await shop.StockAsync(_branch.Id, products.Select(p => p.Id));
             model.Products = products.Select(p => new ProductCard(p, images.Where(i => i.Kind == "product" && i.ItemId == p.Id).OrderBy(i => i.SortOrder).FirstOrDefault()?.Id, stock.GetValueOrDefault(p.Id))).ToList();
+            model.RecentProducts = await ProductCardsAsync(ReadRecentProducts());
         }
         model.BranchImages = images.Where(i => i.Kind == "branch").ToDictionary(i => i.ItemId, i => i.Id);
         model.Reviews = await db.Reviews.AsNoTracking().Where(r => r.Rating >= 4 && r.Comment != null).OrderByDescending(r => r.Id).Take(3).Select(r => new { r.Rating, r.Comment, Name = r.Customer!.FullName }).ToListAsync()
@@ -126,12 +126,39 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
     }
 
     [HttpGet("styles")]
-    public async Task<IActionResult> Styles(string? gender)
+    public async Task<IActionResult> Styles(string? gender, string? q, string? category, string? length, string? color,
+        bool trending = false, CancellationToken ct = default)
     {
-        var images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "style").ToListAsync();
-        var styles = await db.HairStyles.AsNoTracking().Where(s => s.IsActive && (string.IsNullOrEmpty(gender) || s.Gender == gender || s.Gender == "Unisex")).OrderByDescending(s => s.IsTrending).ThenBy(s => s.SortOrder).ThenBy(s => s.Name).ToListAsync();
-        ViewBag.Gender = gender;
-        return View(styles.Select(s => (s, images.Where(i => i.ItemId == s.Id).OrderBy(i => i.SortOrder).FirstOrDefault()?.Id)).ToList());
+        q = q?.Trim();
+        if (q?.Length > 100 || category?.Length > 60 || color?.Length > 60) return BadRequest();
+        var gallery = db.HairStyles.AsNoTracking().Where(s => s.IsActive);
+        var categories = await gallery.Where(s => s.Category != null).Select(s => s.Category!).Distinct().OrderBy(value => value).ToListAsync(ct);
+        var colors = await gallery.Where(s => s.HairColor != null).Select(s => s.HairColor!).Distinct().OrderBy(value => value).ToListAsync(ct);
+        if (gender is "Male" or "Female") gallery = gallery.Where(s => s.Gender == gender || s.Gender == "Unisex");
+        if (gender == "Unisex") gallery = gallery.Where(s => s.Gender == gender);
+        if (!string.IsNullOrEmpty(q)) gallery = gallery.Where(s => s.Name.Contains(q) || s.Description != null && s.Description.Contains(q));
+        if (!string.IsNullOrEmpty(category)) gallery = gallery.Where(s => s.Category == category);
+        if (!string.IsNullOrEmpty(length)) gallery = gallery.Where(s => s.HairLength == length);
+        if (!string.IsNullOrEmpty(color)) gallery = gallery.Where(s => s.HairColor == color);
+        if (trending) gallery = gallery.Where(s => s.IsTrending);
+        var styles = await gallery.OrderByDescending(s => s.IsTrending).ThenBy(s => s.SortOrder).ThenBy(s => s.Name).ToListAsync(ct);
+        var ids = styles.Select(style => style.Id).ToList();
+        var images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "style" && ids.Contains(i.ItemId))
+            .OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToListAsync(ct);
+        var first = images.GroupBy(i => i.ItemId).ToDictionary(group => group.Key, group => (int?)group.First().Id);
+        return View(new StyleGallery(styles.Select(style => (style, first.GetValueOrDefault(style.Id))).ToList(), categories, colors,
+            q, gender, category, length, color, trending));
+    }
+
+    [HttpGet("style/{id:int}")]
+    public async Task<IActionResult> Style(int id, CancellationToken ct)
+    {
+        var style = await db.HairStyles.AsNoTracking().SingleOrDefaultAsync(value => value.Id == id && value.IsActive, ct);
+        if (style is null) return NotFound();
+        var images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "style" && i.ItemId == id)
+            .OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToListAsync(ct);
+        var service = style.ServiceId is null ? null : (await VisibleServicesAsync()).SingleOrDefault(s => s.Id == style.ServiceId);
+        return View(new StyleDetails(style, images, service));
     }
 
     [HttpGet("products")]
@@ -139,13 +166,12 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
     {
         var screen = new ProductsScreen { Q = q, Category = category, Sort = sort, Min = min, Max = max, InStock = inStock, Page = Math.Max(1, page) };
         if (_branch is null) return View(screen);
-        var query = shop.VisibleProducts(_branch.Id);
+        var query = inStock ? shop.InStockProducts(_branch.Id) : shop.VisibleProducts(_branch.Id);
         screen.Categories = await query.Where(p => p.Category != null).Select(p => p.Category!).Distinct().OrderBy(c => c).ToListAsync();
         if (!string.IsNullOrWhiteSpace(q)) query = query.Where(p => p.Name.Contains(q.Trim()) || (p.Category != null && p.Category.Contains(q.Trim())) || (p.Description != null && p.Description.Contains(q.Trim())));
         if (!string.IsNullOrEmpty(category)) query = query.Where(p => p.Category == category);
         if (min is decimal lo) query = query.Where(p => p.SellingPrice >= lo);
         if (max is decimal hi) query = query.Where(p => p.SellingPrice <= hi);
-        if (inStock) query = query.Where(p => db.Stocks.Any(s => s.ProductId == p.Id && s.BranchId == _branch.Id && s.Quantity > 0));
         query = sort switch { "low" => query.OrderBy(p => p.SellingPrice), "high" => query.OrderByDescending(p => p.SellingPrice), "name" => query.OrderBy(p => p.Name), _ => query.OrderByDescending(p => p.IsFeatured).ThenBy(p => p.Name) };
         screen.Total = await query.CountAsync();
         var products = await query.Skip((screen.Page - 1) * ProductsScreen.PageSize).Take(ProductsScreen.PageSize).ToListAsync();
@@ -162,10 +188,13 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
         if (_branch is null) return Redirect($"/shop/{_salon.Slug}/products");
         var product = await shop.VisibleProducts(_branch.Id).SingleOrDefaultAsync(p => p.Id == id);
         if (product is null) return View("NotAvailable");
+        RememberProduct(id);
+        ViewBag.Saved = _me is not null && await db.SavedProducts.AnyAsync(row => row.CustomerId == _me.Id && row.ProductId == id);
         ViewBag.Stock = (await shop.StockAsync(_branch.Id, [id])).GetValueOrDefault(id);
         ViewBag.Images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "product" && i.ItemId == id).OrderBy(i => i.SortOrder).ToListAsync();
-        ViewBag.Related = await shop.VisibleProducts(_branch.Id).Where(p => p.Id != id && p.Category == product.Category).OrderBy(p => p.Name).Take(4).ToListAsync();
-        ViewBag.RelatedImages = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "product").ToListAsync();
+        var related = await shop.VisibleProducts(_branch.Id).Where(p => p.Id != id && p.Category == product.Category)
+            .OrderBy(p => p.Name).ThenBy(p => p.Id).Take(4).Select(p => p.Id).ToListAsync();
+        ViewBag.Related = await ProductCardsAsync(related);
         return View(product);
     }
 
@@ -204,6 +233,7 @@ public class ShopHome
     public List<SalonService> Offers { get; set; } = [];
     public List<MembershipPlan> Plans { get; set; } = [];
     public List<ProductCard> Products { get; set; } = [];
+    public IReadOnlyList<ProductCard> RecentProducts { get; set; } = [];
     public Dictionary<int, int> BranchImages { get; set; } = [];
     public List<(string Name, int Rating, string Comment)> Reviews { get; set; } = [];
 }

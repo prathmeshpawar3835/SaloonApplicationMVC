@@ -29,6 +29,39 @@
     </div>
     <button class="btn btn-primary mt-3">Save profile</button>
 </form>
+@if (Model.CanPublishStylist)
+{
+    <section class="panel" aria-labelledby="public-stylist-title">
+        <h2 id="public-stylist-title">Public stylist profile</h2>
+        <form asp-action="SaveStylist" asp-route-id="@e.Id" method="post">
+            <div class="row g-3">
+                <div class="col-md-8"><label class="form-label" for="stylist-display">Public display name</label><input class="form-control" id="stylist-display" name="DisplayName" maxlength="100" value="@e.StylistDisplayName" /></div>
+                <div class="col-md-4"><label class="form-label" for="stylist-experience">Years of experience</label><input class="form-control" id="stylist-experience" type="number" min="0" max="80" name="ExperienceYears" value="@e.StylistExperienceYears" /></div>
+                <div class="col-12"><label class="form-label" for="stylist-specializations">Specializations</label><textarea class="form-control" id="stylist-specializations" name="Specializations" maxlength="300" rows="2">@e.StylistSpecializations</textarea></div>
+            </div>
+            <label class="d-block my-3"><input class="form-check-input" type="checkbox" name="Publish" value="true" checked="@e.PublishStylistProfile" /> Publish this profile with the stylist’s permission</label>
+            <button class="btn btn-primary">Save public profile</button>
+        </form>
+        <hr />
+        <div class="stylist-gallery mb-3">
+            @foreach (var picture in Model.StylistImages)
+            {
+                <figure class="mb-0">
+                    <img src="/media/@(picture.Id)?w=320" loading="lazy" width="320" height="@(picture.Kind == "stylist" ? 320 : 400)" alt="@(picture.Kind == "stylist" ? "Portrait" : "Portfolio picture")" />
+                    <form asp-action="RemoveStylistImage" asp-route-id="@e.Id" method="post">
+                        <input type="hidden" name="imageId" value="@picture.Id" />
+                        <button class="btn btn-link px-0 text-danger">Remove picture</button>
+                    </form>
+                </figure>
+            }
+        </div>
+        <form asp-action="AddStylistImage" asp-route-id="@e.Id" method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+            <div class="col-md-4"><label class="form-label" for="stylist-picture-kind">Picture type</label><select class="form-select" id="stylist-picture-kind" name="kind"><option value="stylist">Portrait</option><option value="stylist-portfolio">Portfolio picture</option></select></div>
+            <div class="col-md-5"><label class="form-label" for="stylist-picture">Picture approved for public display</label><input class="form-control" id="stylist-picture" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></div>
+            <div class="col-md-3"><button class="btn btn-outline-primary">Upload picture</button></div>
+        </form>
+    </section>
+}
 <div class="grid2">
     <div class="panel"><h2>Documents</h2>
         @foreach (var d in Model.Documents)

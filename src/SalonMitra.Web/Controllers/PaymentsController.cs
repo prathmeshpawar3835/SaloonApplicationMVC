@@ -57,7 +57,7 @@ public class PaymentsController(AppDbContext db, CommerceService commerce, Razor
     }
 
     [HttpPost("verify")]
-    public async Task<IActionResult> Verify(string razorpay_order_id, string razorpay_payment_id, string razorpay_signature, string? back)
+    public async Task<IActionResult> Verify(string razorpay_order_id, string razorpay_payment_id, string razorpay_signature, string? back, CancellationToken ct)
     {
         if (!razorpay.VerifyPayment(razorpay_order_id, razorpay_payment_id, razorpay_signature))
         {
@@ -65,42 +65,64 @@ public class PaymentsController(AppDbContext db, CommerceService commerce, Razor
         }
         else
         {
-            var order = await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(o => o.ProviderOrderId == razorpay_order_id);
+            var order = await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(o => o.ProviderOrderId == razorpay_order_id, ct);
             if (order is null) return NotFound();
-            HttpContext.Items[HttpTenantContext.PortalTenant] = order.TenantId;
-            await commerce.CompleteAsync(razorpay_order_id, razorpay_payment_id);
-            TempData["Success"] = "Payment received. Thank you.";
+            var payment = await razorpay.FetchPaymentAsync(razorpay_payment_id, ct);
+            if (payment?.MatchesCapture(razorpay_payment_id, razorpay_order_id, order.Amount) == true)
+            {
+                HttpContext.Items[HttpTenantContext.PortalTenant] = order.TenantId;
+                await commerce.CompleteAsync(razorpay_order_id, razorpay_payment_id);
+                TempData["Success"] = "Payment received. Thank you.";
+            }
+            else TempData["Error"] = "Payment confirmation is pending. Check its status before making another payment.";
         }
         return LocalRedirect(Url.IsLocalUrl(back) ? back! : "/");
     }
 
-    [HttpPost("webhook"), IgnoreAntiforgeryToken]
-    public async Task<IActionResult> Webhook()
+    [HttpPost("webhook"), IgnoreAntiforgeryToken, RequestSizeLimit(256 * 1024)]
+    public async Task<IActionResult> Webhook(CancellationToken ct)
     {
         using var reader = new StreamReader(Request.Body, Encoding.UTF8);
-        var body = await reader.ReadToEndAsync();
+        var body = await reader.ReadToEndAsync(ct);
         if (!razorpay.VerifyWebhook(body, Request.Headers["X-Razorpay-Signature"].ToString())) return Unauthorized();
 
-        using var json = JsonDocument.Parse(body);
-        var name = json.RootElement.TryGetProperty("event", out var e) ? e.GetString() ?? "" : "";
-        string? orderId = null, paymentId = null;
-        if (json.RootElement.TryGetProperty("payload", out var payload) && payload.TryGetProperty("payment", out var payment) && payment.TryGetProperty("entity", out var entity))
+        JsonDocument json;
+        try { json = JsonDocument.Parse(body); }
+        catch (JsonException) { return BadRequest(); }
+        using (json) return await ProcessWebhookAsync(json.RootElement, body, ct);
+    }
+
+    private async Task<IActionResult> ProcessWebhookAsync(JsonElement root, string body, CancellationToken ct)
+    {
+        static bool Get(JsonElement parent, string key, out JsonElement value)
         {
-            orderId = entity.TryGetProperty("order_id", out var o) ? o.GetString() : null;
-            paymentId = entity.TryGetProperty("id", out var p) ? p.GetString() : null;
+            value = default;
+            return parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(key, out value);
         }
-        var eventId = Request.Headers["X-Razorpay-Event-Id"].ToString() is { Length: > 0 } sent ? sent : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
-        if (orderId is not null && paymentId is not null)
+        if (!Get(root, "event", out var eventName) || eventName.ValueKind != JsonValueKind.String
+            || eventName.GetString() is not { Length: > 0 and <= 100 } name) return BadRequest();
+        var eventId = Request.Headers["X-Razorpay-Event-Id"].ToString() is { Length: > 0 and <= 100 } sent
+            ? sent : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
+        string? orderId = null;
+        if (name is "payment.captured" or "order.paid" or "payment.failed"
+            && Get(root, "payload", out var payload) && Get(payload, "payment", out var payment)
+            && Get(payment, "entity", out var entity) && RazorpayPayment.FromJson(entity) is { OrderId: { Length: > 0 } providerOrderId } result)
         {
-            var order = await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(o => o.ProviderOrderId == orderId);
+            orderId = providerOrderId;
+            var order = await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(o => o.ProviderOrderId == orderId, ct);
             if (order is not null)
             {
                 HttpContext.Items[HttpTenantContext.PortalTenant] = order.TenantId;
                 // Completion is itself once-only, so it runs before the event is noted: a crash in between is retried.
-                if (name is "payment.captured" or "order.paid") await commerce.CompleteAsync(orderId, paymentId);
-                else if (name == "payment.failed") await commerce.FailAsync(orderId, "Payment failed at the gateway.");
+                if (name is "payment.captured" or "order.paid")
+                {
+                    if (!result.MatchesCapture(result.Id, orderId, order.Amount)) return UnprocessableEntity();
+                    await commerce.CompleteAsync(orderId, result.Id);
+                }
+                else if (result.Status == "failed") await commerce.FailAsync(orderId, "Payment failed at the gateway.");
             }
         }
+        else if (name is "payment.captured" or "order.paid") return BadRequest();
         await commerce.LogEventAsync(eventId, name, orderId);
         return Ok();
     }

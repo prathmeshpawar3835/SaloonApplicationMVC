@@ -210,6 +210,12 @@ h1 { font-size: clamp(2rem, 4vw, 3.2rem); } h2 { font-size: clamp(1.5rem, 2.6vw,
 .s-foot-base { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem; padding-block: 1rem; border-top: 1px solid rgba(255,255,255,.14); font-size: .82rem; }
 .s-lang .lang-switch a { color: rgba(255,255,255,.7); margin-left: .6rem; text-decoration: none; } .s-lang .lang-switch a.on { color: #fff; font-weight: 700; }
 .s-bottom { display: none; }
+.s-save-product { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .45rem 0; }
+.s-style-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
+.s-style-filters .s-input { width: 100%; margin-top: .25rem; }
+.s-style-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; grid-column: 1 / -1; }
+.s-share-look { margin-top: .8rem; }
+.s-share-look .s-input { margin-top: .5rem; width: 100%; }
 .pwa-update:not([hidden]) { position: fixed; inset: auto 1rem calc(5rem + env(safe-area-inset-bottom)) auto; z-index: 65; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); }
 
 @media (max-width: 991px) {

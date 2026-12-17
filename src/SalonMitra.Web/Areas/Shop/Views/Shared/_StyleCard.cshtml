@@ -1,6 +1,6 @@
 @model (HairStyle Style, int? Image)
-@{ string b = ViewBag.Base; var salon = (Tenant)ViewBag.Salon; }
-<a class="s-card" href="/book/@salon.Slug@(Model.Style.ServiceId is int sid ? $"?serviceIds={sid}" : "")">
+@{ string b = ViewBag.Base; }
+<a class="s-card" href="@b/style/@Model.Style.Id">
     <div class="frame-wrap">@if (Model.Style.IsTrending) { <span class="s-tag">Trending</span> }<partial name="_Img" model="@(new ImgModel(Model.Image, "style", Model.Style.Name, "(min-width: 992px) 20vw, 50vw"))" /></div>
-    <div class="s-card-body"><h3>@Model.Style.Name</h3>@if (Model.Style.Description is not null) { <span class="s-muted s-small">@Model.Style.Description</span> }<span class="s-more" style="margin-top:auto">Book this look →</span></div>
+    <div class="s-card-body"><h3>@Model.Style.Name</h3>@if (Model.Style.Description is not null) { <span class="s-muted s-small">@Model.Style.Description</span> }<span class="s-more" style="margin-top:auto">View this look</span></div>
 </a>

@@ -1,0 +1,90 @@
+@using SalonMitra.Web.Controllers
+@model AiStudioScreen
+@{ ViewData["Title"] = "AI style studio"; var salon = (Tenant)ViewBag.Salon; }
+<h1 class="h3">AI style studio</h1>
+@if (!Model.CanPreview && !Model.CanRecommend)
+{
+    <section class="panel">
+        <h2>AI previews and recommendations are unavailable at this salon</h2>
+        <p>You can still browse services, check availability, and book an appointment.</p>
+        <a class="btn btn-primary" asp-action="Index" asp-route-slug="@salon.Slug">View services and book</a>
+    </section>
+}
+<div asp-validation-summary="All" class="text-danger"></div>
+@if (Model.Preview is Guid preview)
+{
+    <section class="panel">
+        <h2>Hair preview</h2>
+        <p>AI preview. Ask your stylist about what is achievable in person.</p>
+        <img class="ai-preview" src="@Url.Action("AiPreviewImage", new { token = preview, slug = salon.Slug })" alt="AI-generated hairstyle or hair color preview" />
+        <form asp-action="DeleteAiPreview" asp-route-token="@preview" method="post"><button class="btn btn-outline-secondary mt-3">Delete preview</button></form>
+    </section>
+}
+@if (Model.CanPreview)
+{
+    <section class="panel">
+        <h2>Try a hairstyle or hair color</h2>
+        <form asp-action="AiPreview" method="post" enctype="multipart/form-data">
+            <label class="form-label" for="ai-photo">Your photo</label>
+            <input class="form-control mb-3" id="ai-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required />
+            @if (Model.Styles.Count > 0)
+            {
+                <label class="form-label" for="ai-style">Hairstyle</label>
+                <select class="form-select mb-3" id="ai-style" name="styleId"><option value="">Keep my hairstyle</option>
+                    @foreach (var style in Model.Styles) { <option value="@style.Id">@style.Name</option> }
+                </select>
+            }
+            <label class="form-label" for="ai-color">Hair color</label>
+            <select class="form-select mb-3" id="ai-color" name="color"><option value="">Keep my hair color</option>
+                @foreach (var color in (string[])ViewBag.PreviewColors) { <option value="@color">@color</option> }
+            </select>
+            <p class="small text-muted">Delete your preview whenever you like. SalonMitra’s copy expires after 10 minutes. OpenAI processes the uploaded photo under its <a href="https://developers.openai.com/api/docs/guides/your-data" rel="noreferrer">data retention controls</a>.</p>
+            <label class="d-block mb-3"><input type="checkbox" name="consent" value="true" required /> This is my photo and I consent to sending it to OpenAI for this preview.</label>
+            <button class="btn btn-primary">Generate preview</button>
+        </form>
+    </section>
+}
+@if (Model.CanRecommend)
+{
+    <section class="panel">
+        <h2>Find hairstyles and services</h2>
+        <form asp-action="AiRecommend" method="post">
+            <label class="form-label" for="ai-branch">Branch</label>
+            <select class="form-select mb-3" id="ai-branch" name="branchId" required>
+                @foreach (var branch in Model.Branches) { <option value="@branch.Id" selected="@(Model.BranchId == branch.Id)">@branch.Name</option> }
+            </select>
+            <label class="form-label" for="ai-preferences">Hair preferences and budget</label>
+            <textarea class="form-control mb-3" id="ai-preferences" name="preferences" rows="3" maxlength="250" required></textarea>
+            @if (ViewBag.Me is Customer { PortalVerified: true })
+            {
+                <label class="d-block mb-3"><input type="checkbox" name="useHistory" value="true" /> Include service selections from my recent visits at this branch.</label>
+            }
+            <label class="d-block mb-3"><input type="checkbox" name="consent" value="true" required /> I consent to sending these preferences to OpenAI for recommendations.</label>
+            <button class="btn btn-primary">Get recommendations</button>
+        </form>
+    </section>
+}
+@if (Model.StyleResults is not null && Model.ServiceResults is not null)
+{
+    <section class="panel">
+        <h2>Your recommendations</h2>
+        @if (Model.StyleResults.Count == 0 && Model.ServiceResults.Count == 0) { <div class="empty">No catalog entries matched your preferences.</div> }
+        @foreach (var style in Model.StyleResults)
+        {
+            <div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom">
+                <span>@style.Name</span>
+                @if (style.ServiceId is int serviceId)
+                {
+                    <a class="btn btn-outline-primary" asp-action="Index" asp-route-slug="@salon.Slug" asp-route-branchId="@Model.BranchId" asp-route-serviceIds="@serviceId">Check availability</a>
+                }
+            </div>
+        }
+        @foreach (var service in Model.ServiceResults)
+        {
+            <div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom">
+                <span>@service.Name · @Prefs.Symbol@service.Price.ToString("N2") · @service.Minutes min</span>
+                <a class="btn btn-outline-primary" asp-action="Index" asp-route-slug="@salon.Slug" asp-route-branchId="@Model.BranchId" asp-route-serviceIds="@service.Id">Check availability</a>
+            </div>
+        }
+    </section>
+}

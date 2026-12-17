@@ -21,18 +21,33 @@
 </div>
 <div class="panel">
     <h2>My appointments</h2>
-    @if (Model.Upcoming.Count == 0) { <div class="empty">No appointments today or later.</div> }
+    <nav class="d-flex flex-wrap gap-2 mb-2" aria-label="Appointment views">
+        @foreach (var tab in new[] { (Key: "today", Label: "Today"), (Key: "upcoming", Label: "Upcoming"), (Key: "history", Label: "History") })
+        {
+            <a asp-action="Index" asp-route-appointmentsView="@tab.Key" aria-current="@(Model.AppointmentView == tab.Key ? "page" : null)"
+               class="btn btn-sm @(Model.AppointmentView == tab.Key ? "btn-primary" : "btn-outline-secondary")">@tab.Label</a>
+        }
+    </nav>
+    @if (Model.Upcoming.Count == 0) { <div class="empty">No appointments in this view.</div> }
     @foreach (var a in Model.Upcoming)
     {
         <div class="d-flex flex-wrap gap-2 align-items-center border-bottom py-2">
             <div class="me-auto"><strong>@Clock.ToLocal(a.StartUtc).ToString(Prefs.ShortDateTime)</strong> · @a.Customer?.FullName
                 <div class="text-muted small">@string.Join(", ", a.Items.Select(i => i.Service?.Name)) @a.Notes</div></div>
             <span class="pill">@a.Status</span>
-            @foreach (var next in AppointmentService.NextStatuses(a.Status).Where(s => s is AppointmentStatus.InProgress or AppointmentStatus.Completed))
+            @foreach (var next in AppointmentService.NextStatuses(a.Status).Where(s => Model.AppointmentView != "history"
+                && s is AppointmentStatus.InProgress or AppointmentStatus.Completed))
             {
                 <form asp-action="Status" method="post"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-primary" name="status" value="@next">@(next == AppointmentStatus.InProgress ? "Start" : "Complete")</button></form>
             }
         </div>
+    }
+    @if (Model.Page > 1 || Model.HasNext)
+    {
+        <nav class="d-flex gap-3 mt-3" aria-label="Appointment pages">
+            @if (Model.Page > 1) { <a asp-action="Index" asp-route-appointmentsView="@Model.AppointmentView" asp-route-page="@(Model.Page - 1)">Previous</a> }
+            @if (Model.HasNext) { <a asp-action="Index" asp-route-appointmentsView="@Model.AppointmentView" asp-route-page="@(Model.Page + 1)">Next</a> }
+        </nav>
     }
 </div>
 <div class="panel"><h2>Leave</h2>

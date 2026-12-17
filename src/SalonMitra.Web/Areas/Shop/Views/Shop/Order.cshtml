@@ -9,6 +9,10 @@
     <div class="s-box" style="margin:1.2rem 0">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.6rem"><span class="s-status @Model.Status">@Model.Status</span><span class="s-muted s-small">@Model.CreatedDate.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</span></div>
         @if (Model.StatusNote is not null) { <p class="s-small s-muted">@Model.StatusNote</p> }
+        @if (Model.ReservedUntilUtc is DateTime until && Model.Status is (ShopOrderStatus.Placed or ShopOrderStatus.Confirmed or ShopOrderStatus.Ready))
+        {
+            <p class="s-small s-muted">Reserved until <time datetime="@DateTime.SpecifyKind(until, DateTimeKind.Utc).ToString("O")">@TimeZoneInfo.ConvertTimeFromUtc(until, Prefs.Zone).ToString($"{Prefs.DayMonth}, {Prefs.Time}")</time></p>
+        }
         <div class="s-steps" style="margin-bottom:0">@foreach (var step in new[] { ShopOrderStatus.Placed, ShopOrderStatus.Confirmed, ShopOrderStatus.Ready, ShopOrderStatus.Completed }) { <span class="s-step @(Model.Status != ShopOrderStatus.Cancelled && Model.Status >= step ? "on" : "")">@step</span> }</div>
         <hr style="border:0;border-top:1px solid var(--line)" />
         @foreach (var l in Model.Lines) { <div class="s-sum" style="margin-bottom:.4rem"><div><span>@l.Quantity.ToString("0.##") × @l.Name</span><span>@Prefs.Symbol@l.Total.ToString("N2")</span></div></div> }
@@ -17,6 +21,10 @@
         @if (Model.Status is ShopOrderStatus.Placed or ShopOrderStatus.Confirmed)
         {
             <form method="post" action="@b/order/@Model.Id/cancel" data-confirm="Cancel this order?">@Html.AntiForgeryToken()<button class="s-btn s-btn-ghost s-btn-sm">Cancel order</button></form>
+        }
+        @if (Model.Status == ShopOrderStatus.Completed && Model.InvoiceId is not null)
+        {
+            <a class="s-btn s-btn-ghost s-btn-sm" href="@b/order/@Model.Id/invoice" download>Download invoice</a>
         }
     </div>
     <a class="s-btn" href="@b/products">Continue shopping</a> <a class="s-btn s-btn-ghost" href="@b/orders">All my orders</a>

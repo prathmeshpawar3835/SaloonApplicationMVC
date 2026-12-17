@@ -117,6 +117,68 @@ public class ShopTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Reservations_protect_the_last_unit_from_other_orders_and_the_till_until_released()
+    {
+        var (tenant, customer, product, branch, _) = await ArrangeAsync(stock: 1);
+        async Task<ShopOrder?> TryOrderAsync()
+        {
+            await using var context = app.Db(new FakeTenant(tenant));
+            try { return await Shop(context).PlaceAsync(customer, branch, [new CartRequest(product, 1)], null, Guid.NewGuid()); }
+            catch (BusinessException) { return null; }
+        }
+
+        var results = await Task.WhenAll(TryOrderAsync(), TryOrderAsync());
+        var held = Assert.Single(results.OfType<ShopOrder>());
+        await using var db = app.Db(new FakeTenant(tenant));
+        Assert.Equal(0, (await Shop(db).StockAsync(branch, [product]))[product]);
+        Assert.False(await Shop(db).InStockProducts(branch).AnyAsync(p => p.Id == product));
+        var till = new BillingService(db, app.Clock);
+        await Assert.ThrowsAsync<BusinessException>(() => till.CreateAsync(new BillRequest(Guid.NewGuid(), branch, null, null,
+            [new BillItem(ItemKind.Product, product, 1, null, 0)], 0, [new BillPayment(PaymentMode.Cash, 590, null)])));
+        db.ChangeTracker.Clear();
+        await Shop(db).CancelByCustomerAsync(held.Id, customer);
+        Assert.Equal(1, (await Shop(db).StockAsync(branch, [product]))[product]);
+        var newOrder = await TryOrderAsync();
+        Assert.NotNull(newOrder);
+
+        await db.ShopOrders.Where(o => o.Id == newOrder.Id).ExecuteUpdateAsync(update =>
+            update.SetProperty(o => o.ReservedUntilUtc, app.Clock.UtcNow.AddSeconds(-1)));
+        Assert.Equal(1, (await Shop(db).StockAsync(branch, [product]))[product]);
+        await using var jobDb = app.Db(new FakeTenant(null));
+        await Shop(jobDb).ExpireReservationsAsync();
+        Assert.Equal(ShopOrderStatus.Cancelled, await db.ShopOrders.Where(o => o.Id == newOrder.Id).Select(o => o.Status).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Saved_products_are_private_and_recent_products_can_be_cleared()
+    {
+        var (_, _, product, branch, _) = await ArrangeAsync();
+        const string root = "/shop/glow-studio";
+        using var customer = app.Browser();
+        using var outsider = app.Browser();
+        async Task<HttpResponseMessage> PostAsync(HttpClient client, string source, string action, params (string, string)[] fields)
+        {
+            var token = await AppFixture.TokenAsync(client, source);
+            return await client.PostAsync(root + action, AppFixture.Form([("__RequestVerificationToken", token), .. fields]));
+        }
+        using var register = await PostAsync(customer, root + "/login", "/register",
+            ("name", "Wishlist customer"), ("mobile", "9000044141"), ("password", app.Password));
+        Assert.Equal(HttpStatusCode.Redirect, register.StatusCode);
+        using var chooseBranch = await PostAsync(customer, root, "/branch", ("branchId", branch.ToString()));
+        Assert.Equal(HttpStatusCode.Redirect, chooseBranch.StatusCode);
+
+        var productPage = root + "/product/" + product;
+        using var save = await PostAsync(customer, productPage, "/saved", ("productId", product.ToString()), ("save", "true"));
+        Assert.Equal(HttpStatusCode.Redirect, save.StatusCode);
+        Assert.Contains(productPage, await customer.GetStringAsync(root + "/saved"));
+        Assert.Equal(HttpStatusCode.Redirect, (await outsider.GetAsync(root + "/saved")).StatusCode);
+        Assert.Contains("Recently viewed", await customer.GetStringAsync(root));
+        using var clear = await PostAsync(customer, root, "/recent/clear");
+        Assert.Equal(HttpStatusCode.Redirect, clear.StatusCode);
+        Assert.DoesNotContain("Recently viewed", await customer.GetStringAsync(root));
+    }
+
+    [Fact]
     public async Task Branches_are_listed_nearest_first_and_the_distance_is_correct()
     {
         var tenant = await TenantAsync("glow-studio");

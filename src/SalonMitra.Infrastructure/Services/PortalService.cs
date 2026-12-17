@@ -20,6 +20,9 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
     private static readonly PasswordHasher<Customer> Hasher = new();
     private const int MinPassword = 8;
 
+    public static string? SessionStamp(Customer customer) =>
+        customer.PortalSessionStamp?.ToString("N") ?? (customer.PasswordHash is { Length: >= 16 } hash ? hash[^16..] : null);
+
     [GeneratedRegex(@"^\+?[0-9]{10,14}$")]
     private static partial Regex MobilePattern();
 
@@ -80,7 +83,7 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
         // One code a minute: a code lives ten minutes, so a newer expiry than nine means one just went.
         if (customer is null || customer.OtpExpiresUtc > clock.UtcNow.AddMinutes(9)) return;
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("000000");
-        (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts) = (Hash(code), clock.UtcNow.AddMinutes(10), 0);
+        (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts) = (Hasher.HashPassword(customer, code), clock.UtcNow.AddMinutes(10), 0);
         await db.SaveChangesAsync();
         // Sent directly so the code is never stored in the message history.
         await sender.SendAsync(channel, customer.Mobile, null, $"Your verification code is {code}. It works for 10 minutes.");
@@ -91,6 +94,7 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
     {
         var customer = await CheckCodeAsync(Clean(mobile), code);
         customer.PortalVerified = true;
+        customer.PortalSessionStamp ??= Guid.NewGuid();
         (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts, customer.FailedLogins, customer.LockedUntilUtc) = (null, null, 0, 0, null);
         await db.EnsureReferralCodeAsync(customer);
         await db.SaveChangesAsync();
@@ -111,8 +115,13 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
     {
         var customer = await FindAsync(mobile);
         var bad = new BusinessException("That code is not correct or has expired.");
-        if (customer?.OtpHash is null || customer.OtpExpiresUtc < clock.UtcNow || customer.OtpAttempts >= 5) throw bad;
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(customer.OtpHash), Encoding.ASCII.GetBytes(Hash((code ?? "").Trim()))))
+        if (customer?.OtpHash is not { } hash || customer.OtpExpiresUtc is not DateTime expires || expires <= clock.UtcNow || customer.OtpAttempts >= 5)
+            throw bad;
+        var supplied = (code ?? "").Trim();
+        var valid = supplied.Length == 6 && supplied.All(char.IsAsciiDigit) && (hash.Length == 64
+            ? CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(hash), Encoding.ASCII.GetBytes(Hash(supplied)))
+            : Hasher.VerifyHashedPassword(customer, hash, supplied) != PasswordVerificationResult.Failed);
+        if (!valid)
         {
             customer.OtpAttempts++;
             await db.SaveChangesAsync();
@@ -134,6 +143,7 @@ public partial class PortalService(AppDbContext db, SalonClock clock, IMessageSe
     private static void SetPassword(Customer customer, string password)
     {
         customer.PasswordHash = Hasher.HashPassword(customer, password);
+        customer.PortalSessionStamp = Guid.NewGuid();
         customer.PortalVerified = true;
         (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts, customer.FailedLogins, customer.LockedUntilUtc) = (null, null, 0, 0, null);
     }

@@ -56,6 +56,17 @@
     else { <div class="s-empty"><svg class="icon"><use href="/icons/ui.svg#package"></use></svg><p>@(branch is null ? "Pick your branch to see its products." : "No products are listed for this branch yet.")</p>@if (branch is null) { <button type="button" class="s-btn" data-branch-open>Choose branch</button> }</div> }
 </div></section>
 
+@if (Model.RecentProducts.Count > 0)
+{
+    <section class="s-section alt"><div class="s-wrap">
+        <div class="s-sec-head">
+            <h2>Recently viewed</h2>
+            <form method="post" action="@b/recent/clear">@Html.AntiForgeryToken()<button class="s-btn s-btn-ghost s-btn-sm">Clear history</button></form>
+        </div>
+        <div class="s-grid">@foreach (var product in Model.RecentProducts) { <partial name="_ProductCard" model="product" /> }</div>
+    </div></section>
+}
+
 @if (Model.Offers.Count > 0 || Model.Plans.Count > 0)
 {
     <section class="s-section alt"><div class="s-wrap">

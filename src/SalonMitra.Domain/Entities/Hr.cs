@@ -10,6 +10,7 @@ public class Shift : BaseEntity, ITenantOwned
     public TimeOnly Start { get; set; }
     public TimeOnly End { get; set; }
     public int BreakMinutes { get; set; }
+    public TimeOnly? BreakStartsAt { get; set; }
     /// <summary>Arriving within this many minutes of the start is not counted as late.</summary>
     public int GraceMinutes { get; set; }
 }

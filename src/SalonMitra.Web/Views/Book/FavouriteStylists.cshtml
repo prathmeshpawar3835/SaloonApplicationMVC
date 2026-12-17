@@ -1,0 +1,29 @@
+@using SalonMitra.Web.Controllers
+@model IReadOnlyList<FavouriteStylist>
+@{
+    var salon = (Tenant)ViewBag.Salon;
+    ViewData["Title"] = "Favourite stylists";
+}
+<section class="panel">
+    <h1 class="h3">Favourite stylists</h1>
+    @if (Model.Count == 0)
+    {
+        <div class="empty">You have no favourite stylists yet.</div>
+    }
+    @foreach (var stylist in Model)
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom py-2">
+            @if (stylist.Name is string name)
+            {
+                <a asp-action="Stylist" asp-route-slug="@salon.Slug" asp-route-id="@stylist.Id">@name</a>
+            }
+            else
+            {
+                <span>Stylist unavailable</span>
+            }
+            <form asp-action="SaveStylist" asp-route-slug="@salon.Slug" asp-route-id="@stylist.Id" method="post">
+                <button class="btn btn-sm btn-outline-secondary" name="save" value="false">Remove from favourites</button>
+            </form>
+        </div>
+    }
+</section>

@@ -18,6 +18,19 @@ public class MessageQueue(AppDbContext db, IMessageSender sender, SalonClock clo
             .OrderBy(m => m.Id).Take(50).ToListAsync(ct);
         foreach (var message in due)
         {
+            if (message.CustomerId is int customerId)
+            {
+                var contact = await db.Customers.IgnoreQueryFilters().AsNoTracking()
+                    .SingleOrDefaultAsync(c => c.Id == customerId && c.TenantId == message.TenantId && !c.IsDeleted, ct);
+                if (contact is null || message.RequiresMarketingConsent && !contact.MarketingOptIn
+                    || !CanSendTo(contact, message.Channel, message.Recipient))
+                {
+                    message.Status = MessageStatus.Suppressed;
+                    message.Error = "Contact or notification preferences changed.";
+                    await db.SaveChangesAsync(ct);
+                    continue;
+                }
+            }
             var result = await sender.SendAsync(message.Channel, message.Recipient, message.Subject, message.Body, ct);
             message.Attempts++;
             message.Error = result.Error;
@@ -29,6 +42,14 @@ public class MessageQueue(AppDbContext db, IMessageSender sender, SalonClock clo
         }
         return due.Count;
     }
+
+    public static bool CanSendTo(Customer customer, MessageChannel channel, string recipient) => channel switch
+    {
+        MessageChannel.Email => !customer.NoEmail && string.Equals(customer.Email, recipient, StringComparison.OrdinalIgnoreCase),
+        MessageChannel.Sms => !customer.NoSms && customer.Mobile == recipient,
+        MessageChannel.WhatsApp => !customer.NoWhatsApp && customer.Mobile == recipient,
+        _ => false
+    };
 
     /// <summary>Tells the owner about memberships that end within three days. Once for each membership.</summary>
     public async Task<int> NotifyMembershipsEndingAsync(CancellationToken ct = default)
@@ -96,7 +117,7 @@ public class MessageQueue(AppDbContext db, IMessageSender sender, SalonClock clo
                     var channel = !c.NoWhatsApp && sender.IsConfigured(MessageChannel.WhatsApp) ? MessageChannel.WhatsApp
                         : !c.NoSms && sender.IsConfigured(MessageChannel.Sms) ? MessageChannel.Sms : (MessageChannel?)null;
                     if (channel is not null)
-                        db.Messages.Add(new OutboxMessage { TenantId = salon.Id, Channel = channel.Value, Recipient = c.Mobile, DedupeKey = key, NextAttemptUtc = clock.UtcNow,
+                        db.Messages.Add(new OutboxMessage { TenantId = salon.Id, CustomerId = c.Id, RequiresMarketingConsent = true, Channel = channel.Value, Recipient = c.Mobile, DedupeKey = key, NextAttemptUtc = clock.UtcNow,
                             Body = $"Happy {occasion}, {c.FullName}! With warm wishes from {salon.Name}." });
                 }
                 if (birthday && salon.BirthdayPoints > 0)

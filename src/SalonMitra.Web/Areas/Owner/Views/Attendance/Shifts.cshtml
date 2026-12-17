@@ -7,10 +7,11 @@
     {
         <form asp-action="SaveShift" method="post" class="row g-2 align-items-end border-bottom pb-2 mb-2">
             <input type="hidden" name="id" value="@s.Id" />
-            <div class="col-12 col-md-3"><label class="form-label">@(s.Id == 0 ? "New shift" : "Name")</label><input name="name" class="form-control" value="@s.Name" required maxlength="40" /></div>
+            <div class="col-12 col-md-3 col-xl-2"><label class="form-label">@(s.Id == 0 ? "New shift" : "Name")</label><input name="name" class="form-control" value="@s.Name" required maxlength="40" /></div>
             <div class="col-6 col-md-2"><label class="form-label">Start</label><input type="time" name="start" class="form-control" value="@s.Start.ToString("HH:mm")" required /></div>
             <div class="col-6 col-md-2"><label class="form-label">End</label><input type="time" name="end" class="form-control" value="@s.End.ToString("HH:mm")" required /></div>
             <div class="col-6 col-md-2"><label class="form-label">Break (min)</label><input type="number" name="breakMinutes" min="0" class="form-control" value="@s.BreakMinutes" /></div>
+            <div class="col-6 col-md-2"><label class="form-label">Break starts at</label><input type="time" name="breakStartsAt" class="form-control" value="@s.BreakStartsAt?.ToString("HH:mm")" /></div>
             <div class="col-6 col-md-2"><label class="form-label">Grace (min)</label><input type="number" name="graceMinutes" min="0" class="form-control" value="@s.GraceMinutes" /></div>
             <div class="col-12 col-md-1"><button class="btn btn-sm btn-primary w-100">@(s.Id == 0 ? "Add" : "Save")</button></div>
         </form>

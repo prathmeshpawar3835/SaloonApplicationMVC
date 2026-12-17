@@ -36,6 +36,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ProductBranch> ProductBranches => Set<ProductBranch>();
     public DbSet<ShopOrder> ShopOrders => Set<ShopOrder>();
     public DbSet<ShopOrderLine> ShopOrderLines => Set<ShopOrderLine>();
+    public DbSet<SavedProduct> SavedProducts => Set<SavedProduct>();
+    public DbSet<SavedStylist> SavedStylists => Set<SavedStylist>();
+    public DbSet<AiUsage> AiUsages => Set<AiUsage>();
+    public DbSet<AiWhatsAppMessage> AiWhatsAppMessages => Set<AiWhatsAppMessage>();
+    public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
     public DbSet<RebookPrompt> RebookPrompts => Set<RebookPrompt>();
     public DbSet<ReviewRequest> ReviewRequests => Set<ReviewRequest>();
     public DbSet<ConsentTemplate> ConsentTemplates => Set<ConsentTemplate>();
@@ -122,6 +127,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         }
 
         b.Entity<Tenant>().HasIndex(x => x.Slug).IsUnique();
+        b.Entity<AiUsage>().HasIndex(x => new { x.DayUtc, x.IsImage, x.TenantId, x.CustomerId });
+        b.Entity<AiWhatsAppMessage>().Property(x => x.MessageKey).HasMaxLength(64);
+        b.Entity<AiWhatsAppMessage>().HasIndex(x => x.MessageKey).IsUnique();
+        b.Entity<AiWhatsAppMessage>().HasIndex(x => x.ExpiresUtc);
+        b.Entity<Employee>().Property(x => x.StylistDisplayName).HasMaxLength(100);
+        b.Entity<Employee>().Property(x => x.StylistSpecializations).HasMaxLength(300);
         b.Entity<SubscriptionPlan>().HasIndex(x => x.Code).IsUnique();
         b.Entity<TenantSubscription>().HasIndex(x => new { x.TenantId, x.StartsOn });
         b.Entity<ThemeSetting>().HasIndex(x => x.TenantId).IsUnique().HasFilter(null);
@@ -132,6 +143,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<BranchStock>().HasIndex(x => new { x.BranchId, x.ProductId }).IsUnique();
         b.Entity<BranchStock>().ToTable(t => t.HasCheckConstraint("CK_Stocks_Quantity", "[Quantity] >= 0"));
         b.Entity<Customer>().HasIndex(c => new { c.TenantId, c.ReferralCode }).IsUnique().HasFilter("[ReferralCode] IS NOT NULL");
+        b.Entity<CustomerSession>().HasIndex(session => session.Key).IsUnique();
+        b.Entity<CustomerSession>().HasIndex(session => new { session.TenantId, session.CustomerId, session.ExpiresUtc });
+        b.Entity<CustomerSession>().Property(session => session.Device).HasMaxLength(100);
+        b.Entity<CustomerSession>().Property(session => session.SecurityStamp).HasMaxLength(32);
+        b.Entity<CustomerSession>().HasOne<Customer>().WithMany().HasForeignKey(session => session.CustomerId);
         b.Entity<Customer>().ToTable(t => t.HasCheckConstraint("CK_Customers_Points", "[LoyaltyPoints] >= 0"));
         b.Entity<Product>().ToTable(t => t.HasCheckConstraint("CK_Products_Prices", "[SellingPrice] >= 0 AND [PurchasePrice] >= 0"));
         b.Entity<SalonService>().ToTable(t => t.HasCheckConstraint("CK_Services_Price", "[Price] >= 0 AND [DurationMinutes] > 0"));
@@ -139,6 +155,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<Expense>().ToTable(t => t.HasCheckConstraint("CK_Expenses_Amount", "[Amount] > 0"));
         b.Entity<Attendance>().HasIndex(x => new { x.EmployeeId, x.Date }).IsUnique();
         b.Entity<Appointment>().HasIndex(x => new { x.TenantId, x.EmployeeId, x.StartUtc });
+        b.Entity<Appointment>().HasIndex(x => new { x.TenantId, x.CustomerId, x.StartUtc });
+        b.Entity<Appointment>().HasIndex(x => new { x.TenantId, x.CreatedDate });
         // A second writer holding stale data gets a clear "someone else changed this" instead of silently overwriting.
         foreach (var type in new[] { typeof(Appointment), typeof(Invoice), typeof(BranchStock), typeof(Payslip), typeof(Customer), typeof(Product), typeof(CustomerMembership) })
             b.Entity(type).Property<byte[]>("RowVersion").IsRowVersion();
@@ -162,10 +180,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<ItemImage>().Property(i => i.FocalX).HasPrecision(5, 4);
         b.Entity<ItemImage>().Property(i => i.FocalY).HasPrecision(5, 4);
         b.Entity<ItemImage>().Property(i => i.Zoom).HasPrecision(5, 2);
+        b.Entity<HairStyle>().Property(style => style.Category).HasMaxLength(60);
+        b.Entity<HairStyle>().Property(style => style.HairLength).HasMaxLength(20);
+        b.Entity<HairStyle>().Property(style => style.HairColor).HasMaxLength(60);
         b.Entity<ProductBranch>().HasIndex(p => new { p.TenantId, p.BranchId, p.ProductId }).IsUnique();
         b.Entity<ShopOrder>().HasIndex(o => new { o.TenantId, o.Number }).IsUnique();
         b.Entity<ShopOrder>().HasIndex(o => new { o.TenantId, o.RequestId }).IsUnique();
+        b.Entity<ShopOrder>().HasIndex(o => new { o.TenantId, o.BranchId, o.ReservedUntilUtc, o.Status });
+        b.Entity<ShopOrder>().HasIndex(o => o.ReservedUntilUtc);
         b.Entity<ShopOrder>().HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.ShopOrderId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SavedProduct>().HasIndex(row => new { row.TenantId, row.CustomerId, row.ProductId }).IsUnique();
+        b.Entity<SavedProduct>().HasOne<Customer>().WithMany().HasForeignKey(row => row.CustomerId);
+        b.Entity<SavedProduct>().HasOne<Product>().WithMany().HasForeignKey(row => row.ProductId);
+        b.Entity<SavedStylist>().HasIndex(row => new { row.TenantId, row.CustomerId, row.EmployeeId }).IsUnique();
+        b.Entity<SavedStylist>().HasOne<Customer>().WithMany().HasForeignKey(row => row.CustomerId);
+        b.Entity<SavedStylist>().HasOne<Employee>().WithMany().HasForeignKey(row => row.EmployeeId);
         b.Entity<RebookPrompt>().HasIndex(p => new { p.TenantId, p.CustomerId, p.CreatedDate });
         b.Entity<ReviewRequest>().HasIndex(r => r.Token).IsUnique();
         b.Entity<ReviewRequest>().HasIndex(r => new { r.TenantId, r.AppointmentId }).IsUnique();
@@ -292,6 +321,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
                 }
                 if (owned is IBranchOwned branch && tenant.BranchId is int mine && branch.BranchId != mine)
                     throw new UnauthorizedAccessException("Cross-branch write blocked.");
+            }
+            if (entry.State == EntityState.Modified && entry.Entity is Customer customer)
+            {
+                if (customer.NoWhatsApp || customer.DeletionRequestedUtc is not null) customer.AiWhatsAppOptIn = false;
+                if (entry.Property(nameof(Customer.Email)).IsModified)
+                    (customer.VerifiedEmail, customer.EmailVerificationSentUtc) = (null, null);
+                if (entry.Property(nameof(Customer.Mobile)).IsModified)
+                {
+                    customer.AiWhatsAppOptIn = false;
+                    customer.PortalSessionStamp = Guid.NewGuid();
+                    customer.PortalVerified = false;
+                    (customer.OtpHash, customer.OtpExpiresUtc, customer.OtpAttempts) = (null, null, 0);
+                }
             }
             if (entry.Entity is BaseEntity audited)
             {

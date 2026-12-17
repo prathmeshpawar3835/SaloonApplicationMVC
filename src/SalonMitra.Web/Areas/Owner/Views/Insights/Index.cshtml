@@ -1,5 +1,10 @@
 @model IReadOnlyList<SalonMitra.Infrastructure.Services.Insight>
+@inject SalonMitra.Infrastructure.Services.SalonAiService SalonAi
 @{ ViewData["Title"] = "Smart suggestions"; }
+@if (User.IsInRole(SalonMitra.Infrastructure.Identity.Roles.Owner) && await SalonAi.IsAvailableAsync(SalonMitra.Infrastructure.Services.SalonAiFeature.BusinessAssistant))
+{
+    <p><a class="btn btn-outline-primary" asp-controller="BusinessAssistant" asp-action="Index">AI business assistant</a></p>
+}
 <p class="text-muted">Suggestions worked out from your own bookings, bills and ratings with fixed rules. They are not an AI model; each one shows the numbers it is based on.</p>
 @foreach (var i in Model)
 {

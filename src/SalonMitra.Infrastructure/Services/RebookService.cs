@@ -111,7 +111,8 @@ public class RebookService(AppDbContext db, SalonClock clock, IConfiguration con
         var link = root is { Length: > 0 } ? $" Book here: {root}/book/{salon.Slug}" : "";
         return new OutboxMessage
         {
-            TenantId = salon.Id, Channel = channel, Recipient = due.Mobile, NextAttemptUtc = clock.UtcNow, DedupeKey = $"rebook:{due.CustomerId}:{clock.Today:yyyyMMdd}",
+            TenantId = salon.Id, CustomerId = due.CustomerId, RequiresMarketingConsent = true, Channel = channel, Recipient = due.Mobile, NextAttemptUtc = clock.UtcNow,
+            DedupeKey = $"rebook:{due.CustomerId}:{clock.Today:yyyyMMdd}",
             Body = $"Hi {due.Customer.Split(' ')[0]}, it has been {due.DaysSince} days since your {due.Service} at {salon.Name}. Time for another?{link}"
         };
     }

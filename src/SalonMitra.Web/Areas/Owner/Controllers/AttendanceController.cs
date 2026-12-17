@@ -82,13 +82,17 @@ public class AttendanceController(AppDbContext db, AttendanceService attendance,
         await StaffAsync()));
 
     [HttpPost]
-    public async Task<IActionResult> SaveShift(int id, string? name, TimeOnly start, TimeOnly end, int breakMinutes, int graceMinutes)
+    public async Task<IActionResult> SaveShift(int id, string? name, TimeOnly start, TimeOnly end, int breakMinutes, int graceMinutes, TimeOnly? breakStartsAt)
     {
         if (string.IsNullOrWhiteSpace(name) || start == end || breakMinutes is < 0 or > 480 || graceMinutes is < 0 or > 120)
             throw new BusinessException("Enter a name, different start and end times, and sensible break and grace minutes.");
+        if (breakStartsAt is TimeOnly planned && (breakMinutes == 0 || planned < start
+            || planned.ToTimeSpan().Add(TimeSpan.FromMinutes(breakMinutes)) > end.ToTimeSpan()))
+            throw new BusinessException("Schedule the break within the shift and enter its duration.");
         var shift = id == 0 ? new Shift() : await db.Shifts.SingleOrDefaultAsync(s => s.Id == id);
         if (shift is null) return NotFound();
         (shift.Name, shift.Start, shift.End, shift.BreakMinutes, shift.GraceMinutes) = (name.Trim(), start, end, breakMinutes, graceMinutes);
+        shift.BreakStartsAt = breakStartsAt;
         if (id == 0) db.Shifts.Add(shift);
         await db.SaveChangesAsync();
         return Done("Shift saved.", nameof(Shifts));

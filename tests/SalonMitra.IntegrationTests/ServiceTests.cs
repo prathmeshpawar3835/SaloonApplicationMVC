@@ -67,10 +67,22 @@ public class ServiceTests(AppFixture app)
     public async Task Simultaneous_requests_cannot_double_book_a_stylist()
     {
         var glow = await SalonAsync("glow-studio");
+        await using var fixture = app.Db(new FakeTenant(glow.TenantId));
+        var stylist = await fixture.Employees.SingleAsync(e => e.Id == glow.EmployeeId);
+        var availability = new AppointmentService(fixture, app.Clock);
+        BookingRequest? booking = null;
+        for (var offset = 5; offset < 12 && booking is null; offset++)
+        {
+            var date = app.Clock.Today.AddDays(offset);
+            var slots = await availability.SlotsAsync(stylist.BranchId, date, [glow.ServiceId], stylist.Id);
+            if (slots.FirstOrDefault() is { } slot)
+                booking = new BookingRequest(stylist.BranchId, glow.CustomerId, stylist.Id, date.ToDateTime(slot.Time), [glow.ServiceId], null);
+        }
+        Assert.NotNull(booking);
         var attempts = await Task.WhenAll(Enumerable.Range(0, 6).Select(async _ =>
         {
             await using var db = app.Db(new FakeTenant(glow.TenantId));
-            try { await new AppointmentService(db, app.Clock).BookAsync(Booking(glow, 5, 11)); return true; }
+            try { await new AppointmentService(db, app.Clock).BookAsync(booking); return true; }
             catch (BusinessException) { return false; }
         }));
         Assert.Equal(1, attempts.Count(booked => booked));

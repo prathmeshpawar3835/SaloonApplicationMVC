@@ -15,6 +15,9 @@ public class StyleInput
     public string Name { get; set; } = "";
     public string? Description { get; set; }
     public string Gender { get; set; } = "Unisex";
+    public string? Category { get; set; }
+    public string? HairLength { get; set; }
+    public string? HairColor { get; set; }
     public int? ServiceId { get; set; }
     public bool IsPopular { get; set; }
     public bool IsTrending { get; set; }
@@ -82,9 +85,12 @@ public class StorefrontController(AppDbContext db, ImageService images, ITenantC
         if (name.Length is 0 or > 80) throw new BusinessException("Enter a style name of up to 80 characters.");
         if (i.Description is { Length: > 500 }) throw new BusinessException("Keep the description to 500 characters.");
         if (i.Gender is not ("Male" or "Female" or "Unisex")) throw new BusinessException("Choose Male, Female or Unisex.");
+        if (i.HairLength is not (null or "" or "Short" or "Medium" or "Long")) throw new BusinessException("Choose a valid hair length.");
+        if (i.Category?.Length > 60 || i.HairColor?.Length > 60) throw new BusinessException("Keep the category and hair colour to 60 characters.");
         if (i.ServiceId is int sid && !await db.Services.AnyAsync(s => s.Id == sid)) throw new BusinessException("That service does not exist.");
         var style = i.Id == 0 ? new HairStyle() : await db.HairStyles.SingleOrDefaultAsync(s => s.Id == i.Id) ?? throw new BusinessException("Style not found.");
         (style.Name, style.Description, style.Gender, style.ServiceId) = (name, string.IsNullOrWhiteSpace(i.Description) ? null : i.Description.Trim(), i.Gender, i.ServiceId);
+        (style.Category, style.HairLength, style.HairColor) = (Cut(i.Category, 60), Cut(i.HairLength, 20), Cut(i.HairColor, 60));
         (style.IsPopular, style.IsTrending, style.IsActive, style.SortOrder) = (i.IsPopular, i.IsTrending, i.IsActive, Math.Clamp(i.SortOrder, 0, 999));
         if (i.Id == 0) db.HairStyles.Add(style);
         await db.SaveChangesAsync();

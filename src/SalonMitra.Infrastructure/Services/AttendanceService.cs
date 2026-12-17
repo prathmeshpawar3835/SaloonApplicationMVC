@@ -10,12 +10,12 @@ namespace SalonMitra.Infrastructure.Services;
 public class AttendanceService(AppDbContext db, SalonClock clock)
 {
     /// <summary>The shift for a day: a dated assignment first, then the usual shift, then the times on the staff record.</summary>
-    public async Task<DayShift?> ShiftAsync(Employee e, DateOnly date)
+    public async Task<DayShift?> ShiftAsync(Employee e, DateOnly date, CancellationToken ct = default)
     {
         var shift = await db.ShiftAssignments.AsNoTracking().Where(a => a.EmployeeId == e.Id && a.From <= date && a.To >= date)
-            .OrderByDescending(a => a.Id).Select(a => a.Shift).FirstOrDefaultAsync();
-        if (shift is null && e.ShiftId is int id) shift = await db.Shifts.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id);
-        if (shift is not null) return new(shift.Start, shift.End, shift.BreakMinutes, shift.GraceMinutes);
+            .OrderByDescending(a => a.Id).Select(a => a.Shift).FirstOrDefaultAsync(ct);
+        if (shift is null && e.ShiftId is int id) shift = await db.Shifts.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (shift is not null) return new(shift.Start, shift.End, shift.BreakMinutes, shift.GraceMinutes, shift.BreakStartsAt);
         return e.ShiftStart is TimeOnly from && e.ShiftEnd is TimeOnly to ? new(from, to, 0, 0) : null;
     }
 

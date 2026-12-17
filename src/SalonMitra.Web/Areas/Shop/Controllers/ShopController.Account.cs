@@ -1,5 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -7,10 +5,12 @@ using SalonMitra.Domain.Entities;
 using SalonMitra.Domain.Enums;
 using SalonMitra.Infrastructure.Services;
 using SalonMitra.Web.Controllers;
+using SalonMitra.Web.Infrastructure;
 
 namespace SalonMitra.Web.Areas.Shop.Controllers;
 
 public record CheckoutScreen(CartView Cart, Branch Branch, Customer Me, Guid RequestId, bool CanOrder);
+public record GiftCardSummary(decimal Balance, DateOnly? ExpiresOn);
 
 public partial class ShopController
 {
@@ -94,6 +94,20 @@ public partial class ShopController
         return View(await db.ShopOrders.AsNoTracking().Include(o => o.Lines).Where(o => o.CustomerId == _me.Id).OrderByDescending(o => o.Id).Take(50).ToListAsync());
     }
 
+    [HttpGet("order/{id:int}/invoice"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> OrderInvoice(int id, CancellationToken ct)
+    {
+        if (_me is null) return NotFound();
+        var order = await db.ShopOrders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id && o.CustomerId == _me.Id
+            && o.Status == ShopOrderStatus.Completed && o.InvoiceId != null, ct);
+        if (order is null) return NotFound();
+        var invoice = await db.Invoices.AsNoTracking().Include(i => i.Lines).Include(i => i.Payments)
+            .Include(i => i.Customer).Include(i => i.Branch)
+            .SingleOrDefaultAsync(i => i.Id == order.InvoiceId && i.CustomerId == _me.Id && i.BranchId == order.BranchId, ct);
+        return invoice is null ? NotFound() : File(InvoicePdf.Build(_salon, invoice,
+            clock.ToLocal(invoice.CreatedDate).ToString(Prefs.DateTime), false), "application/pdf", invoice.Number.Replace('/', '-') + ".pdf");
+    }
+
     [HttpPost("order/{id:int}/cancel")]
     public async Task<IActionResult> CancelOrder(int id)
     {
@@ -104,8 +118,7 @@ public partial class ShopController
     }
 
     // ---- account ----
-    private Task SignAsync(Customer c) => HttpContext.SignInAsync(BookController.Scheme, new ClaimsPrincipal(new ClaimsIdentity(
-        [new Claim("customer", c.Id.ToString()), new Claim("salon", _salon.Id.ToString()), new Claim("stamp", BookController.Stamp(c))], BookController.Scheme)));
+    private Task SignAsync(Customer c) => signIn.SignInAsync(HttpContext, c, HttpContext.RequestAborted);
 
     [HttpGet("login")]
     public IActionResult Login(string? returnUrl) { ViewBag.ReturnUrl = returnUrl; return View(); }
@@ -129,13 +142,22 @@ public partial class ShopController
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout() { await HttpContext.SignOutAsync(BookController.Scheme); return Redirect($"/shop/{_salon.Slug}"); }
+    public async Task<IActionResult> Logout()
+    {
+        await signIn.SignOutAsync(HttpContext, _me, HttpContext.RequestAborted);
+        return Redirect($"/shop/{_salon.Slug}");
+    }
 
     [HttpGet("account")]
     public async Task<IActionResult> Account()
     {
         if (_me is null) return Redirect($"/shop/{_salon.Slug}/login?returnUrl={Uri.EscapeDataString($"/shop/{_salon.Slug}/account")}");
         ViewBag.PhotoImage = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "profile" && i.ItemId == _me.Id).Select(i => (int?)i.Id).FirstOrDefaultAsync();
+        ViewBag.Wallet = _me.PortalVerified ? (decimal?)await StoredValueService.WalletBalanceAsync(db, _me.Id) : null;
+        ViewBag.GiftCards = _me.PortalVerified ? await db.GiftCards.AsNoTracking()
+            .Where(card => card.BoughtByCustomerId == _me.Id && !card.IsCancelled && card.Balance > 0
+                && (card.ExpiresOn == null || card.ExpiresOn >= clock.Today))
+            .OrderByDescending(card => card.Id).Select(card => new GiftCardSummary(card.Balance, card.ExpiresOn)).Take(20).ToListAsync() : [];
         return View(_me);
     }
 
@@ -147,7 +169,8 @@ public partial class ShopController
         if (name.Length is < 2 or > 100) throw new BusinessException("Enter your name (2 to 100 characters).");
         if (!string.IsNullOrWhiteSpace(email) && (email.Length > 150 || !System.Net.Mail.MailAddress.TryCreate(email.Trim(), out _))) throw new BusinessException("That email address does not look right.");
         var me = await db.Customers.SingleAsync(c => c.Id == _me.Id);
-        (me.FullName, me.Email, me.MarketingOptIn) = (name, string.IsNullOrWhiteSpace(email) ? null : email.Trim(), marketing);
+        email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+        (me.FullName, me.Email, me.MarketingOptIn) = (name, email, marketing);
         await db.SaveChangesAsync();
         TempData["Success"] = "Your details were saved.";
         return Redirect($"/shop/{_salon.Slug}/account");

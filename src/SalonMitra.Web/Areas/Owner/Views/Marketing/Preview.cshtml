@@ -1,0 +1,26 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model CampaignPreview
+@{ ViewData["Title"] = "Campaign preview"; }
+<section class="panel">
+    <h2>Confirm recipients</h2>
+    @if (ViewBag.SelectionChanged is true)
+    {
+        <p class="alert alert-warning">The preview expired or the recipients changed. Review the updated selection.</p>
+    }
+    <p>@Model.Channel <span aria-hidden="true">·</span> @Model.Recipients recipients</p>
+    @if (Model.SendAt is DateTime due) { <p><time datetime="@due.ToString("s")">@due.ToString(Prefs.ShortDateTime)</time></p> }
+    <blockquote class="mb-3" style="white-space:pre-wrap">@Model.Message.Replace("{name}", Model.Names.FirstOrDefault() ?? "{name}")</blockquote>
+    @if (Model.Names.Count > 0)
+    {
+        <details class="mb-3"><summary>Recipient sample</summary><ul class="mt-2">@foreach (var name in Model.Names) { <li>@name</li> }</ul></details>
+    }
+    <form asp-action="Send" method="post" class="d-flex gap-2">
+        <input type="hidden" name="segment" value="@Model.Segment" />
+        <input type="hidden" name="channel" value="@Model.Channel" />
+        <input type="hidden" name="sendAt" value="@Model.SendAt?.ToString("s")" />
+        <textarea name="message" hidden>@Model.Message</textarea>
+        <input type="hidden" name="confirmation" value="@Model.Confirmation" />
+        <button type="submit" class="btn btn-primary" disabled="@(Model.Recipients == 0)">Queue messages</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+</section>

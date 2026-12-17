@@ -1,0 +1,42 @@
+@using SalonMitra.Web.Controllers
+@model IReadOnlyList<SalonCard>
+@{ ViewData["Title"] = "Compare salons"; }
+<section class="panel">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Compare salons</h1>
+        <a class="btn btn-outline-secondary" asp-action="Index">Discover salons</a>
+    </div>
+    <div class="table-wrap table-responsive" tabindex="0" role="region" aria-label="Salon comparison">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Salon</th>
+                    <th scope="col">City</th>
+                    <th scope="col">Verified ratings</th>
+                    <th scope="col">Services</th>
+                    <th scope="col">Starting price</th>
+                    <th scope="col">Booking</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var salon in Model)
+                {
+                    <tr>
+                        <th scope="row">@salon.Name</th>
+                        <td>@(salon.City ?? "—")</td>
+                        <td>
+                            @if (salon.Reviews > 0)
+                            {
+                                <span>@salon.Rating.ToString("0.0") / 5 (@salon.Reviews)</span>
+                            }
+                            else { <span>No ratings yet</span> }
+                        </td>
+                        <td>@salon.Services</td>
+                        <td>@(salon.From is decimal price ? $"{salon.Currency} {price:N2}" : "—")</td>
+                        <td><a class="btn btn-primary btn-sm text-nowrap" href="/book/@salon.Slug">View and book<span class="visually-hidden"> @salon.Name</span></a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

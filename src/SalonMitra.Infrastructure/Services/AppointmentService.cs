@@ -98,32 +98,45 @@ public class AppointmentService(AppDbContext db, SalonClock clock)
     }
 
     /// <summary>Start times, every quarter hour, at which somebody can do all the chosen services.</summary>
-    public async Task<IReadOnlyList<Slot>> SlotsAsync(int branchId, DateOnly date, IReadOnlyList<int> serviceIds, int? employeeId = null)
+    public async Task<IReadOnlyList<Slot>> SlotsAsync(int branchId, DateOnly date, IReadOnlyList<int> serviceIds, int? employeeId = null,
+        CancellationToken ct = default)
     {
-        var branch = await db.Branches.AsNoTracking().SingleOrDefaultAsync(b => b.Id == branchId && b.IsActive);
+        if (serviceIds.Count == 0 || date < clock.Today || date == DateOnly.MaxValue) return [];
+        var branch = await db.Branches.AsNoTracking().SingleOrDefaultAsync(b => b.Id == branchId && b.IsActive, ct);
+        if (branch is null) return [];
         var ids = serviceIds.Distinct().ToList();
-        var services = await db.Services.AsNoTracking().Where(s => ids.Contains(s.Id) && s.IsActive).ToListAsync();
-        if (branch is null || ids.Count == 0 || services.Count != ids.Count || await db.ServiceBranches.AnyAsync(x => x.BranchId == branchId && !x.Available && ids.Contains(x.ServiceId)) || await db.Holidays.AnyAsync(h => h.Date == date && (h.BranchId == null || h.BranchId == branch.Id))) return [];
-        var minutes = services.Sum(s => s.DurationMinutes);
-        var away = (await db.Leaves.Where(l => l.Status == LeaveStatus.Approved && l.From <= date && date <= l.To).Select(l => l.EmployeeId).ToListAsync()).ToHashSet();
-        var staff = (await db.Employees.AsNoTracking().Where(e => e.BranchId == branchId && e.IsActive && (employeeId == null || e.Id == employeeId)).OrderBy(e => e.FullName).ToListAsync())
+        var durations = await db.Services.Where(s => ids.Contains(s.Id) && s.IsActive).Select(s => s.DurationMinutes).ToListAsync(ct);
+        if (durations.Count != ids.Count
+            || await db.ServiceBranches.AnyAsync(x => x.BranchId == branchId && !x.Available && ids.Contains(x.ServiceId), ct)
+            || await db.Holidays.AnyAsync(h => h.Date == date && (h.BranchId == null || h.BranchId == branch.Id), ct)) return [];
+        var minutes = durations.Sum();
+        var away = (await db.Leaves.Where(l => l.Status == LeaveStatus.Approved && l.From <= date && date <= l.To).Select(l => l.EmployeeId).ToListAsync(ct)).ToHashSet();
+        var staff = (await db.Employees.AsNoTracking().Where(e => e.BranchId == branchId && e.IsActive && (employeeId == null || e.Id == employeeId)).OrderBy(e => e.FullName).ToListAsync(ct))
             .Where(e => e.WeeklyOff != date.DayOfWeek && !away.Contains(e.Id) && e.CanPerform(ids)).ToList();
+        if (staff.Count == 0) return [];
+        var staffIds = staff.Select(e => e.Id).ToArray();
+        var attendance = new AttendanceService(db, clock);
         var shifts = new Dictionary<int, DayShift?>();
-        foreach (var e in staff) shifts[e.Id] = await new AttendanceService(db, clock).ShiftAsync(e, date);
+        foreach (var e in staff) shifts[e.Id] = await attendance.ShiftAsync(e, date, ct);
         var dayStart = clock.ToUtc(date.ToDateTime(TimeOnly.MinValue));
-        var dayEnd = dayStart.AddDays(1);
+        var dayEnd = clock.ToUtc(date.AddDays(1).ToDateTime(TimeOnly.MinValue));
         var busy = await db.Appointments.IgnoreQueryFilters().AsNoTracking()
-            .Where(a => a.TenantId == db.CurrentTenantId && a.StartUtc < dayEnd && a.EndUtc > dayStart
+            .Where(a => a.TenantId == db.CurrentTenantId && staffIds.Contains(a.EmployeeId) && a.StartUtc < dayEnd && a.EndUtc > dayStart
                 && a.Status != AppointmentStatus.Cancelled && a.Status != AppointmentStatus.NoShow)
-            .Select(a => new { a.EmployeeId, a.StartUtc, a.EndUtc }).ToListAsync();
+            .Select(a => new { a.EmployeeId, a.StartUtc, a.EndUtc }).ToListAsync(ct);
+        var busyByStaff = busy.ToLookup(a => a.EmployeeId);
 
         var slots = new List<Slot>();
         for (var start = date.ToDateTime(branch.OpensAt); start.AddMinutes(minutes) <= date.ToDateTime(branch.ClosesAt); start = start.AddMinutes(15))
         {
             if (start < clock.Now) continue;
             var end = start.AddMinutes(minutes);
-            var free = staff.FirstOrDefault(e => (shifts[e.Id] is not { } s || (TimeOnly.FromDateTime(start) >= s.Start && TimeOnly.FromDateTime(end) <= s.End))
-                && !busy.Any(b => b.EmployeeId == e.Id && b.StartUtc < clock.ToUtc(end) && clock.ToUtc(start) < b.EndUtc));
+            var from = TimeOnly.FromDateTime(start);
+            var to = TimeOnly.FromDateTime(end);
+            var startUtc = clock.ToUtc(start);
+            var endUtc = clock.ToUtc(end);
+            var free = staff.FirstOrDefault(e => (shifts[e.Id] is not { } s || from >= s.Start && to <= s.End && !s.OverlapsBreak(from, to))
+                && !busyByStaff[e.Id].Any(b => b.StartUtc < endUtc && startUtc < b.EndUtc));
             if (free is not null) slots.Add(new Slot(TimeOnly.FromDateTime(start), free.Id));
         }
         return slots;
@@ -154,8 +167,15 @@ public class AppointmentService(AppDbContext db, SalonClock clock)
         if (startLocal < clock.Now.AddMinutes(-15)) throw new BusinessException("The time is in the past.");
         if (endLocal.Date != startLocal.Date || TimeOnly.FromDateTime(startLocal) < branch.OpensAt || TimeOnly.FromDateTime(endLocal) > branch.ClosesAt)
             throw new BusinessException($"The services take {minutes} minutes and must fit within {branch.OpensAt.ToString(Prefs.Time)} to {branch.ClosesAt.ToString(Prefs.Time)}.");
-        if (await new AttendanceService(db, clock).ShiftAsync(staff, date) is { } shift && (TimeOnly.FromDateTime(startLocal) < shift.Start || TimeOnly.FromDateTime(endLocal) > shift.End))
-            throw new BusinessException($"This is outside the shift of {staff.FullName}.");
+        if (await new AttendanceService(db, clock).ShiftAsync(staff, date, ct) is { } shift)
+        {
+            var startTime = TimeOnly.FromDateTime(startLocal);
+            var endTime = TimeOnly.FromDateTime(endLocal);
+            if (startTime < shift.Start || endTime > shift.End)
+                throw new BusinessException($"This is outside the shift of {staff.FullName}.");
+            if (shift.OverlapsBreak(startTime, endTime))
+                throw new BusinessException("Choose a time outside the staff member's scheduled break.");
+        }
         var start = clock.ToUtc(startLocal);
         var end = clock.ToUtc(endLocal);
 

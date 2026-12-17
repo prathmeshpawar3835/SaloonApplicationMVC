@@ -6,6 +6,8 @@
     <input type="password" name="password" class="form-control mb-2" placeholder="Password" autocomplete="current-password" required />
     <button class="btn btn-primary w-100">Sign in</button>
 </form>
+@if (ViewBag.CanBook is true)
+{
 <form asp-controller="Book" asp-action="Register" asp-route-slug="@salon.Slug" method="post" class="panel">
     <h2>First time here</h2>
     <input type="hidden" name="returnUrl" value="@back" />
@@ -16,14 +18,16 @@
     <label class="d-block mb-2 small"><input type="checkbox" name="marketing" value="true" /> Send me offers</label>
     <button class="btn btn-outline-secondary w-100">Create account</button>
 </form>
+}
 @if (codes)
 {
     <div class="panel"><h2>Visited before, or forgot your password?</h2>
-        <form asp-controller="Book" asp-action="Code" asp-route-slug="@salon.Slug" method="post" class="d-flex gap-2 mb-2"><input name="mobile" class="form-control" placeholder="Mobile number" required /><button class="btn btn-outline-secondary text-nowrap">Get a code</button></form>
+        <form asp-controller="Book" asp-action="Code" asp-route-slug="@salon.Slug" method="post" class="d-flex gap-2 mb-2"><input type="hidden" name="returnUrl" value="@back" /><input name="mobile" class="form-control" placeholder="Mobile number" required /><button class="btn btn-outline-secondary text-nowrap">Get a code</button></form>
         <form asp-controller="Book" asp-action="CodeLogin" asp-route-slug="@salon.Slug" method="post" class="mb-3"><input type="hidden" name="returnUrl" value="@back" />
             <p class="small text-muted mb-1">Got a code? Sign in with it, no password needed.</p>
             <div class="d-flex gap-2"><input name="mobile" class="form-control" placeholder="Mobile number" required /><input name="code" class="form-control" placeholder="Code" inputmode="numeric" required /><button class="btn btn-primary text-nowrap">Sign in</button></div></form>
         <form asp-controller="Book" asp-action="Password" asp-route-slug="@salon.Slug" method="post">
+            <input type="hidden" name="returnUrl" value="@back" />
             <input name="mobile" class="form-control mb-2" placeholder="Mobile number" required /><input name="code" class="form-control mb-2" placeholder="Code" inputmode="numeric" required />
             <input type="password" name="password" class="form-control mb-2" placeholder="New password" minlength="8" autocomplete="new-password" required />
             <button class="btn btn-outline-secondary w-100">Set password</button></form>

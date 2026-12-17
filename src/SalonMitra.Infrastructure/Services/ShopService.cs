@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SalonMitra.Application.BusinessLogic;
 using SalonMitra.Domain.Entities;
 using SalonMitra.Domain.Enums;
@@ -20,7 +21,7 @@ public record CartView(IReadOnlyList<CartLine> Lines, decimal Subtotal, decimal 
 public record BranchCard(int Id, string Name, string? Address, string? City, string? Area, string? Phone, string Hours, double? DistanceKm, int? ImageId, bool HasLocation);
 
 /// <summary>The customer shop: which products a branch shows, the cart check, order placing and the staff side of an order.</summary>
-public class ShopService(AppDbContext db, BillingService billing, SalonClock clock)
+public class ShopService(AppDbContext db, BillingService billing, SalonClock clock, IOptions<ShopReservationOptions>? reservations = null)
 {
     public const int MaxLines = 30, MaxQuantity = 20, MaxOpenOrders = 5;
 
@@ -28,16 +29,27 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
     public IQueryable<Product> VisibleProducts(int branchId) =>
         db.Products.AsNoTracking().Where(p => p.IsActive && p.ShowOnline && db.ProductBranches.Any(b => b.ProductId == p.Id && b.BranchId == branchId));
 
+    public IQueryable<Product> InStockProducts(int branchId)
+    {
+        var held = ShopReservations.ActiveLines(db, branchId, clock.UtcNow);
+        return VisibleProducts(branchId).Where(p => db.Stocks.Any(s => s.BranchId == branchId && s.ProductId == p.Id
+            && s.Quantity > held.Where(line => line.ProductId == p.Id).Sum(line => line.Quantity)));
+    }
+
     public async Task<Dictionary<int, decimal>> StockAsync(int branchId, IEnumerable<int> productIds)
     {
         var ids = productIds.ToList();
-        return await db.Stocks.AsNoTracking().Where(s => s.BranchId == branchId && ids.Contains(s.ProductId)).ToDictionaryAsync(s => s.ProductId, s => s.Quantity);
+        var held = ShopReservations.ActiveLines(db, branchId, clock.UtcNow);
+        var stock = await db.Stocks.AsNoTracking().Where(s => s.BranchId == branchId && ids.Contains(s.ProductId))
+            .Select(s => new { s.ProductId, Available = s.Quantity - held.Where(line => line.ProductId == s.ProductId).Sum(line => line.Quantity) })
+            .ToDictionaryAsync(s => s.ProductId, s => Math.Max(0, s.Available));
+        return stock;
     }
 
     public static string StockText(decimal stock) => stock <= 0 ? "Out of stock" : stock <= 5 ? $"Only {stock:0.##} left" : "In stock";
 
     /// <summary>Re-checks every line for a branch. Lines that are no longer sold there are dropped and reported; quantities are capped to stock.</summary>
-    public async Task<CartView> CheckAsync(int branchId, IEnumerable<CartRequest> requested, bool keepProblems = true)
+    public async Task<CartView> CheckAsync(int branchId, IEnumerable<CartRequest> requested, bool keepProblems = true, bool capQuantity = true)
     {
         var wanted = requested.Where(r => r.Quantity > 0).GroupBy(r => r.ProductId).Select(g => new CartRequest(g.Key, Math.Min(MaxQuantity, g.Sum(x => x.Quantity)))).Take(MaxLines).ToList();
         var ids = wanted.Select(w => w.ProductId).ToList();
@@ -58,7 +70,11 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
             var quantity = w.Quantity;
             string? problem = null;
             if (have <= 0) problem = "Out of stock at this branch";
-            else if (quantity > have) { quantity = have; problem = null; removed.Add($"{p.Name} reduced to {have:0.##} (all that is in stock)"); }
+            else if (quantity > have)
+            {
+                if (!capQuantity) problem = "This quantity is no longer available";
+                else { quantity = have; removed.Add($"{p.Name} reduced to {have:0.##} (all that is in stock)"); }
+            }
             if (problem is not null && !keepProblems) { removed.Add($"{p.Name} is out of stock"); continue; }
             lines.Add(new CartLine(p.Id, p.Name, p.Category, quantity, p.SellingPrice, 0, have, problem, images.FirstOrDefault(i => i.ItemId == p.Id)?.Id));
         }
@@ -81,19 +97,21 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
         if (requestId == Guid.Empty) throw new BusinessException("Reload the checkout page and try again.");
         var branch = await db.Branches.AsNoTracking().SingleOrDefaultAsync(b => b.Id == branchId && b.IsActive) ?? throw new BusinessException("Choose a branch for pickup.");
         await using var tx = await db.Database.BeginTransactionAsync();
-        await db.LockAsync($"shop:{tenantId}");
+        await db.LockAsync($"billing:{tenantId}");
         db.ChangeTracker.Clear();
         var existing = await db.ShopOrders.AsNoTracking().SingleOrDefaultAsync(o => o.RequestId == requestId && o.CustomerId == customerId);
         if (existing is not null) return existing;
-        if (await db.ShopOrders.CountAsync(o => o.CustomerId == customerId && (o.Status == ShopOrderStatus.Placed || o.Status == ShopOrderStatus.Confirmed || o.Status == ShopOrderStatus.Ready)) >= MaxOpenOrders)
+        var now = clock.UtcNow;
+        if (await ShopReservations.OpenOrders(db.ShopOrders).CountAsync(o => o.CustomerId == customerId
+            && (o.ReservedUntilUtc == null || o.ReservedUntilUtc > now)) >= MaxOpenOrders)
             throw new BusinessException($"You have {MaxOpenOrders} orders waiting. Collect or cancel one before ordering again.");
-        var cart = await CheckAsync(branchId, requested, keepProblems: true);
+        var cart = await CheckAsync(branchId, requested, capQuantity: false);
         if (cart.Lines.Count == 0) throw new BusinessException("Your cart is empty or nothing in it is sold at this branch any more.");
-        if (!cart.CanCheckOut) throw new BusinessException("Remove the items that are out of stock, then try again.");
-        // Stock is checked now but only reserved when staff bill the order; say so honestly on the confirmation page.
+        if (!cart.CanCheckOut || cart.Removed.Count > 0) throw new BusinessException("Stock has changed. Review your cart and try again.");
         var order = new ShopOrder
         {
             BranchId = branchId, CustomerId = customerId, Number = "PENDING-" + Guid.NewGuid().ToString("N")[..12], Status = ShopOrderStatus.Placed, RequestId = requestId,
+            ReservedUntilUtc = now.AddHours((reservations?.Value ?? new()).HoldHours),
             Subtotal = cart.Subtotal, Tax = cart.Tax, Total = cart.Total, Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim()[..Math.Min(300, notes.Trim().Length)],
             Lines = cart.Lines.Select(l => new ShopOrderLine { ProductId = l.ProductId, Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice, Total = l.LineTotal }).ToList()
         };
@@ -109,17 +127,30 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
 
     public async Task CancelByCustomerAsync(int orderId, int customerId)
     {
+        var tenantId = db.CurrentTenantId ?? throw new UnauthorizedAccessException();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.LockAsync($"billing:{tenantId}");
+        db.ChangeTracker.Clear();
         var order = await db.ShopOrders.SingleOrDefaultAsync(o => o.Id == orderId && o.CustomerId == customerId) ?? throw new BusinessException("Order not found.");
         if (order.Status is not (ShopOrderStatus.Placed or ShopOrderStatus.Confirmed)) throw new BusinessException("This order can no longer be cancelled here. Please call the salon.");
         order.Status = ShopOrderStatus.Cancelled;
         order.StatusNote = "Cancelled by the customer";
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 
     /// <summary>Staff move an order along. Completing it bills it through the normal till, which takes the stock and records the payment.</summary>
     public async Task SetStatusAsync(int orderId, ShopOrderStatus status, PaymentMode? mode, string? note)
     {
+        if (status == ShopOrderStatus.Completed && mode == PaymentMode.Online)
+            throw new BusinessException("Select the payment method the branch received at pickup.");
+        var tenantId = db.CurrentTenantId ?? throw new UnauthorizedAccessException();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.LockAsync($"billing:{tenantId}");
+        db.ChangeTracker.Clear();
         var order = await db.ShopOrders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == orderId) ?? throw new BusinessException("Order not found.");
+        if (status != ShopOrderStatus.Cancelled && order.ReservedUntilUtc <= clock.UtcNow)
+            throw new BusinessException("The stock reservation expired. Ask the customer to place a new order.");
         var allowed = order.Status switch
         {
             ShopOrderStatus.Placed => new[] { ShopOrderStatus.Confirmed, ShopOrderStatus.Ready, ShopOrderStatus.Completed, ShopOrderStatus.Cancelled },
@@ -133,7 +164,7 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
             var items = order.Lines.Select(l => new BillItem(ItemKind.Product, l.ProductId, l.Quantity, null, 0)).ToList();
             var quote = await billing.PreviewAsync(new BillRequest(order.RequestId, order.BranchId, order.CustomerId, null, items, 0, []));
             var payments = mode is PaymentMode m ? new List<BillPayment> { new(m, quote.Total, $"Shop order {order.Number}") } : [];
-            var invoice = await billing.CreateAsync(new BillRequest(order.RequestId, order.BranchId, order.CustomerId, null, items, 0, payments));
+            var invoice = await billing.CreateInTransactionAsync(new BillRequest(order.RequestId, order.BranchId, order.CustomerId, null, items, 0, payments), order.Id);
             order.InvoiceId = invoice.Id;
             order.Total = invoice.Total;
         }
@@ -141,6 +172,24 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
         order.StatusNote = string.IsNullOrWhiteSpace(note) ? order.StatusNote : note.Trim()[..Math.Min(200, note.Trim().Length)];
         db.Audit("Shop order", $"{order.Number} {status}");
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    public async Task ExpireReservationsAsync(CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        var expired = ShopReservations.OpenOrders(db.ShopOrders.IgnoreQueryFilters())
+            .Where(order => order.ReservedUntilUtc <= now);
+        var tenants = await expired.Select(order => order.TenantId).Distinct().ToListAsync(ct);
+        foreach (var tenantId in tenants)
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.LockAsync($"billing:{tenantId}", ct);
+            await expired.Where(order => order.TenantId == tenantId).ExecuteUpdateAsync(update => update
+                .SetProperty(order => order.Status, ShopOrderStatus.Cancelled)
+                .SetProperty(order => order.StatusNote, "Stock reservation expired"), ct);
+            await tx.CommitAsync(ct);
+        }
     }
 
     /// <summary>Active branches for the customer to pick from, nearest first when the customer shared a position.</summary>

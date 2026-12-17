@@ -120,7 +120,7 @@ public partial class BillingController
 [Route("receipt")]
 public class ReceiptController(AppDbContext db, SalonClock clock) : Controller
 {
-    [HttpGet("{token:guid}")]
+    [HttpGet("{token:guid}"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Index(Guid token)
     {
         if (token == Guid.Empty) return NotFound();

@@ -12,7 +12,7 @@ using SalonMitra.Infrastructure.Services;
 namespace SalonMitra.Web.Areas.Employee.Controllers;
 
 public record MyDay(Domain.Entities.Employee Me, IReadOnlyList<Appointment> Upcoming, Attendance? Today, decimal Commission,
-    IReadOnlyList<LeaveRequest> Leaves, DayShift? Shift);
+    IReadOnlyList<LeaveRequest> Leaves, DayShift? Shift, string AppointmentView, int Page, bool HasNext);
 public record MyMonth(Domain.Entities.Employee Me, int Year, int Month, IReadOnlyList<Attendance> Rows, DayShift? Shift);
 public record MyPay(Domain.Entities.Employee Me, IReadOnlyList<Payslip> Payslips, PerformanceSummary Performance, decimal AdvanceDue);
 
@@ -33,18 +33,29 @@ public class DashboardController(AppDbContext db, AppointmentService appointment
         return RedirectToAction(action);
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? appointmentsView, int page = 1, CancellationToken ct = default)
     {
+        const int pageSize = 20;
         var me = await MeAsync();
         var today = clock.Today;
         var from = clock.ToUtc(today.ToDateTime(TimeOnly.MinValue));
-        var upcoming = await db.Appointments.AsNoTracking().Include(a => a.Customer).Include(a => a.Items).ThenInclude(i => i.Service)
-            .Where(a => a.EmployeeId == me.Id && a.StartUtc >= from && a.Status != AppointmentStatus.Cancelled)
-            .OrderBy(a => a.StartUtc).Take(20).ToListAsync();
+        var tomorrow = clock.ToUtc(today.AddDays(1).ToDateTime(TimeOnly.MinValue));
+        var assigned = db.Appointments.AsNoTracking().Where(a => a.EmployeeId == me.Id);
+        var query = appointmentsView switch
+        {
+            "history" => assigned.Where(a => a.StartUtc < from).OrderByDescending(a => a.StartUtc).ThenByDescending(a => a.Id),
+            "today" => assigned.Where(a => a.StartUtc >= from && a.StartUtc < tomorrow && a.Status != AppointmentStatus.Cancelled)
+                .OrderBy(a => a.StartUtc).ThenBy(a => a.Id),
+            _ => assigned.Where(a => a.StartUtc >= from && a.Status != AppointmentStatus.Cancelled).OrderBy(a => a.StartUtc).ThenBy(a => a.Id)
+        };
+        var count = await query.CountAsync(ct);
+        page = Math.Clamp(page, 1, Math.Max(1, (count + pageSize - 1) / pageSize));
+        var upcoming = await query.Include(a => a.Customer).Include(a => a.Items).ThenInclude(i => i.Service)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return View(new MyDay(me, upcoming, await db.Attendances.AsNoTracking().SingleOrDefaultAsync(a => a.EmployeeId == me.Id && a.Date == today),
             (await performance.ForAsync(me.Id, 1)).Months[0].Commission,
             await db.Leaves.AsNoTracking().Where(l => l.EmployeeId == me.Id).OrderByDescending(l => l.From).Take(10).ToListAsync(),
-            await attendance.ShiftAsync(me, today)));
+            await attendance.ShiftAsync(me, today), appointmentsView is "today" or "history" ? appointmentsView : "upcoming", page, page * pageSize < count));
     }
 
     public async Task<IActionResult> Attendance(int? year, int? month)

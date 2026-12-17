@@ -4,6 +4,7 @@
 @inject SalonClock Clock
 @model AppointmentBoard
 @{ ViewData["Title"] = "Appointments"; string view = ViewBag.View; int step = view == "week" ? 7 : 1; var previous = view == "month" ? Model.Date.AddMonths(-1) : Model.Date.AddDays(-step); var next_ = view == "month" ? Model.Date.AddMonths(1) : Model.Date.AddDays(step); var canBill = User.IsInRole(Roles.Owner) || User.HasClaim(Permissions.ClaimType, Permissions.Billing); }
+@{ int? staffId = ViewBag.StaffId; DateOnly first = ViewBag.FirstDay; }
 <span data-live="appointments" hidden></span>
 <div class="d-flex flex-wrap gap-2 mb-3"><button type="button" class="btn btn-primary" data-modal="#bookDialog">New appointment</button><button type="button" class="btn btn-outline-secondary" data-modal="#walkDialog">Walk-in</button></div>
 @{ var queue = (List<Appointment>)ViewBag.Queue; }
@@ -16,12 +17,37 @@
     }
 </div>
 <form method="get" class="datebar mb-3">
-    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-date="@previous.ToString("yyyy-MM-dd")" asp-route-view="@view">‹</a>
+    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-date="@previous.ToString("yyyy-MM-dd")" asp-route-view="@view" asp-route-staffId="@staffId" aria-label="Previous date">‹</a>
     <input type="date" name="date" class="form-control" style="max-width:180px" value="@Model.Date.ToString("yyyy-MM-dd")" />
-    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-date="@next_.ToString("yyyy-MM-dd")" asp-route-view="@view">›</a>
+    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-date="@next_.ToString("yyyy-MM-dd")" asp-route-view="@view" asp-route-staffId="@staffId" aria-label="Next date">›</a>
     <select name="view" class="form-select" style="max-width:110px"><option value="day" selected="@(view == "day")">Day</option><option value="week" selected="@(view == "week")">Week</option><option value="month" selected="@(view == "month")">Month</option></select>
+    <select name="staffId" class="form-select" style="max-width:190px" aria-label="Filter by staff"><option value="">All staff</option>@foreach (var employee in Model.Staff) { <option value="@employee.Id" selected="@(employee.Id == staffId)">@employee.FullName</option> }</select>
     <button class="btn btn-primary">Show</button>
 </form>
+@if (view == "week")
+{
+    var byDay = Model.Rows.ToLookup(a => DateOnly.FromDateTime(Clock.ToLocal(a.StartUtc)));
+    <section class="panel" data-appointment-calendar>
+        <h2>Weekly calendar</h2>
+        <div class="calendar-week">
+            @foreach (var day in Enumerable.Range(0, 7).Select(first.AddDays))
+            {
+                <section class="calendar-day" data-drop-date="@day.ToString("yyyy-MM-dd")">
+                    <h3 class="h6">@day.ToString("ddd dd")</h3>
+                    @foreach (var appointment in byDay[day])
+                    {
+                        var start = Clock.ToLocal(appointment.StartUtc);
+                        var canMove = appointment.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed;
+                        <div class="calendar-entry" draggable="@(canMove ? "true" : "false")" data-move-id="@(canMove ? appointment.Id : null)" data-move-time="@start.ToString("HH:mm")">
+                            <strong>@start.ToString(Prefs.Time)</strong><span>@appointment.Customer?.FullName</span>
+                            <span class="small text-muted">@appointment.Employee?.FullName</span>
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+    </section>
+}
 <div class="panel">
     <h2>@(view == "month" ? Model.Date.ToString("MMMM yyyy") : view == "week" ? "Week of " + Model.Date.ToString("dd MMMM") : Model.Date.ToString("dddd, dd MMMM"))</h2>
     @if (Model.Rows.Count == 0) { <div class="empty">No appointments.</div> }
@@ -47,7 +73,7 @@
             }
             @if (a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed)
             {
-                <form asp-action="Reschedule" method="post" class="d-flex gap-1"><input type="hidden" name="id" value="@a.Id" /><input type="datetime-local" name="start" class="form-control form-control-sm" required aria-label="New time" /><button class="btn btn-sm btn-outline-secondary">Move</button></form>
+                <form asp-action="Reschedule" method="post" class="d-flex gap-1" data-reschedule="@a.Id"><input type="hidden" name="id" value="@a.Id" /><input type="hidden" name="view" value="@view" /><input type="hidden" name="staffId" value="@staffId" /><input type="datetime-local" name="start" class="form-control form-control-sm" required aria-label="New time" /><button class="btn btn-sm btn-outline-secondary">Move</button></form>
             }
             @if (canBill && a.Status is AppointmentStatus.InProgress or AppointmentStatus.Completed)
             {

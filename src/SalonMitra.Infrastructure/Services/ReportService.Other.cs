@@ -73,7 +73,8 @@ public partial class ReportService
             }
             case "memberships":
             {
-                var rows = await db.Memberships.AsNoTracking().Include(m => m.Customer).Include(m => m.Plan).Where(m => m.StartsOn >= from && m.StartsOn <= to).ToListAsync();
+                var rows = await db.Memberships.AsNoTracking().Include(m => m.Customer).Include(m => m.Plan).Where(m => m.StartsOn >= from && m.StartsOn <= to
+                    && (db.CurrentBranchId == null || db.Invoices.Any(i => i.Id == m.InvoiceId && i.BranchId == branch))).ToListAsync();
                 return Make(["Sold", "Customer", "Plan", "Ends", "Sessions left", "Status", "Price"], rows.Select(m => new object?[] { m.StartsOn, m.Customer?.FullName, m.Plan?.Name, m.EndsOn, m.SessionsLeft?.ToString() ?? "-", m.Status.ToString(), m.Plan?.Price }));
             }
             case "loyalty":
@@ -145,7 +146,8 @@ public partial class ReportService
             }
             case "loyalty-history":
             {
-                var rows = await db.LoyaltyTransactions.AsNoTracking().Include(t => t.Customer).Where(t => t.CreatedDate >= start && t.CreatedDate < end).OrderBy(t => t.Id).ToListAsync();
+                var rows = await db.LoyaltyTransactions.AsNoTracking().Include(t => t.Customer).Where(t => t.CreatedDate >= start && t.CreatedDate < end
+                    && (branch == null || db.Invoices.Any(i => i.Id == t.InvoiceId && i.BranchId == branch))).OrderBy(t => t.Id).ToListAsync();
                 return Make(["Date", "Customer", "Mobile", "Points", "Why"], rows.Select(t => new object?[] { Day(t.CreatedDate), t.Customer?.FullName, t.Customer?.Mobile, t.Points, t.Reason }));
             }
             case "referrals":
@@ -226,9 +228,10 @@ public partial class ReportService
     }
 
     /// <summary>Every branch side by side for the period: sales, bills, average bill, bookings, no-shows and rating.</summary>
-    private async Task<Report> BranchCompareAsync(string title, DateTime start, DateTime end)
+    private async Task<Report> BranchCompareAsync(string title, DateTime start, DateTime end, int? allowedBranch)
     {
-        var branches = await db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Name).ToListAsync();
+        var branches = await db.Branches.AsNoTracking().Where(b => b.IsActive && (allowedBranch == null || b.Id == allowedBranch))
+            .OrderBy(b => b.Name).ToListAsync();
         var sales = (await db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatus.Finalized && i.CreatedDate >= start && i.CreatedDate < end)
             .GroupBy(i => i.BranchId).Select(g => new { g.Key, Bills = g.Count(), Total = g.Sum(x => x.Total - x.Credited) }).ToListAsync()).ToDictionary(x => x.Key);
         var visits = (await db.Appointments.AsNoTracking().Where(a => a.StartUtc >= start && a.StartUtc < end)

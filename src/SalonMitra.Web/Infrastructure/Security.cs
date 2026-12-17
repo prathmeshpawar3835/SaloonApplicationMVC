@@ -14,14 +14,20 @@ using SalonMitra.Infrastructure.Services;
 
 namespace SalonMitra.Web.Infrastructure;
 
-public class HttpTenantContext(IHttpContextAccessor accessor) : ITenantContext
+public sealed class BackgroundSalonContext
+{
+    internal int? TenantId { get; set; }
+}
+
+public class HttpTenantContext(IHttpContextAccessor accessor, BackgroundSalonContext background) : ITenantContext
 {
     private ClaimsPrincipal? User => accessor.HttpContext?.User;
     /// <summary>Set only by the public booking pages, from the salon named in the address.</summary>
     public const string PortalTenant = "portal_tenant";
 
     private int? Portal => accessor.HttpContext?.Items[PortalTenant] as int?;
-    public int? TenantId => Portal ?? (int.TryParse(User?.FindFirstValue(ClaimNames.TenantId), out var id) ? id : null);
+    public int? TenantId => Portal ?? (int.TryParse(User?.FindFirstValue(ClaimNames.TenantId), out var id) ? (int?)id : null)
+        ?? (accessor.HttpContext is null ? background.TenantId : null);
     public int? BranchId => Portal is null && int.TryParse(User?.FindFirstValue(ClaimNames.BranchId), out var id) ? id : null;
     public string? UserName => Portal is null ? User?.Identity?.Name : "online";
 }
@@ -75,8 +81,10 @@ public class TenantGateFilter(AppDbContext db, ITenantContext tenant, Subscripti
     {
         var http = context.HttpContext;
         if (context.Result is not null || tenant.TenantId is not int tenantId) return;
-        // Sign-in and the public booking pages are not salon-user screens; booking applies its own checks.
-        if (context.ActionDescriptor.RouteValues["controller"] is "Account" or "Book" or "Payments" or "Receipt") return;
+        // The public portals resolve their own salon, subscription and customer session.
+        var route = context.ActionDescriptor.RouteValues;
+        if (route["controller"] is "Account" or "Book" or "Payments" or "Receipt"
+            || route["controller"] == "Shop" && route.TryGetValue("area", out var area) && area == "Shop") return;
 
         var userId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
         var allowed = await db.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.TenantId == tenantId)
@@ -90,8 +98,8 @@ public class TenantGateFilter(AppDbContext db, ITenantContext tenant, Subscripti
 
         var status = await subscriptions.GetStatusAsync(tenantId);
         http.Items["subscription"] = status;
-        var feature = context.Filters.OfType<RequireFeatureAttribute>().FirstOrDefault()?.Feature;
-        if (feature is not null && !status.Has(feature))
+        var feature = context.Filters.OfType<RequireFeatureAttribute>().Select(filter => filter.Feature).FirstOrDefault(required => !status.Has(required));
+        if (feature is not null)
         {
             context.Result = new RedirectToActionResult("NotInPlan", "Account", new { area = "", feature });
             return;

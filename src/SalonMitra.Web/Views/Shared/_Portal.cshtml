@@ -3,6 +3,9 @@
     var theme = await Themes.GetAsync();
     var salon = (Tenant)ViewBag.Salon;
     var me = ViewBag.Me as Customer;
+    var page = ViewContext.RouteData.Values["action"] as string;
+    var profile = me is null ? "Login" : "AccountPrivacy";
+    var bookingPage = page is "Index" or "Stylist" or "Mine";
 }
 <!DOCTYPE html>
 <html lang="@Prefs.Current.Language" data-mode="@theme.Mode">
@@ -19,11 +22,25 @@
         @if (me is not null)
         {
             <a asp-controller="Book" asp-action="Mine" asp-route-slug="@salon.Slug">My bookings</a>
+            <a asp-controller="Book" asp-action="AccountPrivacy" asp-route-slug="@salon.Slug">Account</a>
             <form asp-controller="Book" asp-action="Logout" asp-route-slug="@salon.Slug" method="post"><button class="btn btn-sm btn-outline-light">Sign out</button></form>
         }
         else { <a asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug">Sign in</a> }
     </header>
-    <main class="portal-main">
+    <nav class="portal-nav no-print" aria-label="Customer navigation">
+        @if (salon.ShopEnabled)
+        {
+            <a asp-area="Shop" asp-controller="Shop" asp-action="Index" asp-route-slug="@salon.Slug"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#home"></use></svg><span>Home</span></a>
+        }
+        <a asp-area="" asp-controller="Discover" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#pin"></use></svg><span>Explore</span></a>
+        <a asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug" aria-current="@(bookingPage ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#calendar"></use></svg><span>Book</span></a>
+        @if (salon.ShopEnabled)
+        {
+            <a asp-area="Shop" asp-controller="Shop" asp-action="Products" asp-route-slug="@salon.Slug"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#package"></use></svg><span>Shop</span></a>
+        }
+        <a asp-controller="Book" asp-action="@profile" asp-route-slug="@salon.Slug" aria-current="@(page == profile ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#user"></use></svg><span>Profile</span></a>
+    </nav>
+    <main class="portal-main" id="main-content" tabindex="-1">
         @if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
         @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
         @RenderBody()

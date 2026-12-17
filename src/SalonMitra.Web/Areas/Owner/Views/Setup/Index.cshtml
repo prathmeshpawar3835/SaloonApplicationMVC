@@ -1,13 +1,28 @@
 @using SalonMitra.Web.Areas.Owner.Controllers
-@model List<SetupStep>
+@model SetupScreen
 @{ ViewData["Title"] = "Set up your salon"; }
-<div class="panel" style="max-width:640px">
-    <h2>@Model.Count(s => s.Done) of @Model.Count done</h2>
+<div class="panel">
+    <h2>@Model.Steps.Count(s => s.Done) of @Model.Steps.Count done</h2>
     <ul class="checklist">
-        @foreach (var s in Model)
+        @foreach (var s in Model.Steps)
         {
-            <li><span class="tick @(s.Done ? "done" : "")">@(s.Done ? "✓" : "")</span><div class="me-auto"><strong>@s.Title</strong><div class="small text-muted">@s.Help</div></div><a class="btn btn-sm btn-outline-secondary" asp-controller="@s.Controller" asp-action="Index">Open</a></li>
+            <li><span class="tick @(s.Done ? "done" : "")">@(s.Done ? "✓" : "")</span><div class="me-auto"><strong>@s.Title</strong><div class="small text-muted">@s.Help</div></div><a class="btn btn-sm btn-outline-secondary" asp-area="@s.Area" asp-controller="@s.Controller" asp-action="Index">Open</a></li>
         }
     </ul>
 </div>
+@if (Model.BookingUrl is not null || Model.StoreUrl is not null)
+{
+    <section class="panel">
+        <h2>Share your customer links</h2>
+        @if (Model.BookingUrl is not null)
+        {
+            <div class="setup-qr" role="img" aria-label="Booking link QR code">@Html.Raw(Model.BookingQr)</div>
+            <label for="setup-booking-link" class="form-label">Booking link</label>
+            <input id="setup-booking-link" type="url" class="form-control mb-2" readonly value="@Model.BookingUrl" />
+            <a class="btn btn-outline-secondary" href="@Model.BookingUrl">Open booking page</a>
+        }
+        @if (Model.StoreUrl is not null) { <a class="btn btn-outline-secondary" href="@Model.StoreUrl">Open storefront</a> }
+    </section>
+}
 <a class="btn btn-primary" asp-controller="Dashboard" asp-action="Index">Go to dashboard</a>
+<a class="btn btn-outline-secondary" asp-area="" asp-controller="Help" asp-action="Help">Help centre</a>

@@ -4,7 +4,9 @@ const lines = document.getElementById('lines');
 const template = document.getElementById('lineTemplate');
 const totals = document.getElementById('totals');
 const errorBox = document.getElementById('posError');
-let total = 0;
+const offlineNotice = pos.querySelector('[data-pos-offline]');
+const saveBill = pos.querySelector('[data-save-bill]');
+let total = null;
 let timer;
 let latest = 0;
 
@@ -41,16 +43,22 @@ function show(label, value, css) {
 
 function preview() {
     clearTimeout(timer);
+    const ticket = ++latest;
+    total = null;
+    totals.replaceChildren();
+    errorBox.textContent = '';
+    if (!navigator.onLine || !lines.querySelector('[data-line]')) return;
     timer = setTimeout(async () => {
-        const ticket = ++latest;
-        total = 0;
-        errorBox.textContent = '';
-        if (!lines.querySelector('[data-line]')) { totals.replaceChildren(); return; }
-        const response = await fetch(pos.dataset.preview, { method: 'POST', body: new FormData(pos) });
+        let response;
+        try {
+            response = await fetch(pos.dataset.preview, { method: 'POST', body: new FormData(pos) });
+        } catch {
+            if (ticket === latest && navigator.onLine) errorBox.textContent = 'The bill could not be checked. Try again.';
+            return;
+        }
         const body = await response.json().catch(() => ({ error: 'Could not work out the total. Reload the page.' }));
         if (ticket !== latest) return;
-        totals.replaceChildren();
-        if (!response.ok) { errorBox.textContent = body.error || 'Check the bill.'; return; }
+        if (!response.ok || !Number.isFinite(body.total)) { errorBox.textContent = body.error || 'Check the bill.'; return; }
         total = body.total;
         show('Subtotal', body.subTotal);
         show('Discount', body.discount);
@@ -68,6 +76,7 @@ pos.addEventListener('click', e => {
     if (e.target.closest('[data-remove]')) { e.target.closest('[data-line]').remove(); renumber(); preview(); }
     const full = e.target.closest('[data-full]');
     if (full) {
+        if (total === null) return;
         pos.querySelectorAll('[data-pay]').forEach(p => p.value = 0);
         full.closest('.row').querySelector('[data-pay]').value = total.toFixed(2);
     }
@@ -85,8 +94,24 @@ document.getElementById('barcode').addEventListener('keydown', e => {
     e.target.value = '';
 });
 pos.addEventListener('submit', e => {
+    if (!navigator.onLine) { e.preventDefault(); return; }
     if (!lines.querySelector('[data-line]')) { e.preventDefault(); errorBox.textContent = 'Add at least one item.'; }
 });
+function showConnection() {
+    offlineNotice.hidden = navigator.onLine;
+    saveBill.disabled = !navigator.onLine;
+    pos.querySelector('[data-hold]').disabled = !navigator.onLine;
+    preview();
+}
+window.addEventListener('online', showConnection);
+window.addEventListener('offline', showConnection);
+document.addEventListener('keydown', event => {
+    if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.code !== 'KeyB') return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    document.getElementById('barcode').focus();
+});
+showConnection();
 // A held bill comes back as it was typed; prices and totals are worked out afresh.
 const resume = pos.dataset.resume ? JSON.parse(pos.dataset.resume) : null;
 if (resume) {

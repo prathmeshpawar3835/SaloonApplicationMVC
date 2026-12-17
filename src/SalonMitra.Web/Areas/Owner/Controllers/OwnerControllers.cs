@@ -40,20 +40,25 @@ public record OwnerDashboard(DateOnly From, DateOnly To, int? BranchId, IReadOnl
     public decimal Year { get; init; }
     public int Upcoming { get; init; }
     public int WalkInBills { get; init; }
+    public int WalkInAppointments { get; init; }
     public int Returning { get; init; }
+    public int VisitingCustomers { get; init; }
     public int PresentToday { get; init; }
     public decimal Expenses { get; init; }
     public decimal GrossProfit { get; init; }
     public decimal NetProfit { get; init; }
     public IReadOnlyList<string> Birthdays { get; init; } = [];
     public IReadOnlyList<string> MembershipsEnding { get; init; } = [];
+    public IReadOnlyList<Figure> TopProducts { get; init; } = [];
     public SubscriptionStatusInfo? Subscription { get; init; }
 }
 
 public class DashboardController(AppDbContext db, SalonClock clock, ReportService reports, SubscriptionService subscriptions) : OwnerController
 {
-    public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, int? branchId)
+    public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, int? branchId, CancellationToken ct)
     {
+        var branches = await db.Branches.AsNoTracking().OrderBy(b => b.Name).ToListAsync(ct);
+        if (branchId is int selected && !branches.Any(b => b.Id == selected)) return NotFound();
         var end = to ?? clock.Today;
         var start = from ?? end;
         if (start > end) (start, end) = (end, start);
@@ -65,16 +70,21 @@ public class DashboardController(AppDbContext db, SalonClock clock, ReportServic
         var lines = db.InvoiceLines.AsNoTracking().Where(l => period.Any(i => i.Id == l.InvoiceId));
         var appointments = db.Appointments.AsNoTracking().Where(a => a.StartUtc >= fromUtc && a.StartUtc < toUtc && (branchId == null || a.BranchId == branchId));
 
-        var sales = await period.Select(i => new { Total = i.Total - i.Credited, i.Paid, i.BranchId }).ToListAsync();
+        var sales = await period.GroupBy(i => i.BranchId)
+            .Select(group => new { BranchId = group.Key, Total = group.Sum(i => i.Total - i.Credited), Paid = group.Sum(i => i.Paid), Count = group.Count() })
+            .ToListAsync(ct);
         var statuses = await appointments.GroupBy(a => a.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
         var modes = await db.Payments.AsNoTracking().Where(p => period.Any(i => i.Id == p.InvoiceId))
             .GroupBy(p => p.Mode).Select(g => new { g.Key, Sum = g.Sum(p => p.Amount) }).ToListAsync();
         var services = await lines.Where(l => l.Kind == ItemKind.Service).GroupBy(l => l.Description)
             .Select(g => new { g.Key, Sum = g.Sum(l => l.Total - l.CreditedTaxable - l.CreditedTax) }).OrderByDescending(x => x.Sum).Take(5).ToListAsync();
+        var products = await lines.Where(l => l.Kind == ItemKind.Product).GroupBy(l => l.Description)
+            .Select(g => new { g.Key, Sum = g.Sum(l => l.Total - l.CreditedTaxable - l.CreditedTax) })
+            .OrderByDescending(x => x.Sum).ThenBy(x => x.Key).Take(5).ToListAsync(ct);
         var staff = await lines.Where(l => l.EmployeeId != null).GroupBy(l => l.EmployeeId)
             .Select(g => new { g.Key, Sum = g.Sum(l => l.Total - l.CreditedTaxable - l.CreditedTax) }).OrderByDescending(x => x.Sum).Take(5).ToListAsync();
         var names = await db.Employees.AsNoTracking().ToDictionaryAsync(e => e.Id, e => e.FullName);
-        var branches = await db.Branches.AsNoTracking().OrderBy(b => b.Name).ToListAsync();
+        var branchNames = branches.ToDictionary(b => b.Id, b => b.Name);
 
         var today = clock.Today;
         ViewBag.Announcements = await db.Announcements.AsNoTracking().Where(a => a.ShowUntil >= today).OrderByDescending(a => a.Id).Take(3).ToListAsync();
@@ -88,34 +98,42 @@ public class DashboardController(AppDbContext db, SalonClock clock, ReportServic
             .Select(s => new { s.Product!.Name, s.BranchId, s.Quantity }).Take(20).ToListAsync();
 
         var todayUtc = clock.ToUtc(today.ToDateTime(TimeOnly.MinValue));
-        var tomorrowUtc = todayUtc.AddDays(1);
+        var tomorrowUtc = clock.ToUtc(today.AddDays(1).ToDateTime(TimeOnly.MinValue));
         var monthStart = clock.ToUtc(new DateTime(today.Year, today.Month, 1));
         var yearStart = clock.ToUtc(new DateTime(today.Year, 1, 1));
         async Task<decimal> SalesSince(DateTime since) => await invoices.Where(i => i.CreatedDate >= since && i.CreatedDate < tomorrowUtc).SumAsync(i => i.Total - i.Credited);
         var customersBefore = db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatus.Finalized && i.CreatedDate < fromUtc && i.CustomerId != null).Select(i => i.CustomerId);
+        var visiting = period.Where(i => i.CustomerId != null).Select(i => i.CustomerId).Distinct();
+        var customers = db.Customers.AsNoTracking();
+        if (branchId is not null)
+            customers = customers.Where(c => visiting.Contains(c.Id) || appointments.Any(a => a.CustomerId == c.Id));
         var profit = (await reports.RunAsync("profit", start, end, branchId)).Rows.ToDictionary(r => (string)r[0]!, r => Convert.ToDecimal(r[1]));
         var soon = Enumerable.Range(0, 7).Select(n => today.AddDays(n)).ToList();
-        var birthdayRows = await db.Customers.AsNoTracking().Where(c => c.DateOfBirth != null).Select(c => new { c.FullName, c.DateOfBirth }).ToListAsync();
+        var birthdayRows = await customers.Where(c => c.DateOfBirth != null).Select(c => new { c.FullName, c.DateOfBirth }).ToListAsync(ct);
         var endingBy = today.AddDays(14);
-        var ending = await db.Memberships.AsNoTracking().Where(m => m.Status == MembershipStatus.Active && m.EndsOn >= today && m.EndsOn <= endingBy)
+        var ending = await db.Memberships.AsNoTracking().Where(m => m.Status == MembershipStatus.Active && m.EndsOn >= today && m.EndsOn <= endingBy
+                && customers.Any(c => c.Id == m.CustomerId))
             .Select(m => new { m.Customer!.FullName, Plan = m.Plan!.Name, m.EndsOn }).OrderBy(m => m.EndsOn).Take(10).ToListAsync();
         int Count(params AppointmentStatus[] wanted) => statuses.Where(s => wanted.Contains(s.Key)).Sum(s => s.Count);
         return View(new OwnerDashboard(start, end, branchId, branches,
-            sales.Sum(s => s.Total), sales.Sum(s => s.Total - s.Paid), sales.Count,
+            sales.Sum(s => s.Total), sales.Sum(s => s.Total - s.Paid), sales.Sum(s => s.Count),
             statuses.Sum(s => s.Count), Count(AppointmentStatus.Completed),
             Count(AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn, AppointmentStatus.Waiting, AppointmentStatus.InProgress),
-            await db.Customers.CountAsync(c => c.CreatedDate >= fromUtc && c.CreatedDate < toUtc),
+            await customers.CountAsync(c => c.CreatedDate >= fromUtc && c.CreatedDate < toUtc, ct),
             await db.Employees.CountAsync(e => e.IsActive && (branchId == null || e.BranchId == branchId)),
             modes.Select(m => new Figure(m.Key.ToString(), m.Sum)).ToList(), trend,
             services.Select(s => new Figure(s.Key, s.Sum)).ToList(),
             staff.Select(s => new Figure(names.GetValueOrDefault(s.Key!.Value, "-"), s.Sum)).ToList(),
-            sales.GroupBy(s => s.BranchId).Select(g => new Figure(branches.First(b => b.Id == g.Key).Name, g.Sum(s => s.Total))).ToList(),
-            low.Select(l => $"{l.Name} ({branches.First(b => b.Id == l.BranchId).Name}): {l.Quantity:0.##} left").ToList())
+            sales.Select(s => new Figure(branchNames.GetValueOrDefault(s.BranchId, "Branch"), s.Total)).ToList(),
+            low.Select(l => $"{l.Name} ({branchNames.GetValueOrDefault(l.BranchId, "Branch")}): {l.Quantity:0.##} left").ToList())
         {
             Today = await SalesSince(todayUtc), Month = await SalesSince(monthStart), Year = await SalesSince(yearStart),
-            Upcoming = await db.Appointments.CountAsync(a => a.StartUtc >= DateTime.UtcNow && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed) && (branchId == null || a.BranchId == branchId)),
+            Upcoming = await db.Appointments.CountAsync(a => a.StartUtc >= clock.UtcNow && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed) && (branchId == null || a.BranchId == branchId), ct),
             WalkInBills = await period.CountAsync(i => i.AppointmentId == null),
-            Returning = await period.Where(i => i.CustomerId != null && customersBefore.Contains(i.CustomerId)).Select(i => i.CustomerId).Distinct().CountAsync(),
+            WalkInAppointments = await appointments.CountAsync(a => a.IsWalkIn && a.Status != AppointmentStatus.Cancelled, ct),
+            VisitingCustomers = await visiting.CountAsync(ct),
+            Returning = await visiting.CountAsync(id => customersBefore.Contains(id), ct),
+            TopProducts = products.Select(p => new Figure(p.Key, p.Sum)).ToList(),
             PresentToday = await db.Attendances.CountAsync(a => a.Date == today && a.Status != AttendanceStatus.Rejected && (branchId == null || a.BranchId == branchId)),
             Expenses = -profit.GetValueOrDefault("Expenses"), GrossProfit = profit.GetValueOrDefault("Gross profit"), NetProfit = profit.GetValueOrDefault("Net profit"),
             Birthdays = birthdayRows.Where(c => soon.Any(d => d.Month == c.DateOfBirth!.Value.Month && d.Day == c.DateOfBirth.Value.Day))
