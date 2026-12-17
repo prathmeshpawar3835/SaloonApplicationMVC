@@ -50,7 +50,7 @@ public record OwnerDashboard(DateOnly From, DateOnly To, int? BranchId, IReadOnl
     public SubscriptionStatusInfo? Subscription { get; init; }
 }
 
-public class DashboardController(AppDbContext db, SalonClock clock, ReportService reports, SubscriptionService subscriptions) : OwnerController
+public class DashboardController(AppDbContext db, SalonClock clock, ReportService reports, SubscriptionService subscriptions, SalonMitra.Infrastructure.Integrations.IMessageSender sender) : OwnerController
 {
     public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, int? branchId)
     {
@@ -100,6 +100,8 @@ public class DashboardController(AppDbContext db, SalonClock clock, ReportServic
         var ending = await db.Memberships.AsNoTracking().Where(m => m.Status == MembershipStatus.Active && m.EndsOn >= today && m.EndsOn <= endingBy)
             .Select(m => new { m.Customer!.FullName, Plan = m.Plan!.Name, m.EndsOn }).OrderBy(m => m.EndsOn).Take(10).ToListAsync();
         int Count(params AppointmentStatus[] wanted) => statuses.Where(s => wanted.Contains(s.Key)).Sum(s => s.Count);
+        var setup = await SetupSteps.ComputeAsync(db, sender, TenantId);
+        ViewBag.SetupDone = setup.Count(x => x.Done); ViewBag.SetupTotal = setup.Count; ViewBag.SetupNext = setup.FirstOrDefault(x => !x.Done);
         return View(new OwnerDashboard(start, end, branchId, branches,
             sales.Sum(s => s.Total), sales.Sum(s => s.Total - s.Paid), sales.Count,
             statuses.Sum(s => s.Count), Count(AppointmentStatus.Completed),

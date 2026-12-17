@@ -109,6 +109,8 @@ public class MessageQueue(AppDbContext db, IMessageSender sender, SalonClock clo
                 await db.SaveChangesAsync(ct);
             }
 
+            if (salon.AutoWinBack) done += await QueueWinBackAsync(salon, ct);
+
             if (salon.PointExpiryMonths <= 0) continue;
             var cutoff = clock.UtcNow.AddMonths(-salon.PointExpiryMonths);
             var balances = await db.Customers.IgnoreQueryFilters().Where(c => c.TenantId == salon.Id && c.LoyaltyPoints > 0).Select(c => new { c.Id, c.LoyaltyPoints }).ToListAsync(ct);
@@ -129,6 +131,39 @@ public class MessageQueue(AppDbContext db, IMessageSender sender, SalonClock clo
         return done;
     }
 
+    /// <summary>One "we miss you" message per lapse, only to customers who opted in, on a channel that is set up and they allow. At most 50 a day per salon.</summary>
+    private async Task<int> QueueWinBackAsync(Tenant salon, CancellationToken ct)
+    {
+        var queued = 0;
+        var lapsed = await db.Customers.IgnoreQueryFilters().AsNoTracking().Where(c => c.TenantId == salon.Id && c.MarketingOptIn && !c.IsDeleted).ToDictionaryAsync(c => c.Id, ct);
+        var candidates = (await LapsedForAsync(salon.Id, Math.Max(30, salon.WinBackDays), ct)).Where(x => lapsed.ContainsKey(x.CustomerId)).ToList();
+        foreach (var (customerId, lastInvoice) in candidates)
+        {
+            if (queued >= 50) break;
+            var c = lapsed[customerId];
+            var key = $"winback:{c.Id}:{lastInvoice}";
+            if (await db.Messages.IgnoreQueryFilters().AnyAsync(m => m.DedupeKey == key, ct)) continue;
+            var channel = !c.NoWhatsApp && sender.IsConfigured(MessageChannel.WhatsApp) ? MessageChannel.WhatsApp
+                : !c.NoSms && sender.IsConfigured(MessageChannel.Sms) ? MessageChannel.Sms : (MessageChannel?)null;
+            if (channel is null) continue;
+            db.Messages.Add(new OutboxMessage { TenantId = salon.Id, Channel = channel.Value, Recipient = c.Mobile, DedupeKey = key, NextAttemptUtc = clock.UtcNow,
+                Body = $"Hi {c.FullName}, we miss you at {salon.Name}! It has been a while. Book your next visit{(string.IsNullOrWhiteSpace(salon.Phone) ? "" : $" or call {salon.Phone}")}." });
+            queued++;
+        }
+        if (queued > 0) await db.SaveChangesAsync(ct);
+        return queued;
+    }
+
+    private async Task<List<(int CustomerId, int LastInvoiceId)>> LapsedForAsync(int tenantId, int days, CancellationToken ct)
+    {
+        var from = clock.UtcNow.AddDays(-days);
+        var to = clock.UtcNow.AddDays(-365);
+        var rows = await db.Invoices.IgnoreQueryFilters().AsNoTracking().Where(i => i.TenantId == tenantId && i.Status == InvoiceStatus.Finalized && i.CustomerId != null)
+            .GroupBy(i => i.CustomerId!.Value).Select(g => new { Id = g.Key, Last = g.Max(i => i.CreatedDate), LastInvoice = g.Max(i => i.Id) })
+            .Where(x => x.Last < from && x.Last >= to).ToListAsync(ct);
+        return rows.Select(x => (x.Id, x.LastInvoice)).ToList();
+    }
+
     /// <summary>Tomorrow's appointments and memberships ending in a week, on whichever channel is set up.</summary>
     public async Task<int> QueueRemindersAsync(CancellationToken ct = default)
     {
@@ -143,14 +178,14 @@ public class MessageQueue(AppDbContext db, IMessageSender sender, SalonClock clo
 
         var appointments = await db.Appointments.IgnoreQueryFilters().AsNoTracking().Include(a => a.Customer)
             .Where(a => a.StartUtc >= from && a.StartUtc < to && (a.Status == AppointmentStatus.Confirmed || a.Status == AppointmentStatus.Pending)).ToListAsync(ct);
-        foreach (var a in appointments.Where(a => salons.ContainsKey(a.TenantId)))
+        foreach (var a in appointments.Where(a => salons.ContainsKey(a.TenantId) && !CustomerService.NoMobile(a.Customer!.Mobile)))
             queued.Add(Message(a.TenantId, $"appt:{a.Id}:{tomorrow:yyyyMMdd}", a.Customer!.Mobile,
                 $"Reminder from {salons[a.TenantId]}: your appointment is tomorrow at {clock.ToLocal(a.StartUtc).ToString(Prefs.Time)}."));
 
         var ending = clock.Today.AddDays(7);
         var memberships = await db.Memberships.IgnoreQueryFilters().AsNoTracking().Include(m => m.Customer).Include(m => m.Plan)
             .Where(m => m.EndsOn == ending && m.Status == MembershipStatus.Active).ToListAsync(ct);
-        foreach (var m in memberships.Where(m => salons.ContainsKey(m.TenantId)))
+        foreach (var m in memberships.Where(m => salons.ContainsKey(m.TenantId) && !CustomerService.NoMobile(m.Customer!.Mobile)))
             queued.Add(Message(m.TenantId, $"member:{m.Id}", m.Customer!.Mobile,
                 $"Your {m.Plan!.Name} membership at {salons[m.TenantId]} ends on {m.EndsOn.ToString(Prefs.DayMonth)}."));
 

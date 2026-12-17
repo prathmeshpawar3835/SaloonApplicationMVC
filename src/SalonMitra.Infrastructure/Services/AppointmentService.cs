@@ -79,6 +79,25 @@ public class AppointmentService(AppDbContext db, SalonClock clock)
     }
 
     /// <summary>Start times, every quarter hour, at which somebody can do all the chosen services.</summary>
+    /// <summary>The first free times over the coming days, for the "earliest available" button. Looks at most `days` days ahead, stopping at `max` times.</summary>
+    public async Task<IReadOnlyList<(DateOnly Date, Slot Slot)>> EarliestAsync(int branchId, IReadOnlyList<int> serviceIds, int days, int? employeeId = null, int max = 6)
+    {
+        var found = new List<(DateOnly, Slot)>();
+        var now = clock.Now;
+        for (var i = 0; i <= Math.Clamp(days, 0, 60) && found.Count < max; i++)
+        {
+            var date = clock.Today.AddDays(i);
+            foreach (var slot in await SlotsAsync(branchId, date, serviceIds, employeeId))
+            {
+                if (date.ToDateTime(slot.Time) <= now) continue;
+                if (found.Any(f => f.Item1 == date && f.Item2.Time == slot.Time)) continue;
+                found.Add((date, slot));
+                if (found.Count >= max) break;
+            }
+        }
+        return found;
+    }
+
     public async Task<IReadOnlyList<Slot>> SlotsAsync(int branchId, DateOnly date, IReadOnlyList<int> serviceIds, int? employeeId = null)
     {
         var branch = await db.Branches.AsNoTracking().SingleOrDefaultAsync(b => b.Id == branchId && b.IsActive);

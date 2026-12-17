@@ -1,0 +1,7 @@
+@model List<StylistCard>
+@{ ViewData["Title"] = "Our stylists"; string b = ViewBag.Base; }
+<section class="s-section"><div class="s-wrap">
+    <div class="s-sec-head"><div><h1>Our stylists</h1><p>Meet the team and book the person you like.</p></div></div>
+    <div class="s-grid styles">@foreach (var c in Model) { <partial name="_StylistCard" model="c" /> }</div>
+    @if (Model.Count == 0) { <div class="s-empty"><svg class="icon"><use href="/icons/ui.svg#user"></use></svg><p>The salon has not introduced its stylists online yet. You can still <a href="/book/@(((Tenant)ViewBag.Salon).Slug)">book a visit</a>.</p></div> }
+</div></section>

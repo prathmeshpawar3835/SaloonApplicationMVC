@@ -31,9 +31,10 @@ public class SubscriptionController(AppDbContext db, SubscriptionService subscri
             new("Storage (MB)", await db.Files.Where(f => f.TenantId == TenantId).SumAsync(f => f.Size) / 1024 / 1024, status.Current?.MaxStorageMb),
         };
         SubscriptionQuote? quote = null;
+        ViewBag.Problems = new List<string>();
         if (planId is int id)
         {
-            try { quote = await subscriptions.QuoteAsync(TenantId, id, coupon); }
+            try { quote = await subscriptions.QuoteAsync(TenantId, id, coupon); if (quote.Kind == SubscriptionChange.Downgrade) ViewBag.Problems = await subscriptions.FitProblemsAsync(TenantId, quote.Plan); }
             catch (BusinessException ex) { TempData["Error"] = ex.Message; return RedirectToAction(nameof(Index)); }
         }
         return View(new SubscriptionScreen(status, usage,

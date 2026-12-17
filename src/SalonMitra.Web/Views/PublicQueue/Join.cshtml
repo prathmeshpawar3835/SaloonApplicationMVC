@@ -1,0 +1,12 @@
+@{ var salon = (Tenant)ViewBag.Salon; ViewData["Title"] = "Join the queue"; var branches = (List<Branch>)ViewBag.Branches; var services = (List<SalonService>)ViewBag.Services; }
+<section class="pt-hero"><h1>Join the queue</h1><p>Take a token from your phone and walk in when your turn is near. @(((int)ViewBag.Waiting) == 0 ? "Nobody is waiting right now." : $"{ViewBag.Waiting} waiting now.")</p></section>
+<form method="post" class="pt-card pt-auth" style="max-width:520px;margin-inline:auto">@Html.AntiForgeryToken()
+    <div class="pt-stack">
+        @if (branches.Count > 1) { <div class="pt-field"><label for="b">Branch</label><select id="b" name="branchId">@foreach (var b in branches) { <option value="@b.Id" selected="@(b.Id == (int?)ViewBag.BranchId)">@b.Name</option> }</select></div> }
+        else { <input type="hidden" name="branchId" value="@ViewBag.BranchId" /> }
+        <div class="pt-field"><label for="n">Your name</label><input id="n" name="name" required minlength="2" maxlength="80" autocomplete="name" /></div>
+        <div class="pt-field"><label for="m">Mobile number</label><input id="m" name="mobile" required inputmode="tel" autocomplete="tel" maxlength="14" /></div>
+        <div class="pt-field"><label for="s">Service (optional)</label><select id="s" name="serviceId"><option value="">Not decided</option>@foreach (var s in services) { <option value="@s.Id">@s.Name · @s.DurationMinutes min</option> }</select></div>
+        <button class="pt-btn block">Get my token</button>
+    </div>
+</form>

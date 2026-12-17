@@ -34,6 +34,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ItemImage> ItemImages => Set<ItemImage>();
     public DbSet<HairStyle> HairStyles => Set<HairStyle>();
     public DbSet<ProductBranch> ProductBranches => Set<ProductBranch>();
+    public DbSet<Favourite> Favourites => Set<Favourite>();
+    public DbSet<QueueToken> QueueTokens => Set<QueueToken>();
+    public DbSet<AiConversation> AiConversations => Set<AiConversation>();
+    public DbSet<AiMessage> AiMessages => Set<AiMessage>();
+    public DbSet<StaffBranch> StaffBranches => Set<StaffBranch>();
+    public DbSet<StockReservation> StockReservations => Set<StockReservation>();
+    public DbSet<DataRequest> DataRequests => Set<DataRequest>();
     public DbSet<ShopOrder> ShopOrders => Set<ShopOrder>();
     public DbSet<ShopOrderLine> ShopOrderLines => Set<ShopOrderLine>();
     public DbSet<RebookPrompt> RebookPrompts => Set<RebookPrompt>();
@@ -163,6 +170,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<ItemImage>().Property(i => i.FocalY).HasPrecision(5, 4);
         b.Entity<ItemImage>().Property(i => i.Zoom).HasPrecision(5, 2);
         b.Entity<ProductBranch>().HasIndex(p => new { p.TenantId, p.BranchId, p.ProductId }).IsUnique();
+        b.Entity<QueueToken>().HasIndex(q => new { q.TenantId, q.BranchId, q.Day, q.Number }).IsUnique();
+        b.Entity<QueueToken>().HasIndex(q => q.PublicId).IsUnique();
+        // Dashboards, reports and the calendar all read by branch and date range.
+        b.Entity<Invoice>().HasIndex(x => new { x.TenantId, x.BranchId, x.CreatedDate });
+        b.Entity<Appointment>().HasIndex(x => new { x.TenantId, x.BranchId, x.StartUtc });
+        b.Entity<StaffBranch>().HasIndex(x => new { x.UserId, x.BranchId }).IsUnique();
+        b.Entity<AiConversation>().HasIndex(c => new { c.UserId, c.CreatedDate });
+        b.Entity<AiMessage>().HasOne(m => m.Conversation).WithMany(c => c.Messages).HasForeignKey(m => m.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<AiMessage>().HasIndex(m => new { m.ConversationId, m.Id });
+        b.Entity<Favourite>().HasIndex(f => new { f.TenantId, f.CustomerId, f.Kind, f.ItemId }).IsUnique();
+        b.Entity<StockReservation>().HasIndex(r => new { r.TenantId, r.BranchId, r.ProductId, r.Status, r.ExpiresUtc });
+        b.Entity<StockReservation>().HasIndex(r => r.ShopOrderId);
+        b.Entity<StockReservation>().Property(r => r.Quantity).HasPrecision(18, 3);
+        b.Entity<DataRequest>().HasIndex(r => new { r.TenantId, r.Status });
         b.Entity<ShopOrder>().HasIndex(o => new { o.TenantId, o.Number }).IsUnique();
         b.Entity<ShopOrder>().HasIndex(o => new { o.TenantId, o.RequestId }).IsUnique();
         b.Entity<ShopOrder>().HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.ShopOrderId).OnDelete(DeleteBehavior.Cascade);

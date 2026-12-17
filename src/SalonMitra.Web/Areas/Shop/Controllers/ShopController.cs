@@ -50,7 +50,7 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
         if (auth.Succeeded && auth.Principal.FindFirstValue("salon") == salon.Id.ToString() && int.TryParse(auth.Principal.FindFirstValue("customer"), out var id))
         {
             var me = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id);
-            if (me?.PasswordHash is not null && auth.Principal.FindFirstValue("stamp") == BookController.Stamp(me)) _me = me;
+            if (me?.PasswordHash is not null && auth.Principal.FindFirstValue("stamp") == BookController.Stamp(me) && (auth.Principal.FindFirstValue("sv") ?? "0") == me.SessionVersion.ToString()) _me = me;
         }
         _branches = await db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync();
         // One branch is chosen for the customer; with several the remembered choice is used only while it is still an active branch.
@@ -126,12 +126,24 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
     }
 
     [HttpGet("styles")]
-    public async Task<IActionResult> Styles(string? gender)
+    public async Task<IActionResult> Styles(string? gender, string? category, string? length, string? color, string? q)
     {
-        var images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "style").ToListAsync();
-        var styles = await db.HairStyles.AsNoTracking().Where(s => s.IsActive && (string.IsNullOrEmpty(gender) || s.Gender == gender || s.Gender == "Unisex")).OrderByDescending(s => s.IsTrending).ThenBy(s => s.SortOrder).ThenBy(s => s.Name).ToListAsync();
-        ViewBag.Gender = gender;
-        return View(styles.Select(s => (s, images.Where(i => i.ItemId == s.Id).OrderBy(i => i.SortOrder).FirstOrDefault()?.Id)).ToList());
+        var all = await db.HairStyles.AsNoTracking().Where(s => s.IsActive).ToListAsync();
+        ViewBag.Categories = all.Select(s => s.Category).Where(x => !string.IsNullOrEmpty(x)).Distinct().Order().ToList();
+        ViewBag.Colors = all.Select(s => s.HairColor).Where(x => !string.IsNullOrEmpty(x)).Distinct().Order().ToList();
+        (ViewBag.Gender, ViewBag.Category, ViewBag.Length, ViewBag.Color, ViewBag.Q) = (gender, category, length, color, q);
+        var term = (q ?? "").Trim();
+        var shown = all.Where(s => (string.IsNullOrEmpty(gender) || s.Gender == gender || s.Gender == "Unisex")
+            && (string.IsNullOrEmpty(category) || s.Category == category) && (string.IsNullOrEmpty(length) || s.HairLength == length)
+            && (string.IsNullOrEmpty(color) || s.HairColor == color)
+            && (term.Length == 0 || s.Name.Contains(term, StringComparison.OrdinalIgnoreCase) || (s.Description ?? "").Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(s => s.IsTrending).ThenBy(s => s.SortOrder).ThenBy(s => s.Name).ToList();
+        var ids = shown.Select(s => s.Id).ToList();
+        var images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "style" && ids.Contains(i.ItemId)).ToListAsync();
+        ViewBag.Favs = await FavouriteIdsAsync("style");
+        var prices = await db.Services.AsNoTracking().Where(s => s.IsActive).ToDictionaryAsync(s => s.Id, s => s.Price);
+        ViewBag.Prices = prices;
+        return View(shown.Select(s => (s, images.Where(i => i.ItemId == s.Id).OrderBy(i => i.SortOrder).FirstOrDefault()?.Id)).ToList());
     }
 
     [HttpGet("products")]
@@ -162,6 +174,8 @@ public partial class ShopController(AppDbContext db, ShopService shop, PortalSer
         if (_branch is null) return Redirect($"/shop/{_salon.Slug}/products");
         var product = await shop.VisibleProducts(_branch.Id).SingleOrDefaultAsync(p => p.Id == id);
         if (product is null) return View("NotAvailable");
+        RememberViewed(id);
+        ViewBag.Fav = (await FavouriteIdsAsync("product")).Contains(id);
         ViewBag.Stock = (await shop.StockAsync(_branch.Id, [id])).GetValueOrDefault(id);
         ViewBag.Images = await db.ItemImages.AsNoTracking().Where(i => i.Kind == "product" && i.ItemId == id).OrderBy(i => i.SortOrder).ToListAsync();
         ViewBag.Related = await shop.VisibleProducts(_branch.Id).Where(p => p.Id != id && p.Category == product.Category).OrderBy(p => p.Name).Take(4).ToListAsync();

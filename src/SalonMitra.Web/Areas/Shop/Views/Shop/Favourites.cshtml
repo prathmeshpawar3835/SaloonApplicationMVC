@@ -1,0 +1,10 @@
+@model FavouriteScreen
+@{ ViewData["Title"] = "My favourites"; string b = ViewBag.Base; }
+<section class="s-section"><div class="s-wrap">
+    <div class="s-sec-head"><div><h1>My favourites</h1><p>Looks, stylists and products you saved.</p></div></div>
+    @if (Model.Styles.Count > 0) { <h2>Hairstyles</h2><div class="s-grid styles">@foreach (var item in Model.Styles) { <partial name="_StyleCard" model="@item" /> }</div> }
+    @if (Model.Stylists.Count > 0) { <h2 style="margin-top:1.6rem">Stylists</h2><div class="s-grid styles">@foreach (var c in Model.Stylists) { <partial name="_StylistCard" model="c" /> }</div> }
+    @if (Model.Products.Count > 0) { <h2 style="margin-top:1.6rem">Products</h2><div class="s-grid">@foreach (var c in Model.Products) { <partial name="_ProductCard" model="c" /> }</div> }
+    @if (Model.Styles.Count + Model.Stylists.Count + Model.Products.Count == 0) { <div class="s-empty"><svg class="icon"><use href="/icons/ui.svg#star"></use></svg><p>Nothing saved yet. Tap the star on a hairstyle, stylist or product.</p></div> }
+    @if (Model.Recent.Count > 0) { <h2 style="margin-top:1.6rem">Recently viewed</h2><div class="s-grid">@foreach (var c in Model.Recent) { <partial name="_ProductCard" model="c" /> }</div> }
+</div></section>

@@ -60,7 +60,7 @@
     <div class="d-flex justify-content-between align-items-center"><h2>New appointment</h2><button type="button" class="btn-close" data-modal-close aria-label="Close"></button></div>
     <div class="row g-2">
         <div class="col-md-3"><label class="form-label">Branch</label><select name="branchId" class="form-select">@foreach (var b in Model.Branches) { <option value="@b.Id">@b.Name</option> }</select></div>
-        <div class="col-md-3"><label class="form-label">Customer</label><select name="customerId" class="form-select" required><option value="">Choose</option>@foreach (var c in Model.Customers) { <option value="@c.Id">@c.FullName · @c.Mobile</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">Customer</label><partial name="_CustomerPicker" model='new CustomerPick()' /></div>
         <div class="col-md-3"><label class="form-label">Staff</label><select name="employeeId" class="form-select">@foreach (var e in Model.Staff) { <option value="@e.Id">@e.FullName (@e.Branch?.Name)</option> }</select></div>
         <div class="col-md-3"><label class="form-label">Date and time</label><input type="datetime-local" name="start" class="form-control" required /></div>
     </div>
@@ -74,9 +74,7 @@
     <div class="row g-2">
         <div class="col-md-6"><label class="form-label">Branch</label><select name="branchId" class="form-select">@foreach (var b in Model.Branches) { <option value="@b.Id">@b.Name</option> }</select></div>
         <div class="col-md-6"><label class="form-label">Staff</label><select name="employeeId" class="form-select"><option value="">Whoever is free first</option>@foreach (var e in Model.Staff) { <option value="@e.Id">@e.FullName (@e.Branch?.Name)</option> }</select></div>
-        <div class="col-12"><label class="form-label">Known customer</label><select name="customerId" class="form-select"><option value="">New customer</option>@foreach (var c in Model.Customers) { <option value="@c.Id">@c.FullName · @c.Mobile</option> }</select></div>
-        <div class="col-md-6"><label class="form-label">New customer's name</label><input name="name" class="form-control" maxlength="100" /></div>
-        <div class="col-md-6"><label class="form-label">Mobile</label><input name="mobile" class="form-control" inputmode="tel" /></div>
+        <div class="col-12"><label class="form-label">Customer</label><partial name="_CustomerPicker" model='new CustomerPick("customerId", "name", "mobile")' /></div>
     </div>
     <div class="my-2">@foreach (var s in Model.Services) { <label class="me-3"><input type="checkbox" name="serviceIds" value="@s.Id" /> @s.Name <span class="text-muted small">(@s.DurationMinutes min)</span></label> }</div>
     <input name="notes" class="form-control mb-2" placeholder="Notes" maxlength="500" />

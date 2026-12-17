@@ -185,11 +185,12 @@ public class StaffController(AppDbContext db, UserManager<AppUser> users, Subscr
         {
             user.IsActive = isActive;
             var old = (await users.GetClaimsAsync(user)).Where(c => c.Type == Permissions.ClaimType).ToList();
+            var before = string.Join(',', old.Select(c => c.Value).Order());
             OnboardingService.Ensure(await users.RemoveClaimsAsync(user, old));
             OnboardingService.Ensure(await users.AddClaimsAsync(user, permissions.Intersect(Permissions.All).Select(p => new System.Security.Claims.Claim(Permissions.ClaimType, p))));
             // Signs the person out so the new permissions apply.
             OnboardingService.Ensure(await users.UpdateSecurityStampAsync(user));
-            db.Audit("Permission changes", $"{user.Email}: {string.Join(',', permissions)} active={isActive}");
+            db.Audit("Permission changes", $"{user.Email}: from [{before}] to [{string.Join(',', permissions.Intersect(Permissions.All).Order())}] active={isActive}");
         }
         await db.SaveChangesAsync();
         return Done("Staff member updated.");

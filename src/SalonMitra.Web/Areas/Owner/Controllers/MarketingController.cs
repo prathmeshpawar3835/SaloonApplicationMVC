@@ -9,10 +9,11 @@ using SalonMitra.Infrastructure.Services;
 namespace SalonMitra.Web.Areas.Owner.Controllers;
 
 public record MarketingScreen(IReadOnlyList<OutboxMessage> History, IReadOnlyDictionary<MessageChannel, bool> Ready,
-    IReadOnlyList<MessageTemplate> Templates, IReadOnlyList<string> Tags, IReadOnlyList<string> Groups, bool SendGreetings);
+    IReadOnlyList<MessageTemplate> Templates, IReadOnlyList<string> Tags, IReadOnlyList<string> Groups, bool SendGreetings,
+    IReadOnlyDictionary<string, int> Segments, bool AutoWinBack, int WinBackDays);
 
 [SalonMitra.Web.Infrastructure.RequireFeature(SalonMitra.Application.BusinessLogic.Features.Marketing)]
-public class MarketingController(AppDbContext db, IMessageSender sender, SalonClock clock) : OwnerController
+public class MarketingController(AppDbContext db, IMessageSender sender, SalonClock clock, CrmService crm) : OwnerController
 {
     public async Task<IActionResult> Index()
     {
@@ -23,7 +24,10 @@ public class MarketingController(AppDbContext db, IMessageSender sender, SalonCl
             await db.Templates.AsNoTracking().OrderBy(t => t.Name).ToListAsync(),
             labels.SelectMany(l => (l.Tags ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Distinct(StringComparer.OrdinalIgnoreCase).Order().ToList(),
             labels.Where(l => l.GroupName != null).Select(l => l.GroupName!).Distinct().Order().ToList(),
-            await db.Tenants.Where(t => t.Id == TenantId).Select(t => t.SendGreetings).SingleAsync()));
+            await db.Tenants.Where(t => t.Id == TenantId).Select(t => t.SendGreetings).SingleAsync(),
+            await crm.CountsAsync(),
+            await db.Tenants.Where(t => t.Id == TenantId).Select(t => t.AutoWinBack).SingleAsync(),
+            await db.Tenants.Where(t => t.Id == TenantId).Select(t => t.WinBackDays).SingleAsync()));
     }
 
     /// <summary>Only customers who agreed to marketing, and not on a channel they refused, are ever included.</summary>
@@ -49,6 +53,11 @@ public class MarketingController(AppDbContext db, IMessageSender sender, SalonCl
         {
             var members = (await db.Memberships.Where(m => m.Status == MembershipStatus.Active && m.EndsOn >= today).Select(m => m.CustomerId).ToListAsync()).ToHashSet();
             customers = customers.Where(c => members.Contains(c.Id)).ToList();
+        }
+        else if (CrmService.Segments.Any(x => x.Code == segment))
+        {
+            var ids = await crm.IdsAsync(segment);
+            customers = customers.Where(c => ids.Contains(c.Id)).ToList();
         }
         else if (segment.StartsWith("tag:"))
             customers = customers.Where(c => (c.Tags ?? "").Split(',', StringSplitOptions.TrimEntries).Contains(segment[4..], StringComparer.OrdinalIgnoreCase)).ToList();
@@ -109,6 +118,17 @@ public class MarketingController(AppDbContext db, IMessageSender sender, SalonCl
     [HttpPost]
     public async Task<IActionResult> RemoveTemplate(int id) =>
         await db.Templates.Where(x => x.Id == id).ExecuteDeleteAsync() == 0 ? NotFound() : Done("Template removed.");
+
+    [HttpPost]
+    public async Task<IActionResult> WinBack(bool on, int days)
+    {
+        var salon = await db.Tenants.SingleAsync(t => t.Id == TenantId);
+        salon.AutoWinBack = on;
+        salon.WinBackDays = Math.Clamp(days, 30, 365);
+        db.Audit("Win-back setting", on ? $"On after {salon.WinBackDays} days" : "Off");
+        await db.SaveChangesAsync();
+        return Done(on ? $"A we-miss-you message will go to opted-in customers {salon.WinBackDays} days after their last bill, once per lapse." : "Win-back messages switched off.");
+    }
 
     [HttpPost]
     public async Task<IActionResult> Greetings(bool send)

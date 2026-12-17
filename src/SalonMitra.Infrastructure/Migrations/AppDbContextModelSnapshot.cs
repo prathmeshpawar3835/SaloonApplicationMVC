@@ -155,6 +155,93 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("SalonMitra.Domain.Entities.AiConversation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedDate");
+
+                    b.ToTable("AiConversations");
+                });
+
+            modelBuilder.Entity("SalonMitra.Domain.Entities.AiMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ConversationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("Feedback")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId", "Id");
+
+                    b.ToTable("AiMessages");
+                });
+
             modelBuilder.Entity("SalonMitra.Domain.Entities.Announcement", b =>
                 {
                     b.Property<int>("Id")
@@ -257,6 +344,8 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("EmployeeId");
+
+                    b.HasIndex("TenantId", "BranchId", "StartUtc");
 
                     b.HasIndex("TenantId", "EmployeeId", "StartUtc");
 
@@ -1221,6 +1310,9 @@ namespace SalonMitra.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int>("SessionVersion")
+                        .HasColumnType("int");
+
                     b.Property<string>("Tags")
                         .HasColumnType("nvarchar(max)");
 
@@ -1408,6 +1500,55 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.ToTable("Memberships");
                 });
 
+            modelBuilder.Entity("SalonMitra.Domain.Entities.DataRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("HandledUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("DataRequests");
+                });
+
             modelBuilder.Entity("SalonMitra.Domain.Entities.Employee", b =>
                 {
                     b.Property<int>("Id")
@@ -1422,6 +1563,9 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.Property<decimal>("Allowance")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Bio")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("BranchId")
                         .HasColumnType("int");
@@ -1453,6 +1597,9 @@ namespace SalonMitra.Infrastructure.Migrations
 
                     b.Property<string>("EmergencyContact")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ExperienceYears")
+                        .HasColumnType("int");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -1498,6 +1645,9 @@ namespace SalonMitra.Infrastructure.Migrations
 
                     b.Property<TimeOnly?>("ShiftStart")
                         .HasColumnType("time");
+
+                    b.Property<bool>("ShowOnline")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Skills")
                         .HasColumnType("nvarchar(max)");
@@ -1582,6 +1732,47 @@ namespace SalonMitra.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_Expenses_Amount", "[Amount] > 0");
                         });
+                });
+
+            modelBuilder.Entity("SalonMitra.Domain.Entities.Favourite", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CustomerId", "Kind", "ItemId")
+                        .IsUnique();
+
+                    b.ToTable("Favourites");
                 });
 
             modelBuilder.Entity("SalonMitra.Domain.Entities.GiftCard", b =>
@@ -1709,6 +1900,9 @@ namespace SalonMitra.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Category")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
@@ -1720,6 +1914,12 @@ namespace SalonMitra.Infrastructure.Migrations
 
                     b.Property<string>("Gender")
                         .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("HairColor")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("HairLength")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
@@ -1957,6 +2157,8 @@ namespace SalonMitra.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "RequestId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "BranchId", "CreatedDate");
 
                     b.ToTable("Invoices", t =>
                         {
@@ -3245,6 +3447,83 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.ToTable("PurchaseLines");
                 });
 
+            modelBuilder.Entity("SalonMitra.Domain.Entities.QueueToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CalledUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FinishedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Mobile")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Priority")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("SelfJoined")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "BranchId", "Day", "Number")
+                        .IsUnique();
+
+                    b.ToTable("QueueTokens");
+                });
+
             modelBuilder.Entity("SalonMitra.Domain.Entities.RebookPrompt", b =>
                 {
                     b.Property<int>("Id")
@@ -3833,6 +4112,44 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.ToTable("ShopOrderLines");
                 });
 
+            modelBuilder.Entity("SalonMitra.Domain.Entities.StaffBranch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "BranchId")
+                        .IsUnique();
+
+                    b.ToTable("StaffBranches");
+                });
+
             modelBuilder.Entity("SalonMitra.Domain.Entities.StaffRole", b =>
                 {
                     b.Property<int>("Id")
@@ -3917,6 +4234,57 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("StockMovements");
+                });
+
+            modelBuilder.Entity("SalonMitra.Domain.Entities.StockReservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<int>("ShopOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShopOrderId");
+
+                    b.HasIndex("TenantId", "BranchId", "ProductId", "Status", "ExpiresUtc");
+
+                    b.ToTable("StockReservations");
                 });
 
             modelBuilder.Entity("SalonMitra.Domain.Entities.StoredFile", b =>
@@ -4361,6 +4729,9 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.Property<bool>("AutoReviewRequests")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("AutoWinBack")
+                        .HasColumnType("bit");
+
                     b.Property<int>("BirthdayPoints")
                         .HasColumnType("int");
 
@@ -4532,6 +4903,9 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.Property<string>("TimeZoneId")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("WinBackDays")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -5019,6 +5393,17 @@ namespace SalonMitra.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SalonMitra.Domain.Entities.AiMessage", b =>
+                {
+                    b.HasOne("SalonMitra.Domain.Entities.AiConversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("SalonMitra.Domain.Entities.Appointment", b =>
                 {
                     b.HasOne("SalonMitra.Domain.Entities.Branch", "Branch")
@@ -5131,6 +5516,17 @@ namespace SalonMitra.Infrastructure.Migrations
                     b.Navigation("Customer");
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("SalonMitra.Domain.Entities.DataRequest", b =>
+                {
+                    b.HasOne("SalonMitra.Domain.Entities.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("SalonMitra.Domain.Entities.Employee", b =>
@@ -5437,6 +5833,11 @@ namespace SalonMitra.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("SalonMitra.Domain.Entities.AiConversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("SalonMitra.Domain.Entities.Appointment", b =>

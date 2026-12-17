@@ -1,0 +1,24 @@
+/* Waiting-room screen: large type, high contrast, readable from across the room. */
+:root { color-scheme: dark; }
+body.board { margin: 0; min-height: 100vh; background: radial-gradient(900px 500px at 80% -10%, #4b2f9c55, transparent), #12101c; color: #fff; font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif; }
+.board header { display: flex; justify-content: space-between; align-items: baseline; padding: 1.4rem 2.2rem; border-bottom: 1px solid #ffffff22; }
+.board h1 { margin: 0; font-size: clamp(1.6rem, 3.2vw, 2.6rem); } .board header span { opacity: .7; font-size: 1.2rem; }
+.board main { display: grid; gap: 2rem; grid-template-columns: 1.3fr 1fr; padding: 2rem 2.2rem; }
+@media (max-width: 900px) { .board main { grid-template-columns: 1fr; } }
+.board h2 { margin: 0 0 1rem; font-size: 1.1rem; letter-spacing: .12em; text-transform: uppercase; opacity: .65; }
+.tokens { display: flex; flex-wrap: wrap; gap: 1rem; }
+.token { display: grid; place-items: center; min-width: 96px; padding: 1rem 1.4rem; border-radius: 20px; background: #ffffff12; border: 1px solid #ffffff22; }
+.token b { font-size: 3rem; line-height: 1; } .token span { margin-top: .4rem; opacity: .8; }
+.token.big { min-width: 220px; background: linear-gradient(135deg, #8b6df0, #5b3fa6); border: 0; box-shadow: 0 18px 40px #5b3fa655; } .token.big b { font-size: clamp(4rem, 9vw, 7rem); } .token.big span { font-size: 1.2rem; }
+.token.prio { border-color: #f0a500; }
+.none { opacity: .55; font-size: 1.4rem; } .meta { margin-top: 1.6rem; font-size: 1.3rem; opacity: .85; } .join { opacity: .55; }
+@media (prefers-reduced-motion: no-preference) { .token { animation: pop .25s ease both; } @keyframes pop { from { transform: scale(.94); opacity: 0; } } }
+
+/* Printable QR poster */
+body.poster { background: #fff; color: #111; text-align: center; font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif; }
+.poster main { max-width: 640px; margin: 0 auto; padding: 2.5rem 1.5rem; display: block; }
+.poster h1 { font-size: 2.4rem; margin: 0; } .poster .branch { margin: .2rem 0 1.6rem; opacity: .65; } .poster h2 { font-size: 1.6rem; margin: 0 0 1.4rem; }
+.poster .qr { width: min(360px, 80vw); margin: 0 auto 1.4rem; } .poster .qr svg { width: 100%; height: auto; display: block; }
+.poster .steps { font-size: 1.15rem; } .poster .url { word-break: break-all; font-size: .85rem; opacity: .6; }
+.poster .actions { display: flex; gap: 1rem; justify-content: center; margin-top: 2rem; } .poster .actions button { padding: .5rem 1.2rem; }
+@media print { .no-print { display: none !important; } }

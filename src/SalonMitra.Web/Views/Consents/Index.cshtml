@@ -24,7 +24,7 @@
         <form asp-action="Send" method="post" class="panel">
             <h2>Send a form</h2>
             <label class="form-label">Customer</label>
-            <select class="form-select mb-2" name="customerId" required><option value="">Choose</option>@foreach (var c in Model.Customers) { <option value="@c.Id" selected="@(c.Id == Model.CustomerId)">@c.FullName · @c.Mobile</option> }</select>
+            <div class="mb-2"><partial name="_CustomerPicker" model='new CustomerPick("customerId", "newName", "newMobile", Model.CustomerId)' /></div>
             <label class="form-label">Form</label>
             <select class="form-select mb-3" name="templateId" required><option value="">Choose</option>@foreach (var t in Model.Templates.Where(t => t.IsActive)) { <option value="@t.Id">@t.Title</option> }</select>
             <button class="btn btn-primary">Create the link</button>

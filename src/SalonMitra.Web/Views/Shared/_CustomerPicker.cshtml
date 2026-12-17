@@ -1,0 +1,14 @@
+@model SalonMitra.Web.Controllers.CustomerPick
+<div class="cust" data-customer-picker data-find="@Url.Action("Find", "CustomerSearch")">
+    <input type="hidden" name="@Model.IdName" value="@Model.Selected" data-pick-id />
+    <div class="cust-chosen" data-pick-chosen hidden><span data-pick-label></span><button type="button" class="btn btn-sm btn-link" data-pick-clear>Change</button></div>
+    <div data-pick-search>
+        <input type="search" class="form-control" data-pick-q placeholder="Customer mobile or name" aria-label="Find customer" autocomplete="off" />
+        <div class="cust-list" data-pick-list role="listbox" hidden></div>
+        <div class="small text-muted mt-1">@(Model.Hint ?? "Type a number or name. A new one is added when you save.")</div>
+    </div>
+    <div class="row g-2 mt-1" data-pick-new hidden>
+        <div class="col-6"><input name="@Model.NameField" class="form-control form-control-sm" placeholder="Name (optional)" maxlength="100" aria-label="New customer name" data-pick-name /></div>
+        <div class="col-6"><input name="@Model.MobileField" type="tel" class="form-control form-control-sm" placeholder="Mobile (optional)" maxlength="16" aria-label="New customer mobile" data-pick-mobile /></div>
+    </div>
+</div>

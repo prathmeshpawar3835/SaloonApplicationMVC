@@ -237,3 +237,15 @@ h1 { font-size: clamp(2rem, 4vw, 3.2rem); } h2 { font-size: clamp(1.5rem, 2.6vw,
 }
 .s-signin { white-space: nowrap; }
 @media (max-width: 560px) { .s-signin { padding: .4rem .75rem; font-size: .8rem; } }
+
+/* ---- favourites, sharing and hairstyle filters ---- */
+.s-heart { position: absolute; top: .55rem; right: .55rem; z-index: 2; margin: 0; }
+.s-heart button { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%; background: rgba(255,255,255,.92); color: var(--muted); cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.s-heart button.on { color: #d6336c; } .s-heart button.on .icon { fill: currentColor; }
+.s-heart button:focus-visible, .s-share:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.s-share { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--muted); cursor: pointer; }
+.s-stylefilter { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.4rem; }
+.s-stylefilter input, .s-stylefilter select { min-height: 2.6rem; padding: 0 .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; font: inherit; }
+.s-stylefilter input[type=search] { flex: 1 1 200px; }
+.frame-wrap { position: relative; }
+@media (max-width: 640px) { .s-stylefilter select, .s-stylefilter button, .s-stylefilter a { flex: 1 1 45%; } }

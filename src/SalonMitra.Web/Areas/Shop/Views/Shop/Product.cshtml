@@ -14,6 +14,7 @@
             <div class="s-price">@Prefs.Symbol@Model.SellingPrice.ToString("0.##")</div>
             <span class="s-stock @state">@ShopService.StockText(stock)</span>
             @if (Model.Description is not null) { <p style="margin-top:1rem;white-space:pre-wrap">@Model.Description</p> }
+            <form method="post" action="@b/favourite" style="margin-bottom:.6rem">@Html.AntiForgeryToken()<input type="hidden" name="kind" value="product" /><input type="hidden" name="itemId" value="@Model.Id" /><input type="hidden" name="returnUrl" value="@(b)/products/@Model.Id" /><button class="s-btn s-btn-ghost"><svg class="icon sm"><use href="/icons/ui.svg#heart"></use></svg>@(ViewBag.Fav == true ? "Remove from favourites" : "Save to favourites")</button></form>
             <form method="post" action="@b/cart/add">
                 @Html.AntiForgeryToken()<input type="hidden" name="productId" value="@Model.Id" />
                 <div class="s-buy">

@@ -1,0 +1,17 @@
+@{ Layout = null; var booking = (bool)ViewBag.Booking; }
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>@(booking ? "Book online" : "Join the queue") · @ViewBag.Salon</title>
+<link rel="stylesheet" href="~/css/queue.css" asp-append-version="true" /></head>
+<body class="poster">
+<main>
+    <h1>@ViewBag.Salon</h1>
+    <p class="branch">@ViewBag.Branch</p>
+    <h2>@(booking ? "Book your visit from your phone" : "Skip the wait: join the queue from your phone")</h2>
+    <div class="qr" role="img" aria-label="QR code to open @ViewBag.Url">@Html.Raw((string)ViewBag.Svg)</div>
+    <p class="steps">Point your phone camera at the code@(booking ? ", choose your services and pick a time." : ", enter your name and mobile number, and watch your place in line.")</p>
+    <p class="url">@ViewBag.Url</p>
+    <p class="no-print actions"><button type="button" data-print>Print</button>
+        <a href="@Url.Action("Poster", new { branchId = ViewBag.BranchId, kind = booking ? "queue" : "book" })">@(booking ? "Show the queue poster" : "Show the booking poster")</a>
+        <a href="@Url.Action("Index", new { branchId = ViewBag.BranchId })">Back to the queue</a></p>
+</main>
+<script src="~/js/queue.js" asp-append-version="true"></script></body></html>

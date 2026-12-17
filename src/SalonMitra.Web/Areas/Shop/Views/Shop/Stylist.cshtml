@@ -1,0 +1,16 @@
+@model StylistScreen
+@{ var p = Model.Card.Person; ViewData["Title"] = p.FullName; string b = ViewBag.Base; var salon = (Tenant)ViewBag.Salon; }
+<section class="s-section"><div class="s-wrap">
+    <div class="s-crumbs"><a href="@b">Home</a> / <a href="@b/stylists">Stylists</a> / @p.FullName</div>
+    <div class="s-box" style="display:grid;gap:1.4rem;grid-template-columns:minmax(0,280px) 1fr;align-items:start;margin-top:.8rem">
+        <div class="frame-wrap"><partial name="_Img" model="@(new ImgModel(Model.Card.ImageId, "stylist", p.FullName, "280px", Eager: true))" /></div>
+        <div><h1>@p.FullName</h1><p class="s-muted">@p.Designation@(p.ExperienceYears is int y ? $" · {y} years of experience" : "")</p>
+            @if (Model.Card.Rating is double r) { <p>★ <b>@r.ToString("0.0")</b> from @Model.Card.Reviews verified customer review@(Model.Card.Reviews == 1 ? "" : "s")</p> }
+            @if (!string.IsNullOrEmpty(p.Bio)) { <p>@p.Bio</p> }
+            <p style="display:flex;gap:.6rem;flex-wrap:wrap"><a class="s-btn" href="/book/@salon.Slug?employeeId=@p.Id">Book this stylist</a>
+                <form method="post" action="@b/favourite" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="kind" value="stylist" /><input type="hidden" name="itemId" value="@p.Id" /><input type="hidden" name="returnUrl" value="@b/stylists/@p.Id" /><button class="s-btn s-btn-ghost">@(Model.Card.Favourite ? "Remove from favourites" : "Save to favourites")</button></form></p>
+            @if (Model.Services.Count > 0) { <h2 style="font-size:1.05rem">Services</h2><p class="s-muted">@string.Join(", ", Model.Services.Select(s => s.Name))</p> }</div>
+    </div>
+    @if (Model.Portfolio.Count > 1) { <h2 style="margin-top:1.6rem">Portfolio</h2><div class="s-grid styles">@foreach (var id in Model.Portfolio.Skip(1)) { <div class="s-card"><div class="frame-wrap"><partial name="_Img" model="@(new ImgModel(id, "stylist", p.FullName + " work", "(min-width: 992px) 20vw, 50vw", Zoomable: true))" /></div></div> }</div> }
+    @if (Model.Comments.Count > 0) { <h2 style="margin-top:1.6rem">What customers say</h2>@foreach (var c in Model.Comments) { <blockquote class="s-box s-muted">@c</blockquote> } }
+</div></section>

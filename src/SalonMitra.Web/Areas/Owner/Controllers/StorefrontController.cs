@@ -20,10 +20,13 @@ public class StyleInput
     public bool IsTrending { get; set; }
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
+    public string? Category { get; set; }
+    public string? HairLength { get; set; }
+    public string? HairColor { get; set; }
 }
 
 public record StorefrontScreen(string Tab, Tenant Salon, IReadOnlyList<Product> Products, IReadOnlyList<ProductBranch> Listed, IReadOnlyList<Branch> Branches,
-    IReadOnlyList<SalonService> Services, IReadOnlyList<HairStyle> Styles, IReadOnlyList<ItemImage> Images, string BaseUrl);
+    IReadOnlyList<SalonService> Services, IReadOnlyList<HairStyle> Styles, IReadOnlyList<ItemImage> Images, string BaseUrl, IReadOnlyList<SalonMitra.Domain.Entities.Employee> Staff);
 
 /// <summary>The owner's control of the customer shop: what shows, where it shows, and its pictures. Prices, stock and names stay in the usual Products and Services screens.</summary>
 [RequireFeature(Features.OnlineBooking)]
@@ -35,7 +38,8 @@ public class StorefrontController(AppDbContext db, ImageService images, ITenantC
         var baseUrl = $"{Request.Scheme}://{Request.Host}/shop/{salon.Slug}";
         return View(new StorefrontScreen(tab, salon, await db.Products.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Name).ToListAsync(), await db.ProductBranches.AsNoTracking().ToListAsync(),
             await db.Branches.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync(), await db.Services.AsNoTracking().OrderBy(s => s.Category).ThenBy(s => s.Name).ToListAsync(),
-            await db.HairStyles.AsNoTracking().OrderBy(s => s.SortOrder).ThenBy(s => s.Name).ToListAsync(), await db.ItemImages.AsNoTracking().OrderBy(i => i.SortOrder).ToListAsync(), baseUrl));
+            await db.HairStyles.AsNoTracking().OrderBy(s => s.SortOrder).ThenBy(s => s.Name).ToListAsync(), await db.ItemImages.AsNoTracking().OrderBy(i => i.SortOrder).ToListAsync(), baseUrl,
+            await db.Employees.AsNoTracking().Where(e => e.IsActive).OrderBy(e => e.FullName).ToListAsync()));
     }
 
     private IActionResult Back(string tab, string message) { TempData["Success"] = message; return RedirectToAction(nameof(Index), new { tab }); }
@@ -82,13 +86,28 @@ public class StorefrontController(AppDbContext db, ImageService images, ITenantC
         if (name.Length is 0 or > 80) throw new BusinessException("Enter a style name of up to 80 characters.");
         if (i.Description is { Length: > 500 }) throw new BusinessException("Keep the description to 500 characters.");
         if (i.Gender is not ("Male" or "Female" or "Unisex")) throw new BusinessException("Choose Male, Female or Unisex.");
+        if (!string.IsNullOrWhiteSpace(i.HairLength) && i.HairLength is not ("Short" or "Medium" or "Long")) throw new BusinessException("Choose Short, Medium or Long.");
+        if (i.Category is { Length: > 40 } || i.HairColor is { Length: > 30 }) throw new BusinessException("Keep the category to 40 characters and the colour to 30.");
         if (i.ServiceId is int sid && !await db.Services.AnyAsync(s => s.Id == sid)) throw new BusinessException("That service does not exist.");
         var style = i.Id == 0 ? new HairStyle() : await db.HairStyles.SingleOrDefaultAsync(s => s.Id == i.Id) ?? throw new BusinessException("Style not found.");
         (style.Name, style.Description, style.Gender, style.ServiceId) = (name, string.IsNullOrWhiteSpace(i.Description) ? null : i.Description.Trim(), i.Gender, i.ServiceId);
+        (style.Category, style.HairLength, style.HairColor) = (Cut(i.Category, 40), string.IsNullOrWhiteSpace(i.HairLength) ? null : i.HairLength, Cut(i.HairColor, 30));
         (style.IsPopular, style.IsTrending, style.IsActive, style.SortOrder) = (i.IsPopular, i.IsTrending, i.IsActive, Math.Clamp(i.SortOrder, 0, 999));
         if (i.Id == 0) db.HairStyles.Add(style);
         await db.SaveChangesAsync();
         return Back("styles", $"{name} saved. Add its pictures below.");
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Stylist(int id, bool showOnline, string? bio, int? experienceYears)
+    {
+        var person = await db.Employees.SingleOrDefaultAsync(e => e.Id == id) ?? throw new BusinessException("Staff member not found.");
+        if (bio is { Length: > 400 }) throw new BusinessException("Keep the introduction to 400 characters.");
+        if (experienceYears is < 0 or > 60) throw new BusinessException("Enter experience between 0 and 60 years.");
+        (person.ShowOnline, person.Bio, person.ExperienceYears) = (showOnline, Cut(bio, 400), experienceYears);
+        db.Audit("Settings changes", $"Stylist {person.FullName} {(showOnline ? "shown on" : "hidden from")} the customer site");
+        await db.SaveChangesAsync();
+        return Back("stylists", $"{person.FullName} saved.");
     }
 
     [HttpPost]
@@ -123,6 +142,7 @@ public class StorefrontController(AppDbContext db, ImageService images, ITenantC
             "service" => await db.Services.AnyAsync(s => s.Id == itemId),
             "style" => await db.HairStyles.AnyAsync(s => s.Id == itemId),
             "branch" => await db.Branches.AnyAsync(b => b.Id == itemId),
+            "stylist" => await db.Employees.AnyAsync(e => e.Id == itemId),
             "banner" => itemId == 0,
             _ => false
         };

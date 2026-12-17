@@ -15,6 +15,10 @@
     </div>
     <img class="art" src="/img/salon-art.svg" alt="" loading="lazy" />
 </section>
+@if (ViewBag.SetupNext is SalonMitra.Web.Areas.Owner.Controllers.SetupStep nextStep)
+{
+    <div class="panel d-flex flex-wrap gap-2 align-items-center py-2"><div class="me-auto"><strong>Getting started: @ViewBag.SetupDone of @ViewBag.SetupTotal done.</strong> <span class="text-muted">Next: @nextStep.Title</span></div><a class="btn btn-sm btn-primary" asp-area="Owner" asp-controller="Setup" asp-action="Index">See the checklist</a></div>
+}
 <form method="get" class="panel row g-2 align-items-end mx-0">
     <div class="col-6 col-md-3"><label class="form-label">From</label><input type="date" name="from" class="form-control" value="@Model.From.ToString("yyyy-MM-dd")" /></div>
     <div class="col-6 col-md-3"><label class="form-label">To</label><input type="date" name="to" class="form-control" value="@Model.To.ToString("yyyy-MM-dd")" /></div>

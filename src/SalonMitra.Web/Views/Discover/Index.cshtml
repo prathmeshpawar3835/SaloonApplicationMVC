@@ -1,24 +1,27 @@
 @using SalonMitra.Web.Controllers
 @model IReadOnlyList<SalonCard>
 @{ ViewData["Title"] = "Discover salons"; }
-<div class="panel mb-3">
-    <h1 class="h4">Find a salon and book online</h1>
-    <form method="get" class="row g-2">
-        <div class="col-md-5"><input class="form-control" name="q" value="@ViewBag.Q" placeholder="Salon name" aria-label="Salon name" /></div>
-        <div class="col-md-4"><select class="form-select" name="city" aria-label="City"><option value="">All cities</option>@foreach (var c in (List<string>)ViewBag.Cities) { <option value="@c" selected="@(c == ViewBag.City)">@c</option> }</select></div>
-        <div class="col-md-3"><button class="btn btn-primary w-100">Search</button></div>
-    </form>
-</div>
-<div class="grid3">
+<link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
+<section class="pt-hero">
+    <h1>Find a salon and book online</h1>
+    <p>Browse salons near you, see their ratings and prices, and book a visit in a minute.</p>
+</section>
+<form method="get" class="pt-card" role="search">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5 pt-field"><label for="q">Salon name</label><input id="q" name="q" value="@ViewBag.Q" placeholder="Search by name" /></div>
+        <div class="col-md-4 pt-field"><label for="city">City</label><select id="city" name="city"><option value="">All cities</option>@foreach (var c in (List<string>)ViewBag.Cities) { <option value="@c" selected="@(c == ViewBag.City)">@c</option> }</select></div>
+        <div class="col-md-3"><button class="pt-btn block">Search</button></div>
+    </div>
+</form>
+<div class="pt-tiles" style="grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:1rem">
     @foreach (var s in Model)
     {
-        <div class="panel">
-            <h2 class="h5">@s.Name</h2>
-            <div class="text-muted small">@(s.City ?? "")</div>
-            <div class="my-2">@if (s.Reviews > 0) { <span>@s.Rating.ToString("0.0") ★</span> <span class="text-muted small">(@s.Reviews ratings)</span> } else { <span class="text-muted small">No ratings yet</span> }</div>
-            <div class="small text-muted mb-2">@s.Services services@(s.From is decimal f ? $" · from {f:0.##}" : "")</div>
-            <a class="btn btn-primary btn-sm" href="/book/@s.Slug">View and book</a>
-        </div>
+        <article class="pt-card" style="margin:0;display:grid;gap:.55rem">
+            <div class="pt-row"><span class="pt-mark" aria-hidden="true">@(s.Name.Length > 0 ? s.Name[..1].ToUpperInvariant() : "S")</span><div><h2 style="margin:0">@s.Name</h2><span class="small" style="opacity:.7">@(s.City ?? "")</span></div></div>
+            <div>@if (s.Reviews > 0) { <span class="pt-stars">★</span> <b>@s.Rating.ToString("0.0")</b> <span class="small" style="opacity:.7">(@s.Reviews ratings)</span> } else { <span class="small" style="opacity:.7">No ratings yet</span> }</div>
+            <div class="small" style="opacity:.75">@s.Services services@(s.From is decimal f ? $" · from {Prefs.Symbol}{f:0.##}" : "")</div>
+            <a class="pt-btn small block" href="/book/@s.Slug">View and book</a>
+        </article>
     }
 </div>
-@if (Model.Count == 0) { <div class="empty">No salons match. Salons appear here when their owner turns on the listing.</div> }
+@if (Model.Count == 0) { <div class="pt-empty"><svg class="icon"><use href="/icons/ui.svg#search"></use></svg><b>No salons match</b><span>Salons appear here when their owner turns on the listing.</span></div> }

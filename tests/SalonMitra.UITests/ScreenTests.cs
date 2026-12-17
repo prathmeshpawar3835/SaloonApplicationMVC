@@ -8,7 +8,7 @@ public class ScreenTests(UiFixture app)
 {
     public static readonly string[] Owner =
     [
-        "/Owner/Dashboard", "/Owner/Branches", "/Owner/Services", "/Owner/Products", "/Owner/Staff", "/Owner/Theme", "/Owner/Suppliers",
+        "/Owner/Dashboard", "/Owner/Branches", "/Owner/Services", "/Owner/Products", "/Owner/Staff", "/Owner/Permissions", "/Queue", "/Assistant", "/Owner/Theme", "/Owner/Suppliers",
         "/Owner/Purchases", "/Owner/Stock", "/Owner/Leave", "/Owner/Payroll", "/Owner/Offers", "/Owner/Accounts", "/Owner/Reports?key=sales-day",
         "/Owner/Marketing", "/Owner/Settings", "/Owner/Settings/Audit", "/Appointments", "/Appointments?view=month", "/Billing", "/Billing/History",
         "/Customers", "/Customers/Ledger/1", "/Owner/Khata", "/GiftCards", "/Owner/Storefront", "/Owner/Storefront?tab=products", "/Owner/Storefront?tab=styles", "/Owner/Storefront?tab=branches", "/Owner/Storefront?tab=banners", "/ShopOrders", "/Waitlist", "/NoShowFees", "/Consents", "/Rebook", "/Owner/Reviews", "/Owner/Insights", "/Owner/Accounting", "/Owner/Attendance", "/Owner/Attendance/Month", "/Owner/Attendance/Shifts", "/Owner/Team", "/Owner/Team/Profile/1", "/Owner/Catalogue", "/Owner/Catalogue/Labels", "/Owner/Stock/Count", "/Customers/Duplicates", "/Account/Sessions", "/Account/Preferences", "/Support/Help", "/Customers/History/1", "/Owner/Services", "/Owner/Products", "/Owner/Accounts", "/Owner/Marketing", "/Owner/Offers", "/Owner/Branches", "/Owner/Subscription", "/Owner/Subscription?planId=2", "/Owner/Setup", "/Notifications", "/Support", "/Security/TwoFactor", "/Account/Password"
@@ -16,7 +16,7 @@ public class ScreenTests(UiFixture app)
     public static readonly string[] Staff = ["/Employee/Dashboard", "/Employee/Dashboard/Attendance", "/Employee/Dashboard/Pay", "/Employee/Dashboard/Profile"];
     public static readonly string[] Admin = ["/SuperAdmin/Dashboard", "/SuperAdmin/Salons", "/SuperAdmin/Salons/Create", "/SuperAdmin/Plans", "/SuperAdmin/Plans/Edit", "/SuperAdmin/Platform", "/SuperAdmin/System", "/SuperAdmin/Revenue/Reconcile", "/SuperAdmin/Revenue", "/SuperAdmin/Config", "/SuperAdmin/PlatformReports", "/SuperAdmin/SupportAccess?id=1"];
     public static readonly string[] Anonymous = ["/Account/Login", "/Security/Forgot", "/book/glow-studio", "/book/glow-studio/login", "/discover",
-        "/shop/glow-studio", "/shop/glow-studio/products", "/shop/glow-studio/services", "/shop/glow-studio/styles", "/shop/glow-studio/cart", "/shop/glow-studio/login"];
+        "/shop/glow-studio", "/shop/glow-studio/stylists", "/shop/glow-studio/products", "/shop/glow-studio/services", "/shop/glow-studio/styles", "/shop/glow-studio/cart", "/shop/glow-studio/login"];
 
     [Theory]
     [InlineData(false)]

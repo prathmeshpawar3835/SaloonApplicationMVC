@@ -52,6 +52,7 @@ public class MediaController(AppDbContext db, ImageService images) : Controller
             case "service": return await db.Services.AsNoTracking().IgnoreQueryFilters().AnyAsync(s => s.Id == image.ItemId && s.TenantId == image.TenantId && s.IsActive && !s.IsDeleted);
             case "style": return await db.HairStyles.AsNoTracking().IgnoreQueryFilters().AnyAsync(s => s.Id == image.ItemId && s.TenantId == image.TenantId && s.IsActive);
             case "branch": return await db.Branches.AsNoTracking().IgnoreQueryFilters().AnyAsync(b => b.Id == image.ItemId && b.TenantId == image.TenantId && b.IsActive);
+            case "stylist": return await db.Employees.AsNoTracking().IgnoreQueryFilters().AnyAsync(e => e.Id == image.ItemId && e.TenantId == image.TenantId && e.IsActive && e.ShowOnline);
             case "banner": return true;
             case "profile":
                 // A customer's picture is shown only to that customer.

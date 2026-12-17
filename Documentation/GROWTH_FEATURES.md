@@ -38,3 +38,59 @@ All changes are in one migration, `SalonGrowthFeatures`. `Database/schema.sql` w
 * Consent links are not sent automatically; staff copy them.
 * Marathi and Hindi cover the menu, headings, buttons and main messages of the new screens. Some long helper sentences and the messages of the gift card, waiting list, no-show and consent screens still show in English.
 * Browser-level (Playwright) tests walk every new page at desktop and phone size, but the booking-page waiting-list form, consent signing on a real tablet and the rating page on a real phone were exercised through HTTP tests, not by a person.
+
+---
+
+# Added 17 Dec 2026 (second round)
+
+| Feature | Where | Notes |
+|---|---|---|
+| Walk-in queue | Walk-in queue (menu); `/queue/{salon}/join`, `/ticket/{id}`, `/board`; QR poster at `/Queue/Poster` | Tokens numbered per branch per day under a lock. One mobile once in line. Board shows first names and numbers only. Wait time is an estimate, not a promise. |
+| Assistant | Assistant (menu, everyone signed in); chat button on booking pages | Fixed backend questions per role; a language model only words the answer from facts the app supplies. No model connected: automated answer, labelled. Cannot change anything. Providers: Ollama or any OpenAI-compatible endpoint, set under `Ai` in configuration. |
+| Earliest free time and Book again | Booking page, My bookings | Searches up to the salon's "days ahead" setting. The booking itself still goes through the normal checks. |
+| Customer groups and win-back | Marketing | Best customers, New, Came only once, Slipping away, Lapsed, with counts. Optional automatic "we miss you" message once per lapse, opted-in customers only, at most 50 a day per salon, only when WhatsApp or SMS is set up. |
+| Setup progress | Dashboard banner, Set up your salon | Nine steps, all worked out from real data. |
+| Plan fit | Subscription | Usage over 80% warns. A smaller plan cannot be requested while current branches, staff or customers exceed its limits. |
+| Permissions | Permissions | New: Download report files, See staff salaries (read-only payroll). Staff can be given several branches and switch between them from the top bar. |
+
+**Database (all additive).** `QueueAssistantIndexes`: tables `QueueTokens`, `AiConversations`, `AiMessages`, two indexes on invoices and appointments. `ExportPermission`: data only, copies the reports permission to the new download permission. `WinBackSettings`: two columns on `Tenants`. `StaffBranches`: one table.
+
+**What these are not.**
+* The assistant has not been tried against a real Ollama, Groq or Gemini endpoint; tests use a fake provider. It does not stream answers and cannot book, cancel or order for anyone.
+* Win-back and queue messages are not real until WhatsApp or SMS is configured.
+* A person with several branches works in one at a time. If the same sign-in is used on two devices, switching on one changes the branch stored for the other at its next sign-in.
+* Salary permission is read-only; creating, approving and paying salaries stays with the owner.
+* The recurring-appointment, buffer-time and automatic stylist-balancing ideas were not built.
+
+---
+
+# Quick billing (17 Dec 2026)
+
+**What changed on Billing (owner and staff with the Billing permission).**
+* The customer drop-down is now a search box. Type part of a mobile number or a name: matches show name, mobile, loyalty points, "Member" and any amount owed. Pick one, or press Enter for the first.
+* A number or name that matches nobody offers "+ New customer". Name and mobile are both optional. The customer is created when the bill is saved, in the same step as the bill, so a failed bill leaves no half-made customer. The same mobile (compared on its last 10 digits) always reuses the existing customer.
+* A new customer with no mobile gets a stand-in number starting with "NO" so the salon's one-customer-per-number rule still holds. The stand-in is never shown in the customer search, and appointment and membership reminders skip such customers; greetings and win-back only go to customers who opted in, and new customers start with consent off. (The Customers list and other screens that print the raw mobile column may still show the stand-in.)
+* Leave the box empty for a walk-in. A walk-in must be paid in full; an unpaid balance still needs a named customer.
+* A mobile that is typed but is not 10 to 14 digits is refused with a message, not guessed.
+* Search box above the tiles: type "hair", Enter adds the first match. "Paid in full by Cash / UPI / Card" buttons, and Ctrl+Enter saves.
+* Saving twice (double click, slow network) still makes one bill and one customer.
+
+**Not done.** The signed-in stylist is not pre-selected as the staff member on each line, because a login is not linked to a staff record in a way billing can read (the "Staff" drop-down per line is unchanged). Recent and popular tiles and a repeat-last-bill button were not built. There is no profile-completion prompt after saving. The one-minute figure is a scripted browser run, not measured on a real counter.
+
+**Database.** None.
+
+---
+
+# Find-or-add customer box everywhere (17 Dec 2026)
+
+The box from quick billing is now one shared component (`Views/Shared/_CustomerPicker.cshtml` and `wwwroot/js/customer-picker.js`). Owners, and staff holding the Appointments, Billing or Customers permission, can search or add a customer without leaving the screen on:
+
+* Billing (as before)
+* New appointment and Walk-in (Appointments)
+* Add to the waiting list
+* Send a consent form
+* Move a gift-card balance to a wallet (it used to ask for a customer ID number)
+
+Search is at `/CustomerSearch/Find`, limited to the signed-in salon. A customer typed in is found by the last 10 digits of the mobile or created when the form is saved, by `CustomerService.ResolveAsync`. Name and mobile are both optional; a screen that needs a customer still stops with a message when nothing at all is chosen or typed. A name without a mobile is saved with a hidden stand-in number.
+
+**Not covered.** The Customers screen keeps its own full add and edit form. The online booking page for customers is unchanged (customers register themselves). The controllers still load up to 1,000 customers per page for the old drop-downs, which are no longer shown; that is unused work to remove later.

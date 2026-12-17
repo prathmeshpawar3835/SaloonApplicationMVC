@@ -1,0 +1,21 @@
+@using SalonMitra.Infrastructure.Services
+@using SalonMitra.Domain.Entities
+@model QueueEntry
+@{ var salon = (Tenant)ViewBag.Salon; var t = Model.Token; ViewData["Title"] = "Token " + t.Number; var live = t.Status is QueueStatus.Waiting or QueueStatus.Serving; }
+@if (live) { <meta http-equiv="refresh" content="20" /> }
+<section class="pt-hero" style="text-align:center"><p>@ViewBag.Branch</p><h1 style="font-size:4rem">@t.Number</h1><p>@t.Name</p></section>
+<div class="pt-card" style="max-width:520px;margin-inline:auto;text-align:center">
+    @switch (t.Status)
+    {
+        case QueueStatus.Waiting:
+            <h2 style="justify-content:center">You are #@Model.Position in line</h2>
+            <p>Estimated wait: about <b>@Model.WaitMinutes minutes</b>@(Model.WaitMinutes == 0 ? " (you are next)" : "").</p>
+            <p class="small" style="opacity:.7">This page refreshes by itself. The time is a guide and changes with the crowd.</p>
+            <form asp-action="Cancel" asp-route-slug="@salon.Slug" asp-route-id="@t.PublicId" method="post" data-confirm="Leave the queue?"><button class="pt-btn danger block">Leave the queue</button></form>
+            break;
+        case QueueStatus.Serving: <h2 style="justify-content:center">It is your turn</h2><p>Please go to the stylist now.</p> break;
+        case QueueStatus.Done: <h2 style="justify-content:center">All done</h2><p>Thank you for visiting @salon.Name.</p><a class="pt-btn" asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug">Book your next visit</a> break;
+        case QueueStatus.Cancelled: <h2 style="justify-content:center">Ticket cancelled</h2><a class="pt-btn soft" href="/queue/@salon.Slug/join">Take a new token</a> break;
+        default: <h2 style="justify-content:center">You were marked as not present</h2><a class="pt-btn soft" href="/queue/@salon.Slug/join">Take a new token</a> break;
+    }
+</div>

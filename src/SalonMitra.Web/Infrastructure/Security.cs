@@ -44,6 +44,8 @@ public static class Policies
     public const string Appointments = "perm:" + Permissions.Appointments;
     public const string Billing = "perm:" + Permissions.Billing;
     public const string Customers = "perm:" + Permissions.Customers;
+    public const string Refund = "perm:" + Permissions.Refund;
+    public const string Export = "perm:" + Permissions.Export;
 
     public static void Add(AuthorizationOptions options)
     {

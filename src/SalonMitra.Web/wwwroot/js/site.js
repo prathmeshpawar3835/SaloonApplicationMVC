@@ -132,3 +132,6 @@ document.addEventListener('click', e => {
         .sort((a, b) => value(a).localeCompare(value(b), undefined, { numeric: true }) * direction)
         .forEach(row => table.tBodies[0].appendChild(row));
 });
+
+// A select marked data-autosubmit sends its form as soon as it changes (used by the branch switcher).
+document.addEventListener('change', e => { const s = e.target.closest?.('[data-autosubmit]'); if (s?.form) s.form.submit(); });

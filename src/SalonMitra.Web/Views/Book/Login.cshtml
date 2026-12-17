@@ -1,32 +1,36 @@
 @{ var salon = (Tenant)ViewBag.Salon; ViewData["Title"] = "Sign in"; string? back = ViewBag.ReturnUrl; bool codes = ViewBag.CanSendCode; }
-<form asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug" method="post" class="panel">
+<div class="pt-auth">
+<div class="pt-hero" style="margin-bottom:1rem"><h1>Welcome</h1><p>Sign in to book, change or cancel your visits.</p></div>
+<form asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug" method="post" class="pt-card">
     <h2>Sign in</h2>
     <input type="hidden" name="returnUrl" value="@back" />
-    <input name="mobile" class="form-control mb-2" placeholder="Mobile number" inputmode="tel" autocomplete="tel" required />
-    <input type="password" name="password" class="form-control mb-2" placeholder="Password" autocomplete="current-password" required />
-    <button class="btn btn-primary w-100">Sign in</button>
+    <input name="mobile" class="pt-input mb-2" placeholder="Mobile number" inputmode="tel" autocomplete="tel" required />
+    <input type="password" name="password" class="pt-input mb-2" placeholder="Password" autocomplete="current-password" required />
+    <button class="pt-btn block">Sign in</button>
 </form>
-<form asp-controller="Book" asp-action="Register" asp-route-slug="@salon.Slug" method="post" class="panel">
+<form asp-controller="Book" asp-action="Register" asp-route-slug="@salon.Slug" method="post" class="pt-card">
     <h2>First time here</h2>
     <input type="hidden" name="returnUrl" value="@back" />
-    <input name="name" class="form-control mb-2" placeholder="Your name" autocomplete="name" required maxlength="100" />
-    <input name="mobile" class="form-control mb-2" placeholder="Mobile number" inputmode="tel" autocomplete="tel" required />
-    <input type="password" name="password" class="form-control mb-2" placeholder="Choose a password (8 or more)" minlength="8" autocomplete="new-password" required />
-    <input name="referral" class="form-control mb-2" placeholder="Friend's referral code (optional)" maxlength="12" autocomplete="off" />
+    <input name="name" class="pt-input mb-2" placeholder="Your name" autocomplete="name" required maxlength="100" />
+    <input name="mobile" class="pt-input mb-2" placeholder="Mobile number" inputmode="tel" autocomplete="tel" required />
+    <input type="password" name="password" class="pt-input mb-2" placeholder="Choose a password (8 or more)" minlength="8" autocomplete="new-password" required />
+    <input name="referral" class="pt-input mb-2" placeholder="Friend's referral code (optional)" maxlength="12" autocomplete="off" />
     <label class="d-block mb-2 small"><input type="checkbox" name="marketing" value="true" /> Send me offers</label>
-    <button class="btn btn-outline-secondary w-100">Create account</button>
+    <button class="pt-btn soft block">Create account</button>
 </form>
 @if (codes)
 {
-    <div class="panel"><h2>Visited before, or forgot your password?</h2>
-        <form asp-controller="Book" asp-action="Code" asp-route-slug="@salon.Slug" method="post" class="d-flex gap-2 mb-2"><input name="mobile" class="form-control" placeholder="Mobile number" required /><button class="btn btn-outline-secondary text-nowrap">Get a code</button></form>
+    <div class="pt-card"><h2>Visited before, or forgot your password?</h2>
+        <form asp-controller="Book" asp-action="Code" asp-route-slug="@salon.Slug" method="post" class="d-flex gap-2 mb-2"><input name="mobile" class="pt-input" placeholder="Mobile number" required /><button class="pt-btn soft">Get a code</button></form>
         <form asp-controller="Book" asp-action="CodeLogin" asp-route-slug="@salon.Slug" method="post" class="mb-3"><input type="hidden" name="returnUrl" value="@back" />
             <p class="small text-muted mb-1">Got a code? Sign in with it, no password needed.</p>
-            <div class="d-flex gap-2"><input name="mobile" class="form-control" placeholder="Mobile number" required /><input name="code" class="form-control" placeholder="Code" inputmode="numeric" required /><button class="btn btn-primary text-nowrap">Sign in</button></div></form>
+            <div class="d-flex gap-2"><input name="mobile" class="pt-input" placeholder="Mobile number" required /><input name="code" class="pt-input" placeholder="Code" inputmode="numeric" required /><button class="pt-btn">Sign in</button></div></form>
         <form asp-controller="Book" asp-action="Password" asp-route-slug="@salon.Slug" method="post">
-            <input name="mobile" class="form-control mb-2" placeholder="Mobile number" required /><input name="code" class="form-control mb-2" placeholder="Code" inputmode="numeric" required />
-            <input type="password" name="password" class="form-control mb-2" placeholder="New password" minlength="8" autocomplete="new-password" required />
-            <button class="btn btn-outline-secondary w-100">Set password</button></form>
+            <input name="mobile" class="pt-input mb-2" placeholder="Mobile number" required /><input name="code" class="pt-input mb-2" placeholder="Code" inputmode="numeric" required />
+            <input type="password" name="password" class="pt-input mb-2" placeholder="New password" minlength="8" autocomplete="new-password" required />
+            <button class="pt-btn soft block">Set password</button></form>
     </div>
 }
-else { <div class="panel small text-muted">Visited before, or forgot your password? Ask the salon to set your online password.</div> }
+else { <div class="pt-card small">Visited before, or forgot your password? Ask the salon to set your online password.</div> }
+
+</div>

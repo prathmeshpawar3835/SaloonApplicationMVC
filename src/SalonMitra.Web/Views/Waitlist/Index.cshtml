@@ -46,7 +46,7 @@
         <h2>Add to the waiting list</h2>
         <input type="hidden" name="branchId" value="@Model.BranchId" />
         <label class="form-label">Customer</label>
-        <select class="form-select mb-2" name="customerId" required><option value="">Choose</option>@foreach (var c in Model.Customers) { <option value="@c.Id">@c.FullName · @c.Mobile</option> }</select>
+        <div class="mb-2"><partial name="_CustomerPicker" model='new CustomerPick()' /></div>
         <label class="form-label">Service</label>
         <select class="form-select mb-2" name="serviceId" required><option value="">Choose</option>@foreach (var s in Model.Services) { <option value="@s.Id">@s.Name</option> }</select>
         <label class="form-label">Staff (optional)</label>

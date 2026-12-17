@@ -63,6 +63,9 @@ public class Tenant : BaseEntity
     public bool AutoReviewRequests { get; set; }
     /// <summary>Message customers who are due back, once a day, if they agreed to marketing.</summary>
     public bool AutoRebookPrompts { get; set; }
+    /// <summary>Send one "we miss you" message when a customer who opted in has not visited for <see cref="WinBackDays"/> days.</summary>
+    public bool AutoWinBack { get; set; }
+    public int WinBackDays { get; set; } = 90;
     /// <summary>Show the salon on the public Discover page.</summary>
     public bool ListInDirectory { get; set; }
     /// <summary>Opens the customer shop at /shop/{slug}. Off until the owner switches it on.</summary>

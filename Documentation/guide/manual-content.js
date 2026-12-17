@@ -11,6 +11,8 @@ const old = (key, extra = {}) => {
   if (!s) throw new Error('No earlier text for ' + key);
   return { details: [], ...s, ...extra };
 };
+// An earlier screen with extra field explanations and tips added.
+const more = (key, details = [], tips = [], extra = {}) => { const s0 = old(key); return { ...s0, ...extra, details: [...s0.details, ...details], tips: [...s0.tips, ...tips] }; };
 // A group is one menu (or a few menus that work together): what it is for, how a job flows, then its screens.
 const G = (name, menu, about, flow, screens) => ({ name, menu, about, flow, screens });
 
@@ -49,7 +51,7 @@ module.exports.parts = [
     G('First set-up', 'Set up your salon',
       'A short checklist that takes a new salon from empty to ready for its first bill.',
       ['Salon profile', 'Branch and hours', 'Services', 'Staff', 'Products', 'Branding', 'Ready'],
-      [old('Owner_Setup')]),
+      [more('Owner_Setup', [['Progress bar', 'Shows how many of the nine steps are done. Each tick clears itself from your real data.'], ['Take your first booking', 'Ticks once any appointment exists.'], ['Make your first bill', 'Ticks once any bill exists.'], ['Connect WhatsApp or SMS', 'Ticks only when a channel is set up. Until then no reminder or offer is sent.']], ['Until the list is complete, the dashboard shows a banner with the next step.'])]),
     G('Dashboard', 'Dashboard',
       'The first screen after signing in: a welcome banner, today\'s figures and recent trends. All figures come from your own bills and bookings.',
       ['Sign in', 'Read today\'s figures', 'Change dates or branch', 'Open the screen that needs attention'],
@@ -142,10 +144,27 @@ module.exports.parts = [
         S('Owner_Owner_Insights', '/Owner/Insights', 'Report users', 'Suggestions from your own data: quiet hours, falling services, lost regulars, no-shows and ratings.', ['Read each suggestion and the figures behind it.', 'Press Open to go to the screen where you can act.'], ['These are fixed rules, not an AI model.'], [], 'Smart suggestions'),
         S('Owner_Owner_Accounting', '/Owner/Accounting', 'Report users', 'Download bills and credit notes for accounting software.', ['Choose From, To and Format (Xero, QuickBooks or day book).', 'Press Download CSV and import it in your software.'], ['This is a file export, not a live connection. Try a small date range first.'], [], 'Accounting export')
       ]),
+    G('Walk-in queue', 'Walk-in queue',
+      'A digital token line for people who walk in. Customers can join from their own phone by scanning a QR code, follow their place, and leave the line. A screen in the waiting room shows who is being served.',
+      ['Print the QR poster', 'Customer scans and joins', 'Staff call the next person', 'Serve', 'Mark done'],
+      [
+        S('Owner_Queue', '/Queue', 'Owner and staff who manage appointments', 'Add walk-ins, call the next person and see who is waiting.', ['Choose the branch (if you have more than one).', 'To add someone yourself, type the name, optionally a mobile number and a service, tick Priority if needed and press Give a token.', 'Press Call next to move the first person in line to Being served. Choose a stylist first if you want to record who serves them.', 'Press Done when finished, or Back to queue to return the person to the line.', 'Use No-show or Cancel for people who left.'], ['Priority people are called before others. Remove priority from the same row.', 'The waiting time is an estimate: the service time of everyone ahead, shared across the staff present. It is a guide, not a promise.', 'One mobile number cannot be in the line twice. A branch holds up to 200 open tokens.'], [['Joined online', 'The person took the token themselves from the QR code or link.'], ['Waited', 'Minutes between taking the token and being called.']], 'Walk-in queue'),
+        S('Owner_Queue_Poster', '/Queue/Poster', 'Owner and staff', 'A printable sheet with a QR code for the shop wall.', ['Press Print QR poster on the queue screen.', 'Press Print. Use Show the booking poster for a poster that opens online booking instead.'], ['The code only contains the link shown under it. Nothing else.'], [], 'QR poster'),
+        S('Public_queue_glow-studio_join', '/queue/{salon}/join', 'Customer', 'Take a token from your own phone.', ['Scan the QR code or open the link.', 'Type your name and mobile number, optionally choose a service, and press Get my token.', 'Your ticket page shows your place and estimated wait and refreshes by itself. Press Leave the queue if you cannot wait.'], ['Your number is used only so the salon can reach you. It is never shown on the waiting-room screen.'], [], 'Customer joins the queue'),
+        S('Public_queue_glow-studio_board', '/queue/{salon}/board', 'Anyone in the waiting room', 'The full-screen board for a TV or tablet.', ['Open the link from the queue screen on the waiting-room device and leave it open.'], ['It refreshes every 5 seconds and shows token numbers and first names only.'], [], 'Waiting-room screen')
+      ]),
+    G('Permissions and branches', 'Permissions',
+      'One screen to decide what each staff member can open and do, and which branches they can work in.',
+      ['Choose a person', 'Tick what they may do', 'Tick branches', 'Save', 'They sign in again'],
+      [S('Owner_Permissions', '/Owner/Permissions', 'Owner only', 'See and change what each staff member may do.', ['Choose a person on the left.', 'Tick the permissions. Actions such as giving discounts, refunds and downloading report files sit under their module and bring the module with them.', 'If the salon has several branches, tick two or more under Branches this person can switch between, to let them move between branches. They still work in one at a time.', 'Press Save permissions. The person is signed out so the change applies at once.'], ['See staff salaries lets a person read the payroll page. Creating, approving and paying salaries always stays with the owner.', 'Download report files controls the Excel and PDF buttons on reports. Reading reports on screen is separate.', 'The list at the bottom shows who changed what and when.', 'A person with several branches sees a branch selector at the top of every screen.'], [['Give discounts', 'Type a manual discount on a bill. Coupons and points need no permission.'], ['Refund invoices', 'Reverse a whole invoice and return the money.'], ['Download report files', 'Excel and PDF downloads of reports.'], ['See staff salaries', 'Read-only payroll page.']], 'Permissions')]),
+    G('Assistant', 'Assistant',
+      'Ask questions about your own salon in plain language. The assistant answers from your data and only for what your role may see. It reads and explains; it cannot change anything.',
+      ['Tap a suggestion or type a question', 'Read the answer', 'Open the link under it', 'Give a thumbs up or down'],
+      [S('Owner_Assistant', '/Assistant', 'Everyone signed in', 'A chat with answers taken from your own data.', ['Tap a suggested question or type your own and press Ask.', 'Read the answer. The small note below it says whether it was written by AI or is an automated answer from the app\'s own data.', 'Press a link under the answer to open the right screen, for example the sales report or the stock list.', 'Use the thumbs to say if it helped. Press Clear conversation to delete the chat.'], ['If no AI service is connected, you still get the facts, labelled as automated. Nothing is invented.', 'There is a daily limit per person and per salon.', 'Customers see a chat button on the booking pages with questions about prices, stylists, hairstyles and their own bookings. It never books for them: it links to the booking page where they confirm.'], [['AI-written from your data', 'A language model worded the answer using only facts the app gave it.'], ['Automated answer', 'The app answered directly from your data, without AI.']], 'Assistant')]),
     G('Marketing and reviews', 'Marketing · Reviews',
       'Messages to customers who agreed, and the ratings they send back.',
       ['Visit finished', 'Rating link', 'Customer rates', 'Happy: Google invite / Unhappy: alert', 'You reply'],
-      [old('Owner_Marketing'),
+      [more('Owner_Marketing', [['Best customers', '5 or more bills, or ₹10,000 or more spent, in the last 12 months.'], ['New customers', 'First ever bill in the last 30 days.'], ['Came only once', 'Exactly one bill, more than 30 days ago.'], ['Slipping away', 'Last bill 60 to 90 days ago.'], ['Lapsed', 'Last bill more than 90 days ago.'], ['Win-back messages', 'Optional. One "we miss you" message per lapse to customers who opted in, after the number of days you set (30 to 365). Needs WhatsApp or SMS to be set up. At most 50 a day.']], ['The group names in the To list show how many customers are in each group today.']),
        S('Owner_Owner_Reviews', '/Owner/Reviews', 'Owner', 'Ratings, replies and rating links.', ['Filter by number of stars.', 'Type a reply under a rating and press Reply.', 'Press Make links for last week\'s visits, or switch on automatic links and add your Google review link.'], ['4 or 5 stars invite the customer to Google; 1 or 2 alert you.', 'Replies are shown on this page only, not to customers.'], [], 'Reviews')]),
     G('Online store', 'Online store',
       'Controls what customers see in your shop at /shop/{salon}: products per branch, pictures, hairstyles, featured services, branch locations and banners.',
@@ -177,7 +196,9 @@ module.exports.parts = [
   id: 'customer', title: 'Part 4. Customer: online booking', intro: 'What a customer sees at /book/{salon}, and the public salon directory.',
   groups: [
     G('Booking a visit', 'Booking page', 'Choose services, a day and a time, sign in and confirm.', ['Choose branch and services', 'Pick date', 'Show free times', 'Sign in or register', 'Choose a time', 'Confirm'],
-      base.parts.find(p => p.id === 'customer').screens.map(s => ({ details: [], ...s }))),
+      base.parts.find(p => p.id === 'customer').screens.map(s => ({ details: [], ...s })).concat([
+        S('Public_book_earliest', '/book/{salon}', 'Customer', 'Find the soonest free time, or book the same visit again.', ['After ticking services, press Find the earliest free time. The page jumps to the first day that has a free time.', 'In My bookings, press Book again next to a finished visit to repeat the same services and stylist on the earliest free day.', 'Choose a time and confirm as usual.'], ['The chat button at the bottom right answers questions about prices, stylists and your own bookings. It links to the booking page; you always confirm yourself.'], [], 'Earliest time and Book again')
+      ])),
     G('Finding a salon', 'Discover', 'A public list of salons that chose to appear.', ['Open /discover', 'Search by name or city', 'View and book'],
       [S('Public_discover', '/discover', 'Anyone', 'Find a salon and go to its booking page.', ['Type a salon name or choose a city and press Search.', 'Press View and book.'], ['A salon appears only when its owner turns on the listing and online booking.'], [], 'Discover salons')])
   ]

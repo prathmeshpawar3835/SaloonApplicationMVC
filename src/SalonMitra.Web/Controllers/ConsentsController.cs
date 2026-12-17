@@ -16,7 +16,7 @@ public record ConsentsPage(IReadOnlyList<ConsentRecord> Records, IReadOnlyList<C
 
 /// <summary>Consent and health forms: sent to a customer by link, signed on their own phone or at the desk, kept with photos.</summary>
 [Authorize(Policy = Policies.Customers), RequireFeature(Features.Customers)]
-public class ConsentsController(AppDbContext db, ConsentService consents, SubscriptionService subscriptions, ITenantContext tenant) : Controller
+public class ConsentsController(AppDbContext db, ConsentService consents, SubscriptionService subscriptions, ITenantContext tenant, CustomerService customers) : Controller
 {
     public async Task<IActionResult> Index(int? customerId, string filter = "all", int? template = null)
     {
@@ -43,9 +43,9 @@ public class ConsentsController(AppDbContext db, ConsentService consents, Subscr
     }
 
     [HttpPost]
-    public async Task<IActionResult> Send(int customerId, int templateId)
+    public async Task<IActionResult> Send(int? customerId, string? newName, string? newMobile, int templateId)
     {
-        var record = await consents.RequestAsync(customerId, templateId);
+        var record = await consents.RequestAsync(await customers.ResolveAsync(customerId, newName, newMobile), templateId);
         return RedirectToAction(nameof(Details), new { id = record.Id });
     }
 

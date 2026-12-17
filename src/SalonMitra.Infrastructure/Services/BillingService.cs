@@ -10,7 +10,8 @@ public record BillItem(ItemKind Kind, int ItemId, decimal Quantity, int? Employe
 public record BillPayment(PaymentMode Mode, decimal Amount, string? Reference);
 public record BillRequest(Guid RequestId, int BranchId, int? CustomerId, int? AppointmentId,
     IReadOnlyList<BillItem> Items, decimal InvoiceDiscount, IReadOnlyList<BillPayment> Payments,
-    string? CouponCode = null, int RedeemPoints = 0, bool UseMembership = true, decimal DiscountPercent = 0, bool InterState = false);
+    string? CouponCode = null, int RedeemPoints = 0, bool UseMembership = true, decimal DiscountPercent = 0, bool InterState = false,
+    string? NewName = null, string? NewMobile = null);
 
 public record CreditItem(int LineId, decimal Quantity);
 
@@ -32,6 +33,9 @@ public class BillingService(AppDbContext db, SalonClock clock)
         var salon = await db.Tenants.SingleAsync(t => t.Id == tenantId);
         if (!await db.Branches.AnyAsync(b => b.Id == request.BranchId && b.IsActive)) throw new BusinessException("Branch not found.");
         var customerId = request.CustomerId;
+        // A customer typed at the counter: reuse the one with this mobile, or create one. Every detail is optional.
+        if (customerId is null && request.AppointmentId is null && (!string.IsNullOrWhiteSpace(request.NewName) || !string.IsNullOrWhiteSpace(request.NewMobile)))
+            customerId = (await CustomerService.QuickAsync(db, new SubscriptionService(db, clock), tenantId, request.NewName, request.NewMobile)).Id;
         if (customerId is not null && !await db.Customers.AnyAsync(c => c.Id == customerId)) throw new BusinessException("Customer not found.");
 
         Appointment? appointment = null;

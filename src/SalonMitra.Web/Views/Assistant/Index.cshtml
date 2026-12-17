@@ -1,0 +1,24 @@
+@using SalonMitra.Web.Controllers
+@model AssistantPage
+@{ ViewData["Title"] = "Assistant"; }
+@section Scripts { <script src="~/js/assistant.js" asp-append-version="true"></script> }
+<div class="panel assistant" data-ask="@Url.Action("Ask")" data-feedback="@Url.Action("Feedback")">
+    <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-2">
+        <h2 class="m-0">Assistant</h2>
+        <span class="pill @(Model.ModelAvailable ? "" : "warn")">@(Model.ModelAvailable ? "AI connected" : "Automated answers (no AI connected)")</span>
+    </div>
+    <p class="text-muted small">Answers come from your own data and respect your role. The assistant only reads and explains; it cannot change anything. @Model.Left questions left today.</p>
+    <div id="chat" class="chat" aria-live="polite">
+        @if (Model.Messages.Count == 0) { <div class="empty">Ask a question or tap a suggestion.</div> }
+        @foreach (var m in Model.Messages)
+        {
+            <div class="bubble @(m.Author == "user" ? "me" : "bot")">@m.Content@if (m.Author != "user") { <small class="src">@(m.Source == "ai" ? "AI-written from your data" : "Automated answer")</small> }</div>
+        }
+    </div>
+    <div class="chips">@foreach (var s in Model.Suggestions) { <button type="button" class="chip" data-q="@s">@s</button> }</div>
+    <form id="chat-form" class="d-flex gap-2 mt-2">@Html.AntiForgeryToken()
+        <input id="q" class="form-control" maxlength="1000" placeholder="Type your question" autocomplete="off" aria-label="Question" />
+        <button class="btn btn-primary">Ask</button>
+    </form>
+    <form asp-action="Clear" method="post" class="mt-2" data-confirm="Delete this conversation?"><button class="btn btn-sm btn-outline-secondary">Clear conversation</button></form>
+</div>

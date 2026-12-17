@@ -1,39 +1,66 @@
 @inject SalonMitra.Web.Infrastructure.ThemeService Themes
 @{
+    var IsAssistantHidden = ViewData["NoAssistant"] is not null;
     var theme = await Themes.GetAsync();
     var salon = (Tenant)ViewBag.Salon;
     var me = ViewBag.Me as Customer;
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    string On(params string[] names) => names.Contains(action, StringComparer.OrdinalIgnoreCase) ? "on" : "";
 }
 <!DOCTYPE html>
 <html lang="@Prefs.Current.Language" data-mode="@theme.Mode">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>@ViewData["Title"] · @salon.Name</title>
     <partial name="_ThemeHead" model="theme" />
+    <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
 </head>
 <body class="portal">
     <header class="portal-head no-print">
-        <a class="me-auto" asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug">@if (theme.LogoFileId is int logo) { <img class="logo me-2" src="/files/@logo" alt="" /> }<strong>@salon.Name</strong></a>
+        <a class="pt-brand" asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug">@if (theme.LogoFileId is int logo) { <img src="/files/@logo" alt="" /> } else { <span class="pt-mark"><svg class="icon"><use href="/icons/ui.svg#scissors"></use></svg></span> }<strong>@salon.Name</strong></a>
+        <nav class="pt-nav" aria-label="Main">
+            <a class="@On("Index")" asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug">Book</a>
+            @if (salon.ShopEnabled) { <a href="/shop/@salon.Slug">Shop</a> }
+            @if (me is not null) { <a class="@On("Mine")" asp-controller="Book" asp-action="Mine" asp-route-slug="@salon.Slug">My bookings</a> }
+        </nav>
         <partial name="_Language" />
-        @if (me is not null)
-        {
-            <a asp-controller="Book" asp-action="Mine" asp-route-slug="@salon.Slug">My bookings</a>
-            <form asp-controller="Book" asp-action="Logout" asp-route-slug="@salon.Slug" method="post"><button class="btn btn-sm btn-outline-light">Sign out</button></form>
-        }
-        else { <a asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug">Sign in</a> }
+        <div class="pt-user">
+            @if (me is not null)
+            {
+                <form asp-controller="Book" asp-action="Logout" asp-route-slug="@salon.Slug" method="post"><button class="pt-btn-ghost">Sign out</button></form>
+            }
+            else { <a class="pt-btn-ghost" asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug">Sign in</a> }
+        </div>
     </header>
     <main class="portal-main">
         @if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
         @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
         @RenderBody()
-        <footer class="small text-muted mt-3 no-print">
+        <footer class="pt-foot no-print">
             @if (salon.Address is not null) { <div>@salon.Address</div> }
-            @if (salon.Phone is not null) { <div><a href="tel:@salon.Phone">@salon.Phone</a></div> }
-            @if (salon.Email is not null) { <div><a href="mailto:@salon.Email">@salon.Email</a></div> }
-            <div class="mt-1"><a asp-controller="Book" asp-action="Help" asp-route-slug="@salon.Slug">Help</a> · <a asp-controller="Book" asp-action="Terms" asp-route-slug="@salon.Slug">Terms and cancellation policy</a> · <a asp-controller="Book" asp-action="Privacy" asp-route-slug="@salon.Slug">Privacy policy</a></div>
+            <div>@if (salon.Phone is not null) { <a href="tel:@salon.Phone">@salon.Phone</a> }@if (salon.Phone is not null && salon.Email is not null) { <span> · </span> }@if (salon.Email is not null) { <a href="mailto:@salon.Email">@salon.Email</a> }</div>
+            <div><a asp-controller="Book" asp-action="Help" asp-route-slug="@salon.Slug">Help</a> · <a asp-controller="Book" asp-action="Terms" asp-route-slug="@salon.Slug">Terms and cancellation policy</a> · <a asp-controller="Book" asp-action="Privacy" asp-route-slug="@salon.Slug">Privacy policy</a></div>
         </footer>
     </main>
+    <nav class="pt-bottom no-print" aria-label="Quick links">
+        <a class="@On("Index")" asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug"><svg class="icon"><use href="/icons/ui.svg#calendar"></use></svg><span>Book</span></a>
+        @if (salon.ShopEnabled) { <a href="/shop/@salon.Slug"><svg class="icon"><use href="/icons/ui.svg#package"></use></svg><span>Shop</span></a> }
+        @if (me is not null) { <a class="@On("Mine", "Invoice")" asp-controller="Book" asp-action="Mine" asp-route-slug="@salon.Slug"><svg class="icon"><use href="/icons/ui.svg#invoices"></use></svg><span>Bookings</span></a> }
+        <a class="@On("Login")" asp-controller="Book" asp-action="@(me is null ? "Login" : "Mine")" asp-route-slug="@salon.Slug"><svg class="icon"><use href="/icons/ui.svg#user"></use></svg><span>@(me is null ? "Sign in" : "Me")</span></a>
+    </nav>
+    @if (!IsAssistantHidden)
+    {
+        <button type="button" id="ai-open" class="ai-fab no-print" aria-label="Ask the assistant" aria-expanded="false"><svg class="icon"><use href="/icons/ui.svg#help"></use></svg></button>
+        <section id="ai-panel" class="ai-panel no-print" hidden aria-label="Salon assistant" data-assistant data-ask="/assistant/@salon.Slug/ask">
+            <header><b>Ask about @salon.Name</b><button type="button" id="ai-close" aria-label="Close">×</button></header>
+            <div id="chat" class="chat" aria-live="polite"></div>
+            <div class="chips"><button type="button" class="chip" data-q="What is the price of a haircut?">Prices</button><button type="button" class="chip" data-q="Which stylist is available?">Stylists</button><button type="button" class="chip" data-q="How can I book an appointment?">How to book</button><button type="button" class="chip" data-q="What is my appointment status?">My bookings</button></div>
+            <form id="chat-form">@Html.AntiForgeryToken()<input id="q" maxlength="1000" placeholder="Type your question" autocomplete="off" aria-label="Question" /><button>Ask</button></form>
+        </section>
+    }
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/assistant.js" asp-append-version="true"></script>
+    <script src="~/js/portal.js" asp-append-version="true"></script>
 </body>
 </html>

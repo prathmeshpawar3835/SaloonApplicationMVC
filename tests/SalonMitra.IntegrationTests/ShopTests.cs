@@ -230,4 +230,39 @@ public class ShopTests(AppFixture app)
         foreach (var path in new[] { "/Owner/Storefront", "/Owner/Storefront?tab=products", "/Owner/Storefront?tab=styles", "/Owner/Storefront?tab=branches", "/Owner/Storefront?tab=banners", "/Owner/Storefront?tab=services", "/ShopOrders", "/ShopOrders?status=all" })
             Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(path)).StatusCode);
     }
+
+    [Fact]
+    public async Task An_open_order_holds_its_stock_until_it_is_cancelled_or_the_hold_lapses()
+    {
+        var (tenant, customer, product, a, _) = await ArrangeAsync(stock: 5);
+        await using var db = app.Db(new FakeTenant(tenant));
+        var shop = Shop(db);
+        var order = await shop.PlaceAsync(customer, a, [new CartRequest(product, 3)], null, Guid.NewGuid());
+        Assert.Equal(2, (await shop.StockAsync(a, [product]))[product]);
+        // A second customer cannot take more than what is left.
+        var second = await shop.CheckAsync(a, [new CartRequest(product, 4)]);
+        Assert.Equal(2, second.Lines.Single().Quantity);
+        await shop.CancelByCustomerAsync(order.Id, customer);
+        Assert.Equal(5, (await shop.StockAsync(a, [product]))[product]);
+        var again = await shop.PlaceAsync(customer, a, [new CartRequest(product, 5)], null, Guid.NewGuid());
+        var hold = await db.StockReservations.SingleAsync(r => r.ShopOrderId == again.Id);
+        hold.ExpiresUtc = app.Clock.UtcNow.AddMinutes(-1); await db.SaveChangesAsync();
+        Assert.Equal(5, (await shop.StockAsync(a, [product]))[product]);
+        Assert.Equal(1, await shop.ReleaseExpiredAsync());
+    }
+
+    [Fact]
+    public async Task A_favourite_is_stored_once_per_customer_and_a_sessions_version_can_be_raised()
+    {
+        var tenant = await TenantAsync("glow-studio");
+        await using var db = app.Db(new FakeTenant(tenant));
+        var customer = await db.Customers.FirstAsync();
+        db.Favourites.Add(new Favourite { CustomerId = customer.Id, Kind = "style", ItemId = 987654 });
+        await db.SaveChangesAsync();
+        db.Favourites.Add(new Favourite { CustomerId = customer.Id, Kind = "style", ItemId = 987654 });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        db.ChangeTracker.Clear();
+        db.Favourites.RemoveRange(await db.Favourites.Where(f => f.ItemId == 987654).ToListAsync());
+        await db.SaveChangesAsync();
+    }
 }

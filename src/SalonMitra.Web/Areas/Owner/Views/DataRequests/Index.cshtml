@@ -1,0 +1,14 @@
+@model List<SalonMitra.Domain.Entities.DataRequest>
+@{ ViewData["Title"] = "Customer data requests"; }
+<p class="text-muted">Customers can ask the shop to delete their account. Review each request, keep any bills the law requires, then record the outcome here.</p>
+@if (Model.Count == 0) { <div class="empty-state"><p>No requests yet.</p></div> }
+else
+{
+    <div class="table-responsive"><table class="table"><thead><tr><th>Customer</th><th>Mobile</th><th>Note</th><th>Asked</th><th>Status</th><th></th></tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+        <tr><td>@r.Customer?.FullName</td><td>@r.Customer?.Mobile</td><td>@r.Note</td><td>@r.CreatedDate.ToLocalTime().ToString("dd MMM yyyy")</td><td><span class="pill @(r.Status == "Open" ? "warn" : r.Status == "Done" ? "" : "bad")">@r.Status</span></td>
+        <td>@if (r.Status == "Open") { <form method="post" asp-action="Resolve" class="d-flex gap-1"><input type="hidden" name="id" value="@r.Id" /><button class="btn btn-sm btn-primary" name="done" value="true">Done</button><button class="btn btn-sm btn-outline-secondary" name="done" value="false">Decline</button></form> }</td></tr>
+    }
+    </tbody></table></div>
+}

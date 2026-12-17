@@ -28,11 +28,30 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
     public IQueryable<Product> VisibleProducts(int branchId) =>
         db.Products.AsNoTracking().Where(p => p.IsActive && p.ShowOnline && db.ProductBranches.Any(b => b.ProductId == p.Id && b.BranchId == branchId));
 
+    /// <summary>How many hours a placed order holds its stock before the hold lapses (Shop:ReservationHours).</summary>
+    public int ReservationHours { get; init; } = 24;
+
+    /// <summary>What a customer can still buy: shelf stock minus what other open orders are holding.</summary>
     public async Task<Dictionary<int, decimal>> StockAsync(int branchId, IEnumerable<int> productIds)
     {
         var ids = productIds.ToList();
-        return await db.Stocks.AsNoTracking().Where(s => s.BranchId == branchId && ids.Contains(s.ProductId)).ToDictionaryAsync(s => s.ProductId, s => s.Quantity);
+        var shelf = await db.Stocks.AsNoTracking().Where(s => s.BranchId == branchId && ids.Contains(s.ProductId)).ToDictionaryAsync(s => s.ProductId, s => s.Quantity);
+        var now = clock.UtcNow;
+        var held = await db.StockReservations.AsNoTracking()
+            .Where(r => r.BranchId == branchId && ids.Contains(r.ProductId) && r.Status == ReservationStatus.Active && r.ExpiresUtc > now)
+            .GroupBy(r => r.ProductId).Select(g => new { g.Key, Qty = g.Sum(r => r.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty);
+        return shelf.ToDictionary(x => x.Key, x => Math.Max(0, x.Value - held.GetValueOrDefault(x.Key)));
     }
+
+    /// <summary>Marks holds whose time has run out, so they stop counting and the list stays small.</summary>
+    public async Task<int> ReleaseExpiredAsync()
+    {
+        var now = clock.UtcNow;
+        return await db.StockReservations.Where(r => r.Status == ReservationStatus.Active && r.ExpiresUtc <= now).ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Released));
+    }
+
+    private Task EndHoldsAsync(int orderId, ReservationStatus to) =>
+        db.StockReservations.Where(r => r.ShopOrderId == orderId && r.Status == ReservationStatus.Active).ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, to));
 
     public static string StockText(decimal stock) => stock <= 0 ? "Out of stock" : stock <= 5 ? $"Only {stock:0.##} left" : "In stock";
 
@@ -99,6 +118,8 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
         };
         db.ShopOrders.Add(order);
         await db.SaveChangesAsync();
+        var expires = clock.UtcNow.AddHours(ReservationHours);
+        db.StockReservations.AddRange(order.Lines.Select(l => new StockReservation { BranchId = branchId, ProductId = l.ProductId, ShopOrderId = order.Id, Quantity = l.Quantity, ExpiresUtc = expires, Status = ReservationStatus.Active }));
         order.Number = $"ORD-{order.Id:D6}";
         var customer = await db.Customers.AsNoTracking().SingleAsync(c => c.Id == customerId);
         db.Notifications.Add(new Notification { Kind = "Booking", Title = $"New shop order {order.Number} from {customer.FullName} for pickup at {branch.Name}", Url = "/ShopOrders" });
@@ -114,6 +135,7 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
         order.Status = ShopOrderStatus.Cancelled;
         order.StatusNote = "Cancelled by the customer";
         await db.SaveChangesAsync();
+        await EndHoldsAsync(order.Id, ReservationStatus.Released);
     }
 
     /// <summary>Staff move an order along. Completing it bills it through the normal till, which takes the stock and records the payment.</summary>
@@ -141,6 +163,8 @@ public class ShopService(AppDbContext db, BillingService billing, SalonClock clo
         order.StatusNote = string.IsNullOrWhiteSpace(note) ? order.StatusNote : note.Trim()[..Math.Min(200, note.Trim().Length)];
         db.Audit("Shop order", $"{order.Number} {status}");
         await db.SaveChangesAsync();
+        if (status == ShopOrderStatus.Completed) await EndHoldsAsync(order.Id, ReservationStatus.Consumed);
+        else if (status == ShopOrderStatus.Cancelled) await EndHoldsAsync(order.Id, ReservationStatus.Released);
     }
 
     /// <summary>Active branches for the customer to pick from, nearest first when the customer shared a position.</summary>

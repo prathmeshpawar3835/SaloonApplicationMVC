@@ -117,3 +117,18 @@
 })();
 // Forms that ask first (data-confirm) use the browser's own confirm box on the shop.
 document.addEventListener('submit', e => { const q = e.target.dataset?.confirm; if (q && !confirm(q)) e.preventDefault(); }, true);
+
+// ---- share a look: the phone's own share sheet, or copy the link ----
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-share]'); if (!b) return;
+  const url = new URL(b.dataset.url, location.origin).href;
+  try { if (navigator.share) await navigator.share({ title: b.dataset.title, url }); else { await navigator.clipboard.writeText(url); b.setAttribute('aria-label', 'Link copied'); b.title = 'Link copied'; } } catch { /* the customer closed the sheet */ }
+});
+
+// ---- installable app: the service worker only keeps pictures and styles, never pages or accounts ----
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
+  const base = document.querySelector('link[rel=manifest]')?.href.replace(/manifest\.webmanifest$/, '');
+  if (base && 'serviceWorker' in navigator) navigator.serviceWorker.register(base + 'sw.js', { scope: new URL(base).pathname }).then(reg => {
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) document.dispatchEvent(new CustomEvent('shop:update')); }); });
+  }).catch(() => { });
+}

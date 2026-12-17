@@ -68,7 +68,7 @@ public static class DbSeeder
             var staffUser = new AppUser { UserName = staffEmail, Email = staffEmail, FullName = "Asha Patil", TenantId = tenant.Id, BranchId = main.Id };
             OnboardingService.Ensure(await users.CreateAsync(staffUser, password));
             OnboardingService.Ensure(await users.AddToRoleAsync(staffUser, Roles.Employee));
-            db.Employees.Add(new Employee { TenantId = tenant.Id, BranchId = main.Id, FullName = "Asha Patil", Designation = "Hair Stylist", CommissionPercent = 10, UserId = staffUser.Id });
+            db.Employees.Add(new Employee { TenantId = tenant.Id, BranchId = main.Id, FullName = "Asha Patil", Designation = "Hair Stylist", CommissionPercent = 10, UserId = staffUser.Id, ShowOnline = true, ExperienceYears = 6, Bio = "Colour and cutting specialist." });
             db.Services.AddRange(
                 new SalonService { TenantId = tenant.Id, Name = "Haircut", Category = "Hair", DurationMinutes = 30, Price = 300, GstPercent = 18 },
                 new SalonService { TenantId = tenant.Id, Name = "Facial", Category = "Skin", DurationMinutes = 60, Price = 900, GstPercent = 18 });

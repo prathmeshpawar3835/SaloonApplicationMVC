@@ -63,6 +63,22 @@ public class SubscriptionService(AppDbContext db, SalonClock clock)
         return new(plan, kind, start, plan.ValidityDays is int d ? start.AddDays(d - 1) : null, plan.Price, credit, discount, tax, net + tax, code);
     }
 
+    /// <summary>What the salon uses today that a smaller plan would not allow. Empty means it fits.</summary>
+    public async Task<List<string>> FitProblemsAsync(int tenantId, SubscriptionPlan plan)
+    {
+        var problems = new List<string>();
+        async Task Check(string noun, int? limit, Func<Task<int>> used)
+        {
+            if (limit is not int max) return;
+            var now = await used();
+            if (now > max) problems.Add($"{noun}: you have {now}, the {plan.Name} plan allows {max}.");
+        }
+        await Check("Branches", plan.MaxBranches, () => db.Branches.IgnoreQueryFilters().CountAsync(b => b.TenantId == tenantId && b.IsActive));
+        await Check("Staff", plan.MaxStaff, () => db.Employees.IgnoreQueryFilters().CountAsync(e => e.TenantId == tenantId && e.IsActive));
+        await Check("Customers", plan.MaxCustomers, () => db.Customers.IgnoreQueryFilters().CountAsync(c => c.TenantId == tenantId && !c.IsDeleted));
+        return problems;
+    }
+
     public async Task<TenantSubscription> AssignAsync(int tenantId, int planId, bool trial, decimal? amount = null, decimal? tax = null)
     {
         var quote = await QuoteAsync(tenantId, planId);

@@ -4,47 +4,70 @@
     var salon = (Tenant)ViewBag.Salon; var me = ViewBag.Me as Customer; DateOnly last = ViewBag.Last;
     ViewData["Title"] = "Book an appointment";
     var back = Context.Request.Path + Context.Request.QueryString;
+    var gallery = (List<int>)ViewBag.Gallery;
+    var hasTimes = Model.Slots is not null;
+    string Step(int n) => n < (hasTimes ? 3 : Model.ServiceIds.Count > 0 ? 2 : 1) ? "done" : n == (hasTimes ? 3 : Model.ServiceIds.Count > 0 ? 2 : 1) ? "now" : "";
 }
-<h1 class="h3">Book an appointment</h1>
-@if (salon.About is not null) { <p style="white-space:pre-wrap">@salon.About</p> }
-@{ var gallery = (List<int>)ViewBag.Gallery; }
+<section class="pt-hero">
+    <h1>Book an appointment</h1>
+    @if (salon.About is not null) { <p>@salon.About</p> } else { <p>Pick your services, choose a time that suits you and confirm in a minute.</p> }
+    <div class="pt-chips">
+        @if (salon.Address is not null) { <span class="pt-chip"><svg class="icon"><use href="/icons/ui.svg#pin"></use></svg>@salon.Address</span> }
+        @if (ViewBag.Average is double avgTop) { <span class="pt-chip"><svg class="icon"><use href="/icons/ui.svg#star"></use></svg>@avgTop.ToString("0.0") rated</span> }
+        @if (salon.ShopEnabled) { <a class="pt-chip" href="/shop/@salon.Slug"><svg class="icon"><use href="/icons/ui.svg#package"></use></svg>Visit our shop</a> }
+    </div>
+</section>
+<ol class="pt-steps" aria-label="Booking steps"><li class="@Step(1)"><span>Services</span></li><li class="@Step(2)"><span>Date and stylist</span></li><li class="@Step(3)"><span>Time</span></li><li class="@Step(4)"><span>Confirm</span></li></ol>
 @if (gallery.Count > 0 && Model.Slots is null)
 {
-    <div class="gallery mb-3">@foreach (var id in gallery) { <img src="/files/@id" alt="Inside @salon.Name" loading="lazy" /> }</div>
+    <div class="pt-gallery">@foreach (var id in gallery) { <img src="/files/@id" alt="Inside @salon.Name" loading="lazy" /> }</div>
 }
-<form method="get" class="panel">
+<div class="pt-grid">
+<form method="get" class="pt-card" id="choose">
+    <h2>Choose your services</h2>
     @if (Model.Branches.Count > 1)
     {
-        <label class="form-label">Branch</label><select name="branchId" class="form-select mb-2">@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select>
+        <div class="pt-field"><label for="branch">Branch</label><select id="branch" name="branchId">@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select></div>
     }
     else { <input type="hidden" name="branchId" value="@Model.BranchId" /> }
-    <label class="form-label">Services</label>
     @foreach (var group in Model.Services.GroupBy(s => s.Category))
     {
-        <div class="mb-2"><div class="small text-muted">@group.Key</div>
-            @foreach (var s in group) { <label class="d-block"><input type="checkbox" name="serviceIds" value="@s.Id" checked="@Model.ServiceIds.Contains(s.Id)" /> @if (s.PhotoFileId is int pic) { <img class="thumb mx-1" src="/files/@pic" alt="" loading="lazy" /> }@s.Name <span class="text-muted small">@s.DurationMinutes min · @(Prefs.Symbol)@s.Price.ToString("0.##")</span></label> }</div>
+        <div class="pt-cat">@group.Key</div>
+        <div class="pt-tiles">
+        @foreach (var s in group)
+        {
+            <label class="pt-tile"><input type="checkbox" name="serviceIds" value="@s.Id" checked="@Model.ServiceIds.Contains(s.Id)" data-min="@s.DurationMinutes" data-price="@s.Price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                @if (s.PhotoFileId is int pic) { <img src="/files/@pic" alt="" loading="lazy" /> } else { <span class="ph"><svg class="icon"><use href="/icons/ui.svg#scissors"></use></svg></span> }
+                <span><b>@s.Name</b><small>@s.DurationMinutes min · @(Prefs.Symbol)@s.Price.ToString("0.##")</small></span><span class="tick" aria-hidden="true"></span></label>
+        }
+        </div>
     }
+    <div class="pt-summary" data-summary hidden><span><b data-count></b><br /><small data-detail></small></span><button type="button" class="pt-btn small" data-go>Choose time</button></div>
+    <div id="when" style="scroll-margin-top:5rem"></div>
+    <h2 style="margin-top:1.2rem">Date and stylist</h2>
     <div class="row g-2">
-        <div class="col-6"><label class="form-label">Date</label><input type="date" name="date" class="form-control" required value="@Model.Date.ToString("yyyy-MM-dd")" max="@last.ToString("yyyy-MM-dd")" /></div>
-        <div class="col-6"><label class="form-label">Staff</label><select name="employeeId" class="form-select"><option value="">Anyone</option>@foreach (var e in Model.Staff) { <option value="@e.Id" selected="@(e.Id == Model.EmployeeId)">@e.FullName</option> }</select></div>
+        <div class="col-6 pt-field"><label for="date">Date</label><input id="date" type="date" name="date" required value="@Model.Date.ToString("yyyy-MM-dd")" max="@last.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-6 pt-field"><label for="emp">Stylist</label><select id="emp" name="employeeId"><option value="">Anyone available</option>@foreach (var e in Model.Staff) { <option value="@e.Id" selected="@(e.Id == Model.EmployeeId)">@e.FullName</option> }</select></div>
     </div>
-    <button class="btn btn-primary mt-3 w-100">Show free times</button>
+    <button class="pt-btn block" style="margin-top:1rem">Show free times</button>
+    @if (Model.ServiceIds.Count > 0) { <a class="pt-btn soft block" style="margin-top:.5rem" asp-action="Earliest" asp-route-slug="@salon.Slug" asp-route-branchId="@Model.BranchId" asp-route-serviceIds="@Model.ServiceIds" asp-route-employeeId="@Model.EmployeeId">Find the earliest free time</a> }
 </form>
+<div>
 @if (Model.Slots is not null)
 {
-    <form asp-controller="Book" asp-action="Confirm" asp-route-slug="@salon.Slug" method="post" class="panel">
+    <form asp-controller="Book" asp-action="Confirm" asp-route-slug="@salon.Slug" method="post" class="pt-card">
         <h2>Free times on @Model.Date.ToString(Prefs.DayMonth)</h2>
         @if (Model.Slots.Count == 0)
         {
-            <div class="empty">No free times. Try another day.</div>
+            <div class="pt-empty"><svg class="icon"><use href="/icons/ui.svg#clock"></use></svg><b>No free times that day</b><span>Try another day or stylist.</span></div>
             @if (me is not null && Model.ServiceIds.Count == 1)
             {
-                <div class="border rounded p-2 mt-2">
-                    <b>Want this day anyway?</b> Join the waiting list and the salon will contact you if a slot opens.
+                <div class="pt-card" style="margin:1rem 0 0;box-shadow:none">
+                    <b>Want this day anyway?</b> <span class="small">Join the waiting list and the salon will contact you if a slot opens.</span>
                     <input type="hidden" name="branchId" value="@Model.BranchId" /><input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" /><input type="hidden" name="employeeId" value="@Model.EmployeeId" /><input type="hidden" name="returnUrl" value="@back" />
                     <input type="hidden" name="serviceIds" value="@Model.ServiceIds[0]" />
-                    <div class="row g-2 mt-1"><div class="col-6"><label class="form-label">From</label><input type="time" name="from" class="form-control" value="10:00" required /></div><div class="col-6"><label class="form-label">Until</label><input type="time" name="to" class="form-control" value="19:00" required /></div></div>
-                    <button class="btn btn-outline-primary w-100 mt-2" formaction="@Url.Action("JoinWaitlist", "Book", new { slug = salon.Slug })">Join the waiting list</button>
+                    <div class="row g-2 mt-1"><div class="col-6 pt-field"><label>From</label><input type="time" name="from" value="10:00" required /></div><div class="col-6 pt-field"><label>Until</label><input type="time" name="to" value="19:00" required /></div></div>
+                    <button class="pt-btn soft block" style="margin-top:.8rem" formaction="@Url.Action("JoinWaitlist", "Book", new { slug = salon.Slug })">Join the waiting list</button>
                 </div>
             }
         }
@@ -53,17 +76,22 @@
             <input type="hidden" name="branchId" value="@Model.BranchId" /><input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" />
             <input type="hidden" name="employeeId" value="@Model.EmployeeId" /><input type="hidden" name="returnUrl" value="@back" />
             @foreach (var id in Model.ServiceIds) { <input type="hidden" name="serviceIds" value="@id" /> }
-            <div class="slots">@foreach (var s in Model.Slots) { <label><input type="radio" name="time" value="@s.Time.ToString("HH:mm")" required /> <span>@s.Time.ToString(Prefs.Time)</span></label> }</div>
-            <input name="notes" class="form-control my-2" placeholder="Anything we should know?" maxlength="500" />
-            @if (me is null) { <a class="btn btn-primary w-100" asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug" asp-route-returnUrl="@back">Sign in to book</a> }
-            else { <button class="btn btn-primary w-100">Confirm booking</button> }
+            <div class="slots">@foreach (var s in Model.Slots) { <label class="pt-slot"><input type="radio" name="time" value="@s.Time.ToString("HH:mm")" required /><span>@s.Time.ToString(Prefs.Time)</span></label> }</div>
+            <div class="pt-field" style="margin:1rem 0"><label for="notes">Anything we should know?</label><input id="notes" name="notes" maxlength="500" placeholder="Optional" /></div>
+            @if (me is null) { <a class="pt-btn block" asp-controller="Book" asp-action="Login" asp-route-slug="@salon.Slug" asp-route-returnUrl="@back">Sign in to book</a> }
+            else { <button class="pt-btn block">Confirm booking</button> }
         }
     </form>
 }
-
+else
+{
+    <div class="pt-card"><h2>How it works</h2><ol class="small" style="padding-left:1.1rem;margin:0;display:grid;gap:.4rem"><li>Tick the services you want.</li><li>Pick a date and, if you like, a stylist.</li><li>Choose a free time and confirm.</li></ol><p class="small" style="opacity:.7;margin:.8rem 0 0">Free cancellation and changes are explained in the <a asp-action="Terms" asp-route-slug="@salon.Slug">cancellation policy</a>.</p></div>
+}
 @if (ViewBag.Reviews is List<(string, int, string?)> reviews && reviews.Count > 0)
 {
-    <div class="panel"><h2>What customers say @if (ViewBag.Average is double avg) { <span class="pill">@avg.ToString("0.0") of 5</span> }</h2>
-        @foreach (var (name, rating, comment) in reviews) { <div class="border-bottom py-2"><strong>@name</strong> <span aria-label="@rating out of 5">@(new string('★', rating))@(new string('☆', 5 - rating))</span>@if (comment is not null) { <div>@comment</div> }</div> }
+    <div class="pt-card"><h2>What customers say @if (ViewBag.Average is double avg) { <span class="pt-pill">@avg.ToString("0.0") of 5</span> }</h2>
+        @foreach (var (name, rating, comment) in reviews) { <div class="pt-review"><strong>@name</strong> <span class="pt-stars" aria-label="@rating out of 5">@(new string('★', rating))@(new string('☆', 5 - rating))</span>@if (comment is not null) { <div class="small">@comment</div> }</div> }
     </div>
 }
+</div>
+</div>

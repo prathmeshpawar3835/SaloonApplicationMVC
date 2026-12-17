@@ -30,9 +30,9 @@ public class GuideCaptureTests(UiFixture app)
 
     private static readonly string[] Owner =
     [
-        "/Owner/Dashboard", "/Owner/Setup", "/Appointments", "/Appointments?view=month", "/Billing", "/Billing/History", "/Customers", "/Customers/History/1", "/Customers/Duplicates",
+        "/Owner/Dashboard", "/Owner/Setup", "/Queue", "/Queue/Poster", "/Assistant", "/Appointments", "/Appointments?view=month", "/Billing", "/Billing/History", "/Customers", "/Customers/History/1", "/Customers/Duplicates",
         "/Owner/Services", "/Owner/Catalogue", "/Owner/Catalogue/Labels", "/Owner/Products", "/Owner/Stock", "/Owner/Stock/Count", "/Owner/Suppliers", "/Owner/Purchases",
-        "/Owner/Staff", "/Owner/Team", "/Owner/Team/Profile/1", "/Owner/Attendance", "/Owner/Attendance/Month", "/Owner/Attendance/Shifts", "/Owner/Leave", "/Owner/Payroll",
+        "/Owner/Staff", "/Owner/Permissions", "/Owner/Team", "/Owner/Team/Profile/1", "/Owner/Attendance", "/Owner/Attendance/Month", "/Owner/Attendance/Shifts", "/Owner/Leave", "/Owner/Payroll",
         "/Owner/Offers", "/Owner/Marketing", "/Owner/Accounts", "/Owner/Reports", "/Owner/Branches", "/Owner/Theme", "/Owner/Settings", "/Owner/Settings/Audit",
         "/Owner/Subscription", "/Notifications", "/Support", "/Support/Help",
         "/Waitlist", "/NoShowFees", "/GiftCards", "/Consents", "/Rebook", "/Customers/Ledger/1", "/Owner/Khata", "/Owner/Reviews", "/Owner/Insights", "/Owner/Accounting",
@@ -45,7 +45,7 @@ public class GuideCaptureTests(UiFixture app)
         "/SuperAdmin/Dashboard", "/SuperAdmin/Salons", "/SuperAdmin/Salons/Create", "/SuperAdmin/Plans", "/SuperAdmin/Plans/Edit", "/SuperAdmin/Revenue", "/SuperAdmin/Revenue/Reconcile",
         "/SuperAdmin/PlatformReports", "/SuperAdmin/Config", "/SuperAdmin/Platform", "/SuperAdmin/System", "/Support", "/SuperAdmin/SupportAccess?id=1", "/Support/Help"
     ];
-    private static readonly string[] Public = ["/Account/Start", "/Account/Login?portal=Owner", "/Account/Login?portal=Employee", "/Account/Login?portal=SuperAdmin", "/Security/Forgot", "/Signup", "/discover"];
+    private static readonly string[] Public = ["/Account/Start", "/Account/Login?portal=Owner", "/Account/Login?portal=Employee", "/Account/Login?portal=SuperAdmin", "/Security/Forgot", "/Signup", "/discover", "/queue/glow-studio/join", "/queue/glow-studio/board"];
 
     private IPlaywright? _pw; private IBrowser? _browser;
     // The long capture asks a lot of the browser, so start a fresh one whenever the shared one has gone.

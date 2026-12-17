@@ -20,6 +20,7 @@ public class ReportsController(AppDbContext db, ReportService reports, SalonCloc
         var report = key is null ? null : await reports.RunAsync(key, start, end, branchId);
         if (report is not null && format is "xlsx" or "pdf")
         {
+            if (!User.IsInRole(SalonMitra.Infrastructure.Identity.Roles.Owner) && !User.HasClaim(SalonMitra.Infrastructure.Identity.Permissions.ClaimType, SalonMitra.Infrastructure.Identity.Permissions.Export)) return Forbid();
             db.Audit("Data export", $"{key} {start:yyyy-MM-dd} to {end:yyyy-MM-dd} as {format}");
             await db.SaveChangesAsync();
             var name = $"{key}-{start:yyyyMMdd}-{end:yyyyMMdd}.{format}";

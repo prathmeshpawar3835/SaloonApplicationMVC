@@ -6,7 +6,7 @@
 }
 @Html.AntiForgeryToken()
 <div class="panel d-flex flex-wrap gap-2 align-items-center">
-    @Html.Raw(Tab("products", "Products")) @Html.Raw(Tab("services", "Services")) @Html.Raw(Tab("styles", "Hairstyles")) @Html.Raw(Tab("branches", "Branches and location")) @Html.Raw(Tab("banners", "Home banners")) @Html.Raw(Tab("settings", "Open the shop"))
+    @Html.Raw(Tab("products", "Products")) @Html.Raw(Tab("services", "Services")) @Html.Raw(Tab("styles", "Hairstyles")) @Html.Raw(Tab("stylists", "Stylists")) @Html.Raw(Tab("branches", "Branches and location")) @Html.Raw(Tab("banners", "Home banners")) @Html.Raw(Tab("settings", "Open the shop"))
     <span class="ms-auto small text-muted">@(Model.Salon.ShopEnabled ? "Open" : "Closed") · <a href="@Model.BaseUrl" target="_blank" rel="noopener">@Model.BaseUrl</a></span>
 </div>
 
@@ -15,6 +15,7 @@
 {
     <div class="panel" style="max-width:640px">
         <h2>Customer shop</h2>
+        <p><a asp-controller="DataRequests" asp-action="Index">Customer data requests</a></p>
         <p class="text-muted">The shop is a separate website for your customers at <b>@Model.BaseUrl</b>: hairstyles, services, products, cart and orders. Customers sign in with the same account as online booking. Orders are collected and paid at the branch; online card or UPI payment is not connected for shop orders.</p>
         <form asp-action="Open" method="post"><label class="d-block mb-3"><input type="checkbox" name="shopEnabled" value="true" checked="@Model.Salon.ShopEnabled" /> Open the shop to customers</label><button class="btn btn-primary">Save</button></form>
         <p class="small text-muted mt-3 mb-0">It needs online booking and inventory on your plan. Prices, names and stock come from <a asp-controller="Products" asp-action="Index">Inventory</a> and <a asp-controller="Catalogue" asp-action="Index">Services</a>. New orders appear under <a asp-area="" asp-controller="ShopOrders" asp-action="Index">Shop orders</a>.</p>
@@ -64,9 +65,22 @@ else if (Model.Tab == "styles")
     @foreach (var s in Model.Styles)
     {
         <details class="panel"><summary class="d-flex flex-wrap gap-2 align-items-center"><b>@s.Name</b><span class="text-muted small">@s.Gender</span>@if (s.IsPopular) { <span class="pill">Popular</span> }@if (s.IsTrending) { <span class="pill warn">Trending</span> }@if (!s.IsActive) { <span class="pill bad">Hidden</span> }</summary>
-            <partial name="_StyleForm" model="@((new StyleInput { Id = s.Id, Name = s.Name, Description = s.Description, Gender = s.Gender, ServiceId = s.ServiceId, IsPopular = s.IsPopular, IsTrending = s.IsTrending, IsActive = s.IsActive, SortOrder = s.SortOrder }, Model.Services))" />
+            <partial name="_StyleForm" model="@((new StyleInput { Id = s.Id, Name = s.Name, Description = s.Description, Gender = s.Gender, ServiceId = s.ServiceId, IsPopular = s.IsPopular, IsTrending = s.IsTrending, IsActive = s.IsActive, SortOrder = s.SortOrder, Category = s.Category, HairLength = s.HairLength, HairColor = s.HairColor }, Model.Services))" />
             <div class="mt-3"><partial name="_Images" model="@(("style", s.Id, (IEnumerable<ItemImage>)Model.Images))" /></div>
             <form asp-action="DeleteStyle" method="post" class="mt-2"><input type="hidden" name="id" value="@s.Id" /><button class="btn btn-sm btn-outline-danger" data-confirm="Delete this hairstyle and its pictures?">Delete style</button></form></details>
+    }
+}
+else if (Model.Tab == "stylists")
+{
+    <p class="text-muted">Choose who customers can see and book by name. Add up to six pictures (the first is the portrait; the rest are the portfolio). Ratings shown to customers come from their verified reviews.</p>
+    @foreach (var p in Model.Staff)
+    {
+        <details class="panel"><summary class="d-flex flex-wrap gap-2 align-items-center"><b>@p.FullName</b><span class="text-muted small">@p.Designation</span>@if (p.ShowOnline) { <span class="pill">Shown online</span> }</summary>
+            <form asp-action="Stylist" method="post" class="row g-2 mt-1"><input type="hidden" name="id" value="@p.Id" />
+                <div class="col-6 col-md-2"><label class="form-label">Experience (years)</label><input class="form-control" type="number" min="0" max="60" name="experienceYears" value="@p.ExperienceYears" /></div>
+                <div class="col-12 col-md-7"><label class="form-label">Introduction</label><input class="form-control" name="bio" maxlength="400" value="@p.Bio" /></div>
+                <div class="col-12 d-flex gap-3 align-items-center"><label><input type="checkbox" name="showOnline" value="true" checked="@p.ShowOnline" /> Show on the customer site</label><button class="btn btn-primary btn-sm">Save</button></div></form>
+            <div class="mt-3"><partial name="_Images" model="@(("stylist", p.Id, (IEnumerable<ItemImage>)Model.Images))" /></div></details>
     }
 }
 else if (Model.Tab == "branches")

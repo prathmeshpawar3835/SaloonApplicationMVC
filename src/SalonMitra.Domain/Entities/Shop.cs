@@ -34,6 +34,12 @@ public class HairStyle : BaseEntity, ITenantOwned
     public bool IsTrending { get; set; }
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
+    /// <summary>Owner-chosen group such as Layers, Fade or Braids.</summary>
+    public string? Category { get; set; }
+    /// <summary>Short, Medium or Long; empty when it does not matter.</summary>
+    public string? HairLength { get; set; }
+    /// <summary>Natural, Brown, Blonde, Red, Fashion and so on.</summary>
+    public string? HairColor { get; set; }
 }
 
 /// <summary>The branches where an online product is offered. No row for a branch means it is not shown there.</summary>
@@ -76,4 +82,42 @@ public class ShopOrderLine : BaseEntity, ITenantOwned
     public decimal UnitPrice { get; set; }
     public decimal GstPercent { get; set; }
     public decimal Total { get; set; }
+}
+
+/// <summary>Something a signed-in customer saved: a product, hairstyle or stylist of this salon.</summary>
+public class Favourite : BaseEntity, ITenantOwned
+{
+    public int TenantId { get; set; }
+    public int CustomerId { get; set; }
+    /// <summary>product, style or stylist.</summary>
+    public string Kind { get; set; } = "";
+    public int ItemId { get; set; }
+}
+
+public enum ReservationStatus { Active, Released, Consumed }
+
+/// <summary>Stock held for a shop order so two customers cannot be promised the same last item. A hold ends when the order is billed, cancelled or the hold expires.</summary>
+public class StockReservation : BaseEntity, IBranchOwned
+{
+    public int TenantId { get; set; }
+    public int BranchId { get; set; }
+    public int ProductId { get; set; }
+    public int ShopOrderId { get; set; }
+    public decimal Quantity { get; set; }
+    public DateTime ExpiresUtc { get; set; }
+    public ReservationStatus Status { get; set; }
+}
+
+/// <summary>A customer's request to download or delete their data. The salon owner handles it; nothing is deleted automatically.</summary>
+public class DataRequest : BaseEntity, ITenantOwned
+{
+    public int TenantId { get; set; }
+    public int CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+    /// <summary>delete (an export is served at once and is not recorded as a request).</summary>
+    public string Kind { get; set; } = "delete";
+    /// <summary>Open, Done or Declined.</summary>
+    public string Status { get; set; } = "Open";
+    public string? Note { get; set; }
+    public DateTime? HandledUtc { get; set; }
 }

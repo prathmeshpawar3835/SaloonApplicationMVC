@@ -181,4 +181,19 @@ public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUse
     }
 
     public IActionResult Error() => View("Message", ("Something went wrong", "Please try again. If it keeps happening, contact support."));
+
+    /// <summary>Staff with several branches pick the one they work in now. Only branches ticked for this person by the owner are accepted.</summary>
+    [Microsoft.AspNetCore.Authorization.Authorize, HttpPost]
+    public async Task<IActionResult> SwitchBranch(int branchId, string? returnUrl)
+    {
+        var user = await users.GetUserAsync(User) ?? throw new BusinessException("Please sign in again.");
+        if (!await db.StaffBranches.AnyAsync(x => x.UserId == user.Id && x.BranchId == branchId && x.TenantId == user.TenantId)
+            || !await db.Branches.IgnoreQueryFilters().AnyAsync(b => b.Id == branchId && b.TenantId == user.TenantId && b.IsActive))
+            throw new BusinessException("You do not have access to that branch.");
+        user.BranchId = branchId;
+        OnboardingService.Ensure(await users.UpdateAsync(user));
+        await signIn.RefreshSignInAsync(user);
+        return returnUrl is not null && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : Redirect("/");
+    }
+
 }

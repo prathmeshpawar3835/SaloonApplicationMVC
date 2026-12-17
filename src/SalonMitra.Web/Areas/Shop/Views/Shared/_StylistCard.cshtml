@@ -1,0 +1,9 @@
+@model StylistCard
+@{ string b = ViewBag.Base; var salon = (Tenant)ViewBag.Salon; string back = Context.Request.Path + Context.Request.QueryString; }
+<div class="s-card">
+    <div class="frame-wrap"><a href="@b/stylists/@Model.Person.Id" aria-label="@Model.Person.FullName"><partial name="_Img" model="@(new ImgModel(Model.ImageId, "stylist", Model.Person.FullName, "(min-width: 992px) 20vw, 50vw"))" /></a>
+        <form method="post" action="@b/favourite" class="s-heart">@Html.AntiForgeryToken()<input type="hidden" name="kind" value="stylist" /><input type="hidden" name="itemId" value="@Model.Person.Id" /><input type="hidden" name="returnUrl" value="@back" /><button aria-pressed="@(Model.Favourite ? "true" : "false")" aria-label="@(Model.Favourite ? "Remove from favourites" : "Save to favourites")" class="@(Model.Favourite ? "on" : "")"><svg class="icon"><use href="/icons/ui.svg#heart"></use></svg></button></form></div>
+    <div class="s-card-body"><h3>@Model.Person.FullName</h3><span class="s-muted s-small">@Model.Person.Designation@(Model.Person.ExperienceYears is int y ? $" · {y} yr" : "")</span>
+        @if (Model.Rating is double r) { <span class="s-small">★ @r.ToString("0.0") <span class="s-muted">(@Model.Reviews verified)</span></span> } else { <span class="s-muted s-small">No reviews yet</span> }
+        <span style="margin-top:auto;display:flex;gap:.8rem;flex-wrap:wrap"><a class="s-more" href="@b/stylists/@Model.Person.Id">Profile</a><a class="s-more" href="/book/@salon.Slug?employeeId=@Model.Person.Id">Book this stylist →</a></span></div>
+</div>

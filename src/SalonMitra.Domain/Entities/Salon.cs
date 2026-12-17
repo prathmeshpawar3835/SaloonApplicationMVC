@@ -31,6 +31,10 @@ public class Employee : BaseEntity, IBranchOwned
     public string? EmergencyContact { get; set; }
     public string? Skills { get; set; }
     public int? PhotoFileId { get; set; }
+    /// <summary>Shown on the customer site with the owner's pictures, rating and Book this stylist.</summary>
+    public bool ShowOnline { get; set; }
+    public string? Bio { get; set; }
+    public int? ExperienceYears { get; set; }
     public int? ShiftId { get; set; }
     /// <summary>Comma-separated service ids this person performs; empty means all.</summary>
     public string EligibleServices { get; set; } = "";
@@ -62,6 +66,8 @@ public class Attendance : BaseEntity, IBranchOwned
 
 public class Customer : BaseEntity, ITenantOwned, ISoftDelete
 {
+    /// <summary>Raised to sign the customer out of every device at once.</summary>
+    public int SessionVersion { get; set; }
     public bool IsDeleted { get; set; }
     public int TenantId { get; set; }
     public string FullName { get; set; } = "";

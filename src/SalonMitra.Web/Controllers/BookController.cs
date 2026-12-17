@@ -52,7 +52,7 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
         {
             var me = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id);
             // A password change signs out older sessions.
-            if (me?.PasswordHash is not null && auth.Principal.FindFirstValue("stamp") == Stamp(me)) _me = me;
+            if (me?.PasswordHash is not null && auth.Principal.FindFirstValue("stamp") == Stamp(me) && (auth.Principal.FindFirstValue("sv") ?? "0") == me.SessionVersion.ToString()) _me = me;
         }
         ViewBag.Me = _me;
         await next();
@@ -61,7 +61,7 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
     internal static string Stamp(Customer c) => c.PasswordHash![^16..];
 
     private Task SignAsync(Customer c) => HttpContext.SignInAsync(Scheme, new ClaimsPrincipal(new ClaimsIdentity(
-        [new Claim("customer", c.Id.ToString()), new Claim("salon", _salon.Id.ToString()), new Claim("stamp", Stamp(c))], Scheme)));
+        [new Claim("customer", c.Id.ToString()), new Claim("salon", _salon.Id.ToString()), new Claim("stamp", Stamp(c)), new Claim("sv", c.SessionVersion.ToString())], Scheme)));
 
     private IActionResult Back(string action, string? returnUrl = null)
     {
@@ -92,6 +92,27 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
             services,
             await db.Employees.AsNoTracking().Where(e => e.IsActive && e.BranchId == (branch == null ? 0 : branch.Id)).OrderBy(e => e.FullName).ToListAsync(),
             branch?.Id ?? 0, serviceIds, employeeId, day, slots));
+    }
+
+    /// <summary>Jumps to the first day that has a free time for the chosen services. Booking still happens on the normal page, with its checks.</summary>
+    [HttpGet("earliest")]
+    public async Task<IActionResult> Earliest(int branchId, [FromQuery] List<int> serviceIds, int? employeeId)
+    {
+        if (serviceIds.Count == 0) { TempData["Error"] = "Tick the services you want first."; return RedirectToAction(nameof(Index), new { slug = _salon.Slug, branchId }); }
+        var first = (await appointments.EarliestAsync(branchId, serviceIds, _salon.BookingDaysAhead, employeeId, 1)).Select(f => ((DateOnly Date, Slot Slot)?)f).FirstOrDefault();
+        if (first is null) { TempData["Error"] = "No free time in the coming days. You can join the waiting list."; return RedirectToAction(nameof(Index), new { slug = _salon.Slug, branchId, serviceIds, employeeId, date = clock.Today }); }
+        TempData["Success"] = $"The earliest free time is {first.Value.Date.ToString(Prefs.DayMonth)} at {first.Value.Slot.Time.ToString(Prefs.Time)}.";
+        return RedirectToAction(nameof(Index), new { slug = _salon.Slug, branchId, serviceIds, employeeId, date = first.Value.Date });
+    }
+
+    /// <summary>"Book again": the same branch, services and stylist as an earlier visit, on the earliest free day.</summary>
+    [HttpGet("again/{id:int}")]
+    public async Task<IActionResult> Again(int id)
+    {
+        if (_me is null) return RedirectToAction(nameof(Login), new { slug = _salon.Slug });
+        var old = await Visible().AsNoTracking().Include(a => a.Items).SingleOrDefaultAsync(a => a.Id == id) ?? throw new BusinessException("That visit was not found.");
+        var services = old.Items.Select(i => i.ServiceId).Distinct().ToList();
+        return RedirectToAction(nameof(Earliest), new { slug = _salon.Slug, branchId = old.BranchId, serviceIds = services, employeeId = old.EmployeeId });
     }
 
     [HttpGet("help")]

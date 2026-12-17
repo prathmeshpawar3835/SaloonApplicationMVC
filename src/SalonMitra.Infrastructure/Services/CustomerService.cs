@@ -54,6 +54,42 @@ public partial class CustomerService(AppDbContext db, SubscriptionService subscr
     private static string? Cut(string? value, int length) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim() is var v && v.Length > length ? v[..length] : value.Trim();
 
+    /// <summary>The customer behind a typed name and/or mobile. Nothing is required: with no mobile a stand-in number keeps the one-customer-per-number rule.</summary>
+    public static async Task<Customer> QuickAsync(AppDbContext db, SubscriptionService subscriptions, int tenantId, string? name, string? mobile)
+    {
+        mobile = new string((mobile ?? "").Where(ch => char.IsDigit(ch) || ch == '+').ToArray());
+        if (mobile.Length > 0 && !MobilePattern().IsMatch(mobile)) throw new BusinessException("The mobile number should have 10 to 14 digits. Fix it or leave it empty.");
+        if (mobile.Length > 0)
+        {
+            var tail = Last10(mobile);
+            var found = (await db.Customers.Where(c => c.Mobile.EndsWith(tail)).ToListAsync()).FirstOrDefault(c => Last10(c.Mobile) == tail);
+            if (found is not null) return found;
+        }
+        await subscriptions.EnsureWithinLimitAsync(tenantId, s => s.MaxCustomers, await db.Customers.CountAsync(), "customers");
+        var customer = new Customer { FullName = Cut(name, 100) ?? "Walk-in customer", Mobile = mobile };
+        if (mobile.Length == 0)
+            do customer.Mobile = "NO" + Random.Shared.Next(10_000_000, 99_999_999); while (await db.Customers.AnyAsync(c => c.Mobile == customer.Mobile));
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync();
+        return customer;
+    }
+
+    /// <summary>The customer a screen means: the one picked, or one found or created from a typed name and/or mobile. Used wherever staff choose a customer.</summary>
+    public async Task<int> ResolveAsync(int? id, string? name, string? mobile)
+    {
+        if (id is int existing)
+        {
+            if (!await db.Customers.AnyAsync(c => c.Id == existing)) throw new BusinessException("Customer not found.");
+            return existing;
+        }
+        if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(mobile))
+            throw new BusinessException("Choose a customer, or type a name or mobile number to add a new one.");
+        return (await QuickAsync(db, subscriptions, db.CurrentTenantId ?? throw new UnauthorizedAccessException(), name, mobile)).Id;
+    }
+
+    /// <summary>True for the stand-in number given to a customer who shared none.</summary>
+    public static bool NoMobile(string mobile) => mobile.StartsWith("NO", StringComparison.Ordinal);
+
     private static string Last10(string mobile) => mobile.Length > 10 ? mobile[^10..] : mobile;
 
     /// <summary>Records that look like one person: same number, email or name.</summary>

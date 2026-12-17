@@ -14,7 +14,7 @@ public record WaitlistPage(IReadOnlyList<WaitlistRow> Rows, IReadOnlyList<Branch
 
 /// <summary>People waiting for a slot, and the free times that fit them right now.</summary>
 [Authorize(Policy = Policies.Appointments), RequireFeature(Features.Appointments)]
-public class WaitlistController(AppDbContext db, WaitlistService waitlist, ITenantContext tenant, SalonClock clock) : Controller
+public class WaitlistController(AppDbContext db, WaitlistService waitlist, ITenantContext tenant, SalonClock clock, CustomerService customers) : Controller
 {
     public async Task<IActionResult> Index(int? branchId, bool all = false)
     {
@@ -29,9 +29,9 @@ public class WaitlistController(AppDbContext db, WaitlistService waitlist, ITena
     }
 
     [HttpPost]
-    public async Task<IActionResult> Add(int branchId, int customerId, int serviceId, int? employeeId, DateOnly date, TimeOnly from, TimeOnly to, string? notes)
+    public async Task<IActionResult> Add(int branchId, int? customerId, string? newName, string? newMobile, int serviceId, int? employeeId, DateOnly date, TimeOnly from, TimeOnly to, string? notes)
     {
-        await waitlist.AddAsync(tenant.BranchId ?? branchId, customerId, serviceId, employeeId, date, from, to, notes);
+        await waitlist.AddAsync(tenant.BranchId ?? branchId, await customers.ResolveAsync(customerId, newName, newMobile), serviceId, employeeId, date, from, to, notes);
         TempData["Success"] = "Added to the waiting list.";
         return RedirectToAction(nameof(Index), new { branchId });
     }

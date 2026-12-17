@@ -21,7 +21,7 @@ public class ShopFlowTests(UiFixture app)
         Directory.CreateDirectory(folder);
         var problems = new List<string>();
         // The demo salon has two branches, so the first visit has to ask where to pick up.
-        foreach (var path in new[] { "/shop/glow-studio", "/shop/glow-studio/products", "/shop/glow-studio/styles", "/shop/glow-studio/services", "/shop/glow-studio/login" })
+        foreach (var path in new[] { "/shop/glow-studio", "/shop/glow-studio/products", "/shop/glow-studio/styles", "/shop/glow-studio/stylists", "/shop/glow-studio/services", "/shop/glow-studio/login" })
         {
             await page.GotoAsync(path, new() { WaitUntil = WaitUntilState.NetworkIdle });
             await page.EvaluateAsync("() => document.getElementById('branch-dialog')?.open && document.getElementById('branch-dialog').close()");

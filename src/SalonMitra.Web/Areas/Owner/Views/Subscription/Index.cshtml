@@ -20,7 +20,7 @@
 <div class="stats">
     @foreach (var u in Model.Usage)
     {
-        <div class="stat"><span>@u.Label</span><b>@u.Used <small class="text-muted">/ @(u.Limit?.ToString() ?? "unlimited")</small></b></div>
+        <div class="stat"><span>@u.Label</span><b>@u.Used <small class="text-muted">/ @(u.Limit?.ToString() ?? "unlimited")</small></b>@if (u.Limit is int cap && cap > 0 && u.Used * 100 >= cap * 80) { <small class="d-block @(u.Used >= cap ? "text-danger" : "text-warning")">@(u.Used >= cap ? "Limit reached. Upgrade to add more." : "Almost full (" + (u.Used * 100 / cap) + "%). Consider upgrading.")</small> }</div>
     }
 </div>
 @if (Model.Quote is { } q)
@@ -36,7 +36,12 @@
             <div class="grand"><span>To pay</span><span>@(Prefs.Symbol)@q.Total.ToString("N2")</span></div>
         </div>
         <p class="text-muted small mt-2">Runs @q.StartsOn.ToString(Prefs.Date) to @(q.EndsOn?.ToString(Prefs.Date) ?? "lifetime").</p>
+        @foreach (var problem in (List<string>)ViewBag.Problems) { <div class="alert alert-warning py-1 my-1">@problem</div> }
+        @if (((List<string>)ViewBag.Problems).Count > 0) { <p class="small text-muted">This smaller plan cannot be chosen until your use fits inside it.</p> }
+        else
+        {
         <button class="btn btn-primary">@(Model.CanPayOnline && q.Total > 0 ? "Pay online" : "Request this plan")</button>
+        }
     </form>
 }
 <div class="stats">

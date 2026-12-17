@@ -20,7 +20,7 @@ public record AppointmentBoard(DateOnly Date, IReadOnlyList<Appointment> Rows, I
     IReadOnlyList<Customer> Customers, IReadOnlyList<Employee> Staff, IReadOnlyList<SalonService> Services);
 
 [Authorize(Policy = Policies.Appointments), RequireFeature(Features.Appointments)]
-public class AppointmentsController(AppDbContext db, AppointmentService appointments, SalonClock clock, ITenantContext tenant, SubscriptionService subscriptions) : Controller
+public class AppointmentsController(AppDbContext db, AppointmentService appointments, SalonClock clock, ITenantContext tenant, SubscriptionService subscriptions, CustomerService customers) : Controller
 {
     public async Task<IActionResult> Index(DateOnly? date, string? view)
     {
@@ -46,9 +46,9 @@ public class AppointmentsController(AppDbContext db, AppointmentService appointm
     }
 
     [HttpPost]
-    public async Task<IActionResult> Book(int branchId, int customerId, int employeeId, DateTime start, List<int> serviceIds, string? notes)
+    public async Task<IActionResult> Book(int branchId, int? customerId, string? newName, string? newMobile, int employeeId, DateTime start, List<int> serviceIds, string? notes)
     {
-        var a = await appointments.BookAsync(new BookingRequest(branchId, customerId, employeeId, start, serviceIds, notes));
+        var a = await appointments.BookAsync(new BookingRequest(branchId, await customers.ResolveAsync(customerId, newName, newMobile), employeeId, start, serviceIds, notes));
         TempData["Success"] = "Appointment booked.";
         return RedirectToAction(nameof(Index), new { date = clock.ToLocal(a.StartUtc).ToString("yyyy-MM-dd") });
     }
@@ -57,23 +57,8 @@ public class AppointmentsController(AppDbContext db, AppointmentService appointm
     [HttpPost]
     public async Task<IActionResult> WalkIn(int branchId, int? customerId, string? name, string? mobile, int? employeeId, List<int> serviceIds, string? notes)
     {
-        var id = customerId;
-        if (id is null)
-        {
-            mobile = (mobile ?? "").Trim();
-            if (string.IsNullOrWhiteSpace(name) || !System.Text.RegularExpressions.Regex.IsMatch(mobile, @"^\+?[0-9]{10,14}$"))
-                throw new BusinessException("Choose a customer, or enter a name and a mobile number of 10 to 14 digits.");
-            id = (await db.Customers.FirstOrDefaultAsync(c => c.Mobile == mobile))?.Id;
-            if (id is null)
-            {
-                await subscriptions.EnsureWithinLimitAsync(tenant.TenantId!.Value, s => s.MaxCustomers, await db.Customers.CountAsync(), "customers");
-                var customer = new Customer { FullName = name.Trim(), Mobile = mobile };
-                db.Customers.Add(customer);
-                await db.SaveChangesAsync();
-                id = customer.Id;
-            }
-        }
-        await appointments.WalkInAsync(branchId, id.Value, employeeId, serviceIds, notes);
+        var id = await customers.ResolveAsync(customerId, name, mobile);
+        await appointments.WalkInAsync(branchId, id, employeeId, serviceIds, notes);
         TempData["Success"] = "Added to the waiting queue.";
         return RedirectToAction(nameof(Index));
     }
@@ -349,8 +334,11 @@ public class BillForm
     public decimal DiscountPercent { get; set; }
     public bool InterState { get; set; }
     public int? HeldId { get; set; }
+    /// <summary>A customer typed at the counter; both are optional.</summary>
+    public string? NewName { get; set; }
+    public string? NewMobile { get; set; }
 
-    public BillRequest ToRequest() => new(RequestId, BranchId, CustomerId, AppointmentId, Items, InvoiceDiscount, Payments, CouponCode, RedeemPoints, UseMembership, DiscountPercent, InterState);
+    public BillRequest ToRequest() => new(RequestId, BranchId, CustomerId, AppointmentId, Items, InvoiceDiscount, Payments, CouponCode, RedeemPoints, UseMembership, DiscountPercent, InterState, NewName, NewMobile);
 }
 
 public record PosScreen(Guid RequestId, int BranchId, IReadOnlyList<Branch> Branches, IReadOnlyList<Customer> Customers,
@@ -386,11 +374,21 @@ public partial class BillingController(AppDbContext db, BillingService billing, 
             await db.MembershipPlans.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Name).ToListAsync()));
     }
 
+    private bool CanDiscount => User.IsInRole(Roles.Owner) || User.HasClaim(Permissions.ClaimType, Permissions.Discount);
+
+    /// <summary>Manual discounts need their own permission; coupons, points and memberships are rules the salon set up and stay open to billing staff.</summary>
+    private void GuardDiscount(BillForm form)
+    {
+        if (!CanDiscount && (form.InvoiceDiscount > 0 || form.DiscountPercent > 0 || form.Items.Any(i => i.Discount > 0)))
+            throw new BusinessException("You do not have permission to give a discount. Ask the owner.");
+    }
+
     [HttpPost]
     public async Task<IActionResult> Preview(BillForm form)
     {
         try
         {
+            GuardDiscount(form);
             var r = await billing.PreviewAsync(form.ToRequest());
             var advance = form.AppointmentId is int a ? await db.Appointments.Where(x => x.Id == a).Select(x => x.AdvancePaid).SingleOrDefaultAsync() : 0;
             return Json(new { r.SubTotal, r.Discount, r.Taxable, r.Cgst, r.Sgst, r.Total, igst = form.InterState ? r.Cgst + r.Sgst : 0, form.InterState, advance = Math.Min(advance, r.Total) });
@@ -401,6 +399,7 @@ public partial class BillingController(AppDbContext db, BillingService billing, 
     [HttpPost]
     public async Task<IActionResult> Create(BillForm form)
     {
+        GuardDiscount(form);
         var invoice = await billing.CreateAsync(form.ToRequest());
         if (form.HeldId is int heldId) await db.HeldBills.Where(h => h.Id == heldId).ExecuteDeleteAsync();
         TempData["Success"] = $"{invoice.Number} saved.";
@@ -438,7 +437,7 @@ public partial class BillingController(AppDbContext db, BillingService billing, 
         return RedirectToAction(nameof(Invoice), new { id });
     }
 
-    [HttpPost, Authorize(Roles = Roles.Owner)]
+    [HttpPost, Authorize(Policy = Policies.Refund)]
     public async Task<IActionResult> Refund(int id, PaymentMode mode)
     {
         await billing.RefundAsync(id, mode);

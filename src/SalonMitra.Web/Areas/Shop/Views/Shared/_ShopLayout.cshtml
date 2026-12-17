@@ -22,6 +22,8 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@500;600;700&display=swap" />
     <style>:root{--brand:@theme.PrimaryColor;--side:@theme.SidebarColor;--bg:@theme.BackgroundColor;--ink:@theme.TextColor;--button:@theme.ButtonColor;--button-text:@theme.ButtonTextColor;--radius:@(theme.BorderRadius)px;--font:'@theme.FontFamily';}</style>
     <link rel="stylesheet" href="~/css/shop.css" asp-append-version="true" />
+    <link rel="manifest" href="@b/manifest.webmanifest" />
+    <meta name="theme-color" content="#5b3fa6" />
     <link rel="icon" href="@(theme.FaviconFileId is int icon ? $"/files/{icon}" : "/icons/icon.svg")" />
     <meta name="theme-color" content="@theme.SidebarColor" />
 </head>
@@ -33,6 +35,7 @@
             <nav class="s-nav" aria-label="Main">
                 <a class="@(Home() ? "on" : "")" href="@b">Home</a>
                 <a class="@Active("/styles")" href="@b/styles">Hairstyles</a>
+                <a class="@Active("/stylists")" href="@b/stylists">Stylists</a>
                 <a class="@Active("/services")" href="@b/services">Services</a>
                 <a class="@Active("/products")" href="@b/products">Shop</a>
                 <a href="/book/@salon.Slug">Book a visit</a>
@@ -61,7 +64,7 @@
             <div><strong class="s-foot-brand">@salon.Name</strong><p>Style. Manage. Grow. Book a visit or take the products home.</p>
                 @if (salon.Phone is not null) { <p><a href="tel:@salon.Phone">@salon.Phone</a></p> }@if (salon.Email is not null) { <p><a href="mailto:@salon.Email">@salon.Email</a></p> }</div>
             <div><h3>Visit</h3>@foreach (var br in branches) { <p><strong>@br.Name</strong><br />@(br.Address ?? "")<br /><small>@br.OpensAt.ToString("hh:mm tt") to @br.ClosesAt.ToString("hh:mm tt")</small></p> }</div>
-            <div><h3>Explore</h3><p><a href="@b/styles">Hairstyles</a></p><p><a href="@b/services">Services</a></p><p><a href="@b/products">Shop</a></p><p><a href="/book/@salon.Slug">Book online</a></p><p><a href="/book/@salon.Slug/terms">Terms and cancellation</a></p><p><a href="/book/@salon.Slug/privacy">Privacy</a></p></div>
+            <div><h3>Explore</h3><p><a href="@b/styles">Hairstyles</a></p><p><a href="@b/services">Services</a></p><p><a href="@b/stylists">Stylists</a></p><p><a href="@b/favourites">Favourites</a></p><p><a href="@b/products">Shop</a></p><p><a href="/book/@salon.Slug">Book online</a></p><p><a href="/book/@salon.Slug/terms">Terms and cancellation</a></p><p><a href="/book/@salon.Slug/privacy">Privacy</a></p></div>
         </div>
         <div class="s-wrap s-foot-base"><span>© @DateTime.Now.Year @salon.Name</span><span class="s-lang"><partial name="_Language" /></span></div>
     </footer>

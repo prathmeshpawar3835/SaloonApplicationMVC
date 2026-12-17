@@ -1,0 +1,14 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@model PayrollScreen
+@{ ViewData["Title"] = "Payroll"; }
+<form method="get" class="d-flex gap-2 mb-3"><input type="number" name="month" min="1" max="12" value="@Model.Month" class="form-control" style="max-width:90px" aria-label="Month" /><input type="number" name="year" value="@Model.Year" class="form-control" style="max-width:110px" aria-label="Year" /><button class="btn btn-outline-secondary">Show</button></form>
+<div class="panel table-responsive">
+    <p class="small text-muted">You can read salaries. Only the owner can create, change, approve or pay them.</p>
+    @if (Model.Payslips.Count == 0) { <div class="empty">No payslips for this month.</div> }
+    else
+    {
+        <table class="table"><tr><th>Staff</th><th>Commission</th><th>Net</th><th>Status</th></tr>
+            @foreach (var p in Model.Payslips) { <tr><td>@p.Employee?.FullName</td><td>@(Prefs.Symbol)@p.Commission.ToString("N2")</td><td>@(Prefs.Symbol)@p.Net.ToString("N2")</td><td><span class="pill">@p.Status</span></td></tr> }
+        </table>
+    }
+</div>

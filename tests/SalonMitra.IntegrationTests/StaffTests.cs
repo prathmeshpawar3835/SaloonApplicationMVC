@@ -103,4 +103,148 @@ public class StaffTests(AppFixture app)
         foreach (var url in new[] { "/Owner/Reports", "/Owner/Payroll", "/Owner/Staff", "/Owner/Accounts", "/Owner/Attendance", "/Owner/Settings" })
             Assert.Contains("Denied", (await staff.GetAsync(url)).Headers.Location!.ToString());
     }
+
+    private async Task<string> StaffWithAsync(HttpClient owner, int branchId, params string[] permissions)
+    {
+        var email = $"perm-{Guid.NewGuid():N}@salon.test";
+        var token = await AppFixture.TokenAsync(owner, "/Owner/Staff");
+        var fields = new List<(string, string)> { ("__RequestVerificationToken", token), ("FullName", "Perm Person"), ("Email", email), ("Password", app.Password), ("Designation", "Desk"), ("BranchId", branchId.ToString()) };
+        fields.AddRange(permissions.Select(p => ("Permissions", p)));
+        Assert.Equal(HttpStatusCode.Redirect, (await owner.PostAsync("/Owner/Staff/Create", AppFixture.Form(fields.ToArray()))).StatusCode);
+        return email;
+    }
+
+    [Fact]
+    public async Task A_manual_discount_needs_its_own_permission_and_a_refund_is_denied_without_one()
+    {
+        var (_, branchId, ownerEmail) = await NewSalonAsync();
+        var owner = await app.SignInAsync(ownerEmail, "Owner");
+        var plain = await app.SignInAsync(await StaffWithAsync(owner, branchId, "billing"), "Employee");
+        var allowed = await app.SignInAsync(await StaffWithAsync(owner, branchId, "billing", "discount", "refund"), "Employee");
+        const string phrase = "permission to give a discount";
+        async Task<string> PreviewAsync(HttpClient who, string discount)
+        {
+            var token = await AppFixture.TokenAsync(who, "/Billing");
+            return await (await who.PostAsync("/Billing/Preview", AppFixture.Form(("__RequestVerificationToken", token), ("BranchId", branchId.ToString()), ("InvoiceDiscount", discount)))).Content.ReadAsStringAsync();
+        }
+        Assert.Contains(phrase, await PreviewAsync(plain, "50"));
+        Assert.DoesNotContain(phrase, await PreviewAsync(plain, "0"));
+        Assert.DoesNotContain(phrase, await PreviewAsync(allowed, "50"));
+        Assert.DoesNotContain(phrase, await PreviewAsync(owner, "50"));
+
+        async Task<string> RefundAsync(HttpClient who)
+        {
+            var token = await AppFixture.TokenAsync(who, "/Billing");
+            return (await who.PostAsync("/Billing/Refund", AppFixture.Form(("__RequestVerificationToken", token), ("id", "999999"), ("mode", "Cash")))).Headers.Location?.ToString() ?? "";
+        }
+        Assert.Contains("Denied", await RefundAsync(plain));
+        Assert.DoesNotContain("Denied", await RefundAsync(allowed));
+    }
+
+    private async Task<(int Employee, string UserId)> EmployeeOfAsync(int tenant, string email)
+    {
+        await using var db = app.Db(new FakeTenant(tenant));
+        var user = await db.Users.SingleAsync(u => u.Email == email);
+        return ((await db.Employees.SingleAsync(e => e.UserId == user.Id)).Id, user.Id);
+    }
+
+    private async Task<string[]> ClaimsOfAsync(int tenant, string userId)
+    {
+        await using var db = app.Db(new FakeTenant(tenant));
+        return await db.UserClaims.Where(c => c.UserId == userId && c.ClaimType == "perm").Select(c => c.ClaimValue!).OrderBy(x => x).ToArrayAsync();
+    }
+
+    [Fact]
+    public async Task The_permission_screen_changes_what_staff_can_open_and_cannot_be_used_across_salons_or_by_staff()
+    {
+        var (tenantA, branchA, ownerA) = await NewSalonAsync();
+        var (tenantB, _, ownerB) = await NewSalonAsync();
+        var owner = await app.SignInAsync(ownerA, "Owner");
+        var staffEmail = await StaffWithAsync(owner, branchA, "appointments");
+        var (employee, userId) = await EmployeeOfAsync(tenantA, staffEmail);
+        async Task<HttpResponseMessage> SaveAsync(HttpClient who, int id, params string[] permissions)
+        {
+            var token = await AppFixture.TokenAsync(who, "/Owner/Permissions");
+            return await who.PostAsync("/Owner/Permissions/Save", AppFixture.Form(new[] { ("__RequestVerificationToken", token), ("id", id.ToString()) }.Concat(permissions.Select(p => ("permissions", p))).ToArray()));
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/Owner/Permissions?id={employee}")).StatusCode);
+
+        // Before: no stock screens. After granting inventory: open. After clearing everything: closed again.
+        var staff = await app.SignInAsync(staffEmail, "Employee");
+        Assert.Contains("Denied", (await staff.GetAsync("/Owner/Products")).Headers.Location!.ToString());
+        Assert.Equal(HttpStatusCode.Redirect, (await SaveAsync(owner, employee, "appointments", "inventory")).StatusCode);
+        staff = await app.SignInAsync(staffEmail, "Employee");
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/Owner/Products")).StatusCode);
+        // The saved change signed the old session out.
+        await SaveAsync(owner, employee);
+        Assert.NotEqual(HttpStatusCode.OK, (await staff.GetAsync("/Owner/Products")).StatusCode);
+        Assert.Empty(await ClaimsOfAsync(tenantA, userId));
+
+        // An action carries its module with it.
+        await SaveAsync(owner, employee, "refund", "not-a-permission");
+        Assert.Equal(new[] { "billing", "refund" }, await ClaimsOfAsync(tenantA, userId));
+
+        // Staff cannot open or post to the screen.
+        staff = await app.SignInAsync(staffEmail, "Employee");
+        Assert.Contains("Denied", (await staff.GetAsync("/Owner/Permissions")).Headers.Location!.ToString());
+
+        // Another salon's owner cannot change this person.
+        var other = await app.SignInAsync(ownerB, "Owner");
+        await SaveAsync(other, employee, "appointments", "reports", "accounts");
+        Assert.Equal(new[] { "billing", "refund" }, await ClaimsOfAsync(tenantA, userId));
+        Assert.DoesNotContain(staffEmail, await (await other.GetAsync("/Owner/Permissions")).Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Staff_with_several_branches_can_switch_only_between_the_ones_the_owner_ticked()
+    {
+        var (tenantA, branchA, ownerA) = await NewSalonAsync();
+        var (tenantB, _, ownerB) = await NewSalonAsync();
+        int second, third;
+        await using (var db = app.Db(new FakeTenant(tenantA)))
+        {
+            var b2 = db.Branches.Add(new Branch { Name = "Second", Address = "2 Road", OpensAt = new TimeOnly(9, 0), ClosesAt = new TimeOnly(20, 0) }).Entity;
+            var b3 = db.Branches.Add(new Branch { Name = "Third", Address = "3 Road", OpensAt = new TimeOnly(9, 0), ClosesAt = new TimeOnly(20, 0) }).Entity;
+            await db.SaveChangesAsync();
+            (second, third) = (b2.Id, b3.Id);
+        }
+        var owner = await app.SignInAsync(ownerA, "Owner");
+        var staffEmail = await StaffWithAsync(owner, branchA, "appointments");
+        var (employee, userId) = await EmployeeOfAsync(tenantA, staffEmail);
+        async Task<HttpResponseMessage> SaveBranchesAsync(HttpClient who, params int[] branches)
+        {
+            var token = await AppFixture.TokenAsync(who, "/Owner/Permissions");
+            return await who.PostAsync("/Owner/Permissions/Save", AppFixture.Form(new[] { ("__RequestVerificationToken", token), ("id", employee.ToString()), ("permissions", "appointments") }.Concat(branches.Select(b => ("branches", b.ToString()))).ToArray()));
+        }
+        async Task<int?> BranchOfAsync() { await using var db = app.Db(new FakeTenant(null)); return (await db.Users.SingleAsync(u => u.Id == userId)).BranchId; }
+
+        // One ticked branch is not enough to switch.
+        await SaveBranchesAsync(owner, branchA);
+        await using (var db = app.Db(new FakeTenant(tenantA))) Assert.Empty(await db.StaffBranches.Where(x => x.UserId == userId).ToListAsync());
+
+        Assert.Equal(HttpStatusCode.Redirect, (await SaveBranchesAsync(owner, branchA, second)).StatusCode);
+        var staff = await app.SignInAsync(staffEmail, "Employee");
+        var page = await (await staff.GetAsync("/Appointments")).Content.ReadAsStringAsync();
+        Assert.Contains("branch-switch", page);
+        Assert.Contains("Second", page);
+        Assert.DoesNotContain("Third", page);
+
+        async Task<HttpResponseMessage> SwitchAsync(int branch)
+        {
+            var token = await AppFixture.TokenAsync(staff, "/Appointments");
+            return await staff.PostAsync("/Account/SwitchBranch", AppFixture.Form(("__RequestVerificationToken", token), ("branchId", branch.ToString()), ("returnUrl", "/Appointments")));
+        }
+        await SwitchAsync(third); // not ticked: refused
+        Assert.Equal(branchA, await BranchOfAsync());
+        await SwitchAsync(second);
+        Assert.Equal(second, await BranchOfAsync());
+        var after = await (await staff.GetAsync("/Appointments")).Content.ReadAsStringAsync();
+        Assert.Matches("value=\"" + second + "\" selected", after);
+
+        // Another salon's owner cannot give this person branches.
+        var other = await app.SignInAsync(ownerB, "Owner");
+        await SaveBranchesAsync(other, branchA, third);
+        await using (var db = app.Db(new FakeTenant(tenantA))) Assert.Equal(new[] { branchA, second }.Order(), (await db.StaffBranches.Where(x => x.UserId == userId).Select(x => x.BranchId).ToListAsync()).Order());
+    }
 }

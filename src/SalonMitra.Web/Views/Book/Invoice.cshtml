@@ -2,7 +2,7 @@
 @inject SalonClock Clock
 @model Invoice
 @{ var salon = (Tenant)ViewBag.Salon; ViewData["Title"] = Model.Number; }
-<div class="panel">
+<div class="pt-card pt-invoice">
     <h2>@salon.Name</h2>
     <div class="small">@salon.Address @(salon.GstNumber is null ? "" : $"· GSTIN {salon.GstNumber}")</div>
     <div class="small mb-2">@Model.Number · @Clock.ToLocal(Model.CreatedDate).ToString(Prefs.DateTime) @(Model.Status == InvoiceStatus.Refunded ? "· REFUNDED" : "")</div>
@@ -11,4 +11,4 @@
     </table>
     <div class="text-end">CGST @(Prefs.Symbol)@Model.Cgst.ToString("N2") · SGST @(Prefs.Symbol)@Model.Sgst.ToString("N2")<br /><strong>Total @(Prefs.Symbol)@Model.Total.ToString("N2")</strong><br />Paid @(Prefs.Symbol)@Model.Paid.ToString("N2")</div>
 </div>
-<button type="button" class="btn btn-outline-secondary no-print" data-print>Print</button>
+<button type="button" class="pt-btn soft no-print" data-print>Print</button>

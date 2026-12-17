@@ -3,10 +3,11 @@
 @{ ViewData["Title"] = "Set up your salon"; }
 <div class="panel" style="max-width:640px">
     <h2>@Model.Count(s => s.Done) of @Model.Count done</h2>
+    <div class="progress mb-3" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@(Model.Count(s => s.Done) * 100 / Model.Count)"><div class="progress-bar" style="width:@(Model.Count(s => s.Done) * 100 / Model.Count)%"></div></div>
     <ul class="checklist">
         @foreach (var s in Model)
         {
-            <li><span class="tick @(s.Done ? "done" : "")">@(s.Done ? "✓" : "")</span><div class="me-auto"><strong>@s.Title</strong><div class="small text-muted">@s.Help</div></div><a class="btn btn-sm btn-outline-secondary" asp-controller="@s.Controller" asp-action="Index">Open</a></li>
+            <li><span class="tick @(s.Done ? "done" : "")">@(s.Done ? "✓" : "")</span><div class="me-auto"><strong>@s.Title</strong><div class="small text-muted">@s.Help</div></div><a class="btn btn-sm btn-outline-secondary" asp-area="@s.Area" asp-controller="@s.Controller" asp-action="Index">@(s.Done ? "Open" : "Do this")</a></li>
         }
     </ul>
 </div>

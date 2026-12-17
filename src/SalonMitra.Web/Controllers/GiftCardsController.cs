@@ -15,7 +15,7 @@ public record GiftCardsPage(IReadOnlyList<GiftCard> Cards, IReadOnlyList<Branch>
 
 /// <summary>Selling gift cards, checking a card's balance and looking after the money customers have paid in advance.</summary>
 [Authorize(Policy = Policies.Billing), RequireFeature(Features.Billing)]
-public class GiftCardsController(AppDbContext db, StoredValueService stored, ITenantContext tenant, SalonClock clock) : Controller
+public class GiftCardsController(AppDbContext db, StoredValueService stored, ITenantContext tenant, SalonClock clock, CustomerService customers) : Controller
 {
     public async Task<IActionResult> Index(string? code, string filter = "active")
     {
@@ -66,11 +66,12 @@ public class GiftCardsController(AppDbContext db, StoredValueService stored, ITe
     }
 
     [HttpPost]
-    public async Task<IActionResult> ToWallet(string code, int customerId)
+    public async Task<IActionResult> ToWallet(string code, int? customerId, string? newName, string? newMobile)
     {
-        await stored.MoveToWalletAsync(code, customerId);
+        var customer = await customers.ResolveAsync(customerId, newName, newMobile);
+        await stored.MoveToWalletAsync(code, customer);
         TempData["Success"] = "The rest of the card was added to the customer's wallet.";
-        return RedirectToAction("Ledger", "Customers", new { id = customerId });
+        return RedirectToAction("Ledger", "Customers", new { id = customer });
     }
 
     [HttpPost]

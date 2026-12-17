@@ -44,7 +44,8 @@ builder.Services.AddIdentity<AppUser, IdentityRole>(o =>
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<AppUser>, AppClaimsFactory>();
-builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+// Checked on every request so a removed permission or a disabled person stops working at once, not a minute later.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 builder.Services.ConfigureApplicationCookie(o =>
 {
     o.LoginPath = "/Account/Login";
@@ -73,6 +74,12 @@ builder.Services.AddScoped<ConsentService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<ImageService>();
 builder.Services.AddScoped<ShopService>();
+builder.Services.AddScoped<QueueService>();
+builder.Services.AddScoped<CrmService>();
+builder.Services.AddSingleton(sp => SalonMitra.Infrastructure.Services.Ai.AiOptions.From(sp.GetRequiredService<IConfiguration>()));
+builder.Services.AddHttpClient("ai");
+builder.Services.AddScoped<SalonMitra.Infrastructure.Services.Ai.IAiProvider, SalonMitra.Infrastructure.Services.Ai.OpenAiCompatibleProvider>();
+builder.Services.AddScoped<SalonMitra.Infrastructure.Services.Ai.AssistantService>();
 builder.Services.AddScoped<RebookService>();
 builder.Services.AddScoped<AccountingExportService>();
 builder.Services.AddScoped<InsightService>();
@@ -101,6 +108,8 @@ builder.Services.AddScoped<KhataService>();
 builder.Services.AddScoped<IKhataReader, TesseractKhataReader>();
 builder.Services.AddScoped<FileService>();
 builder.Services.AddMemoryCache();
+// Compress data responses. HTML is left out on purpose: pages carry per-request tokens, and compressing secrets over HTTPS invites BREACH-style attacks.
+builder.Services.AddResponseCompression(o => { o.EnableForHttps = true; o.MimeTypes = ["application/json", "text/css", "application/javascript", "text/javascript", "image/svg+xml"]; });
 builder.Services.AddHttpClient("messaging", c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddSingleton<IMessageSender, MessageSender>();
 builder.Services.AddScoped<MessageQueue>();
@@ -168,6 +177,7 @@ app.UseRequestLocalization(new RequestLocalizationOptions
     RequestCultureProviders = []
 });
 app.UseSerilogRequestLogging();
+app.UseResponseCompression();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

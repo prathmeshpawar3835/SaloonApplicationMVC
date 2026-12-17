@@ -1,0 +1,68 @@
+@using SalonMitra.Web.Areas.Owner.Controllers
+@using SalonMitra.Infrastructure.Identity
+@using System.Text.Json
+@model PermissionScreen
+@{
+    ViewData["Title"] = "Permissions";
+    var sel = Model.Selected;
+    var all = PermissionCatalog.Items;
+}
+<p class="text-muted">Choose what each staff member may open and do. Owners always have everything. A change signs the person out so the new menu appears when they sign in again.</p>
+@if (Model.People.Count == 0)
+{
+    <div class="empty">No staff members yet. Add staff first, then set their permissions here. <a asp-controller="Staff" asp-action="Index">Go to Staff</a></div>
+}
+else
+{
+<div class="perm-layout">
+    <nav class="perm-people" aria-label="Staff">
+        @foreach (var p in Model.People)
+        {
+            <a class="perm-person @(sel?.EmployeeId == p.EmployeeId ? "on" : "")" asp-action="Index" asp-route-id="@p.EmployeeId"><b>@p.Name</b><span>@p.Designation@(p.Active ? "" : " · inactive")</span><small>@p.Granted.Count of @all.Length permissions</small></a>
+        }
+    </nav>
+    <section class="panel perm-main" data-perm-form>
+        <h2>@sel!.Name <span class="text-muted small">@sel.Designation</span></h2>
+        <form asp-action="Save" method="post" id="permForm">
+            <input type="hidden" name="id" value="@sel.EmployeeId" />
+            <div class="perm-tools">
+                <input type="search" class="form-control" placeholder="Search permissions" aria-label="Search permissions" data-perm-search />
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-perm-all>Select all</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-perm-none>Clear all</button>
+                <select class="form-select form-select-sm" aria-label="Start from a role" data-perm-role><option value="">Reset to a role…</option>@foreach (var r in Model.Roles) { <option value="@r.Name" data-perms="@string.Join(',', r.Permissions)">@r.Name</option> }</select>
+                <select class="form-select form-select-sm" aria-label="Copy from another person" data-perm-copy><option value="">Copy from a person…</option>@foreach (var p in Model.People.Where(p => p.EmployeeId != sel.EmployeeId)) { <option value="@p.Name" data-perms="@string.Join(',', p.Granted)">@p.Name</option> }</select>
+            </div>
+            <ul class="perm-tree" role="tree">
+            @foreach (var item in all.Where(i => i.Parent is null))
+            {
+                <li class="perm-module" data-perm-row>
+                    <label class="perm-line"><input type="checkbox" name="permissions" value="@item.Code" data-menus="@string.Join('|', item.Menus)" checked="@sel.Granted.Contains(item.Code)" /> <b>@item.Label</b></label>
+                    <span class="perm-desc">@item.Description</span>
+                    @foreach (var child in all.Where(c => c.Parent == item.Code))
+                    {
+                        <div class="perm-child" data-perm-row><label class="perm-line"><input type="checkbox" name="permissions" value="@child.Code" data-parent="@item.Code" checked="@sel.Granted.Contains(child.Code)" /> @child.Label</label> <span class="perm-desc">@child.Description</span></div>
+                    }
+                </li>
+            }
+            </ul>
+            @if (Model.Branches.Count > 1)
+            {
+                <div class="perm-menus"><b>Branches this person can switch between</b> <span class="small text-muted">(tick two or more; leave empty for no switching)</span><div class="d-flex flex-wrap gap-3 mt-1">@foreach (var b in Model.Branches) { <label><input type="checkbox" name="branches" value="@b.Id" checked="@sel.Branches.Contains(b.Id)" /> @b.Name</label> }</div></div>
+            }
+            <div class="perm-menus"><b>Menus this person will see:</b> <span data-perm-menus></span></div>
+            <p class="small text-muted mb-2" data-perm-empty hidden>Nothing matches your search.</p>
+            <button class="btn btn-primary">Save permissions</button>
+            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-id="@sel.EmployeeId">Discard changes</a>
+        </form>
+        <h3 class="h6 mt-4">Change history</h3>
+        @if (Model.History.Count == 0) { <div class="empty">No changes recorded yet.</div> }
+        else
+        {
+            <div class="table-responsive"><table class="table table-sm"><thead><tr><th>When</th><th>By</th><th>Change</th></tr></thead><tbody>
+            @foreach (var h in Model.History) { <tr><td>@h.CreatedDate.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td><td>@h.UserName</td><td class="small">@h.Details</td></tr> }
+            </tbody></table></div>
+        }
+    </section>
+</div>
+}
+@section Scripts { <script src="~/js/permissions.js" asp-append-version="true"></script> }

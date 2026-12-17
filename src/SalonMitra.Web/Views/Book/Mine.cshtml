@@ -4,46 +4,47 @@
 @inject SalonMitra.Infrastructure.Integrations.Razorpay Gateway
 @model MineScreen
 @{ var salon = (Tenant)ViewBag.Salon; var me = (Customer)ViewBag.Me; ViewData["Title"] = "My bookings"; }
-<h1 class="h3">Hello, @me.FullName</h1>
-@if (me.PortalVerified) { <p><span class="pill">@me.LoyaltyPoints loyalty points</span> @if (me.ReferralCode is not null) { <span class="pill">Your referral code: @me.ReferralCode</span> }</p> }
-<div class="panel"><h2>Upcoming</h2>
-    @if (Model.Upcoming.Count == 0) { <div class="empty">Nothing booked.</div> }
+<section class="pt-hero"><h1>Hello, @me.FullName</h1><p>Your appointments, memberships and bills in one place.</p><div class="pt-chips"><a class="pt-chip" asp-controller="Book" asp-action="Index" asp-route-slug="@salon.Slug"><svg class="icon"><use href="/icons/ui.svg#plus"></use></svg>Book another visit</a></div></section>
+@if (me.PortalVerified) { <p><span class="pt-pill">@me.LoyaltyPoints loyalty points</span> @if (me.ReferralCode is not null) { <span class="pt-pill">Your referral code: @me.ReferralCode</span> }</p> }
+<div class="pt-card"><h2>Upcoming</h2>
+    @if (Model.Upcoming.Count == 0) { <div class="pt-empty">Nothing booked.</div> }
     @foreach (var a in Model.Upcoming)
     {
-        <div class="border-bottom py-2"><strong>@Clock.ToLocal(a.StartUtc).ToString("ddd dd MMM, hh:mm tt")</strong>
+        <div class="pt-booking"><strong>@Clock.ToLocal(a.StartUtc).ToString("ddd dd MMM, hh:mm tt")</strong>
             <div class="small text-muted">@string.Join(", ", a.Items.Select(i => i.Service?.Name)) with @a.Employee?.FullName · @a.Branch?.Name</div>
-            @if (a.AdvancePaid > 0) { <div class="pill">Advance paid @(Prefs.Symbol)@a.AdvancePaid.ToString("N2")</div> }
+            @if (a.AdvancePaid > 0) { <div class="pt-pill">Advance paid @(Prefs.Symbol)@a.AdvancePaid.ToString("N2")</div> }
             else if (salon.BookingAdvance > 0 && Gateway.IsConfigured)
             {
-                <form asp-controller="Book" asp-action="Advance" asp-route-slug="@salon.Slug" method="post" class="my-1"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-primary">Pay @(Prefs.Symbol)@salon.BookingAdvance.ToString("N0") advance</button></form>
+                <form asp-controller="Book" asp-action="Advance" asp-route-slug="@salon.Slug" method="post" class="my-1"><input type="hidden" name="id" value="@a.Id" /><button class="pt-btn small">Pay @(Prefs.Symbol)@salon.BookingAdvance.ToString("N0") advance</button></form>
             }
-            <form asp-controller="Book" asp-action="Reschedule" asp-route-slug="@salon.Slug" method="post" class="d-flex gap-2 my-1"><input type="hidden" name="id" value="@a.Id" /><input type="datetime-local" name="start" class="form-control form-control-sm" required /><button class="btn btn-sm btn-outline-secondary">Move</button></form>
-            <form asp-controller="Book" asp-action="Cancel" asp-route-slug="@salon.Slug" method="post" data-confirm="Cancel this appointment?"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-outline-danger">Cancel</button></form>
+            <form asp-controller="Book" asp-action="Reschedule" asp-route-slug="@salon.Slug" method="post" class="d-flex gap-2 my-1"><input type="hidden" name="id" value="@a.Id" /><input type="datetime-local" name="start" class="pt-input" required /><button class="pt-btn small soft">Move</button></form>
+            <form asp-controller="Book" asp-action="Cancel" asp-route-slug="@salon.Slug" method="post" data-confirm="Cancel this appointment?"><input type="hidden" name="id" value="@a.Id" /><button class="pt-btn small danger">Cancel</button></form>
         </div>
     }
 </div>
 @if (Model.Memberships.Count > 0)
 {
-    <div class="panel"><h2>Memberships</h2>@foreach (var m in Model.Memberships) { <div>@m.Plan?.Name · until @m.EndsOn.ToString(Prefs.Date)@(m.SessionsLeft is int left ? $" · {left} sessions left" : "") <span class="pill">@m.Status</span></div> }</div>
+    <div class="pt-card"><h2>Memberships</h2>@foreach (var m in Model.Memberships) { <div>@m.Plan?.Name · until @m.EndsOn.ToString(Prefs.Date)@(m.SessionsLeft is int left ? $" · {left} sessions left" : "") <span class="pt-pill">@m.Status</span></div> }</div>
 }
 @if (Model.Invoices.Count > 0)
 {
-    <div class="panel"><h2>Bills</h2>@foreach (var i in Model.Invoices) { <div class="d-flex justify-content-between border-bottom py-1"><a asp-controller="Book" asp-action="Invoice" asp-route-slug="@salon.Slug" asp-route-id="@i.Id">@i.Number · @Clock.ToLocal(i.CreatedDate).ToString(Prefs.Date)</a><span>@(Prefs.Symbol)@i.Total.ToString("N2")</span></div> }</div>
+    <div class="pt-card"><h2>Bills</h2>@foreach (var i in Model.Invoices) { <div class="d-flex justify-content-between border-bottom py-1"><a asp-controller="Book" asp-action="Invoice" asp-route-slug="@salon.Slug" asp-route-id="@i.Id">@i.Number · @Clock.ToLocal(i.CreatedDate).ToString(Prefs.Date)</a><span>@(Prefs.Symbol)@i.Total.ToString("N2")</span></div> }</div>
 }
 @if (Model.Past.Count > 0)
 {
-    <div class="panel"><h2>History</h2>
+    <div class="pt-card"><h2>History</h2>
         @{ var rated = (List<int>)ViewBag.Rated; }
         @foreach (var a in Model.Past)
         {
-            <div class="small border-bottom py-1">@Clock.ToLocal(a.StartUtc).ToString(Prefs.Date) · @string.Join(", ", a.Items.Select(i => i.Service?.Name)) <span class="pill">@a.Status</span>
+            <div class="small border-bottom py-1">@Clock.ToLocal(a.StartUtc).ToString(Prefs.Date) · @string.Join(", ", a.Items.Select(i => i.Service?.Name)) <span class="pt-pill">@a.Status</span>
+                @if (a.Status == AppointmentStatus.Completed) { <a class="pt-btn small soft" asp-controller="Book" asp-action="Again" asp-route-slug="@salon.Slug" asp-route-id="@a.Id">Book again</a> }
                 @if (a.Status == AppointmentStatus.Completed && !rated.Contains(a.Id))
                 {
                     <form asp-controller="Book" asp-action="Rate" asp-route-slug="@salon.Slug" method="post" class="d-flex flex-wrap gap-2 my-1">
                         <input type="hidden" name="id" value="@a.Id" />
-                        <select name="rating" class="form-select form-select-sm w-auto" aria-label="Stars">@for (var n = 5; n >= 1; n--) { <option value="@n">@n ★</option> }</select>
-                        <input name="comment" class="form-control form-control-sm" style="max-width:220px" placeholder="Comment (optional)" maxlength="500" />
-                        <button class="btn btn-sm btn-outline-secondary">Rate</button>
+                        <select name="rating" class="pt-input" style="width:auto" aria-label="Stars">@for (var n = 5; n >= 1; n--) { <option value="@n">@n ★</option> }</select>
+                        <input name="comment" class="pt-input" style="max-width:220px" placeholder="Comment (optional)" maxlength="500" />
+                        <button class="pt-btn small soft">Rate</button>
                     </form>
                 }
             </div>

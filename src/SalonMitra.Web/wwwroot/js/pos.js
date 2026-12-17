@@ -84,6 +84,29 @@ document.getElementById('barcode').addEventListener('keydown', e => {
     if (tile) addItem(tile);
     e.target.value = '';
 });
+// Paid in full by one tap.
+pos.addEventListener('click', e => {
+    const quick = e.target.closest('[data-quick]');
+    if (!quick) return;
+    pos.querySelectorAll('[data-pay]').forEach(p => p.value = 0);
+    const row = [...pos.querySelectorAll('input[type="hidden"][name$=".Mode"]')].find(h => h.value === quick.dataset.quick)?.closest('.row');
+    if (row) row.querySelector('[data-pay]').value = total.toFixed(2);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); pos.requestSubmit(document.getElementById('saveBill')); } });
+
+// Item search: filter the tiles; Enter adds the first one left.
+const itemQ = document.getElementById('itemQ');
+itemQ.addEventListener('input', () => {
+    const q = itemQ.value.trim().toLowerCase();
+    pos.querySelectorAll('[data-add]').forEach(t => t.hidden = q !== '' && !t.dataset.name.toLowerCase().includes(q));
+});
+itemQ.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const first = [...pos.querySelectorAll('[data-add]')].find(t => !t.hidden);
+    if (first) { addItem(first); itemQ.value = ''; itemQ.dispatchEvent(new Event('input')); }
+});
+
 pos.addEventListener('submit', e => {
     if (!lines.querySelector('[data-line]')) { e.preventDefault(); errorBox.textContent = 'Add at least one item.'; }
 });
@@ -92,6 +115,7 @@ const resume = pos.dataset.resume ? JSON.parse(pos.dataset.resume) : null;
 if (resume) {
     const kinds = ['Service', 'Product', 'Membership'];
     for (const name of ['CustomerId', 'InvoiceDiscount', 'DiscountPercent', 'CouponCode']) if (resume[name]) pos.elements[name].value = resume[name];
+    for (const name of ['NewName', 'NewMobile']) if (resume[name]) pos.elements[name].value = resume[name];
     if (resume.RedeemPoints) pos.elements.RedeemPoints.value = resume.RedeemPoints;
     pos.querySelector('[type="checkbox"][name="InterState"]').checked = resume.InterState;
     for (const item of resume.Items) {
@@ -109,3 +133,4 @@ if (resume) {
     const tile = pos.querySelector(`[data-kind="${p.dataset.prefillKind || 'Service'}"][data-id="${p.dataset.prefill}"]`);
     if (tile) addItem(tile);
 });
+document.querySelector('[data-customer-picker]')?.customerPicker?.refresh();

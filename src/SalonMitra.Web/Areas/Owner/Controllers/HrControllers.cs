@@ -68,12 +68,14 @@ public class LeaveController(AppDbContext db, HrService hr, SalonClock clock) : 
 public record PayrollScreen(int Year, int Month, IReadOnlyList<Payslip> Payslips, IReadOnlyList<Domain.Entities.Employee> Staff, IReadOnlyList<SalaryAdvance> Advances);
 
 [SalonMitra.Web.Infrastructure.RequireFeature(SalonMitra.Application.BusinessLogic.Features.Payroll)]
-public class PayrollController(AppDbContext db, HrService hr, SalonClock clock) : OwnerController
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = "perm:salary")]
+public class PayrollController(AppDbContext db, HrService hr, SalonClock clock) : SalonController
 {
+    /// <summary>Owners get the full screen; staff with only the salary permission get a read-only table.</summary>
     public async Task<IActionResult> Index(int? year, int? month)
     {
         var (y, m) = (year ?? clock.Today.Year, month ?? clock.Today.Month);
-        return View(new PayrollScreen(y, m,
+        return View(User.IsInRole(SalonMitra.Infrastructure.Identity.Roles.Owner) ? "Index" : "ReadOnly", new PayrollScreen(y, m,
             await db.Payslips.AsNoTracking().Include(p => p.Employee).Where(p => p.Year == y && p.Month == m).OrderBy(p => p.Employee!.FullName).ToListAsync(),
             await db.Employees.AsNoTracking().Where(e => e.IsActive).OrderBy(e => e.FullName).ToListAsync(),
             await db.Advances.AsNoTracking().Include(a => a.Employee).Where(a => a.Recovered < a.Amount).ToListAsync()));
@@ -85,10 +87,10 @@ public class PayrollController(AppDbContext db, HrService hr, SalonClock clock) 
         return RedirectToAction(nameof(Index), new { year, month });
     }
 
-    [HttpPost] public async Task<IActionResult> Generate(int year, int month) => Back(year, month, $"{await hr.GenerateAsync(year, month)} payslips created.");
-    [HttpPost] public async Task<IActionResult> Adjust(int id, decimal bonus, decimal deduction, int year, int month) { await hr.AdjustAsync(id, bonus, deduction); return Back(year, month, "Payslip updated."); }
-    [HttpPost] public async Task<IActionResult> Delete(int id, int year, int month) { await hr.DeleteDraftAsync(id); return Back(year, month, "Draft removed."); }
-    [HttpPost] public async Task<IActionResult> Approve(int id, int year, int month) { await hr.ApproveAsync(id); return Back(year, month, "Payslip approved."); }
-    [HttpPost] public async Task<IActionResult> Pay(int id, PaymentMode mode, int year, int month) { await hr.PayAsync(id, mode); return Back(year, month, "Salary marked as paid."); }
-    [HttpPost] public async Task<IActionResult> Advance(int employeeId, decimal amount) { await hr.GiveAdvanceAsync(employeeId, amount); return Done("Advance recorded."); }
+    [HttpPost, Microsoft.AspNetCore.Authorization.Authorize(Roles = SalonMitra.Infrastructure.Identity.Roles.Owner)] public async Task<IActionResult> Generate(int year, int month) => Back(year, month, $"{await hr.GenerateAsync(year, month)} payslips created.");
+    [HttpPost, Microsoft.AspNetCore.Authorization.Authorize(Roles = SalonMitra.Infrastructure.Identity.Roles.Owner)] public async Task<IActionResult> Adjust(int id, decimal bonus, decimal deduction, int year, int month) { await hr.AdjustAsync(id, bonus, deduction); return Back(year, month, "Payslip updated."); }
+    [HttpPost, Microsoft.AspNetCore.Authorization.Authorize(Roles = SalonMitra.Infrastructure.Identity.Roles.Owner)] public async Task<IActionResult> Delete(int id, int year, int month) { await hr.DeleteDraftAsync(id); return Back(year, month, "Draft removed."); }
+    [HttpPost, Microsoft.AspNetCore.Authorization.Authorize(Roles = SalonMitra.Infrastructure.Identity.Roles.Owner)] public async Task<IActionResult> Approve(int id, int year, int month) { await hr.ApproveAsync(id); return Back(year, month, "Payslip approved."); }
+    [HttpPost, Microsoft.AspNetCore.Authorization.Authorize(Roles = SalonMitra.Infrastructure.Identity.Roles.Owner)] public async Task<IActionResult> Pay(int id, PaymentMode mode, int year, int month) { await hr.PayAsync(id, mode); return Back(year, month, "Salary marked as paid."); }
+    [HttpPost, Microsoft.AspNetCore.Authorization.Authorize(Roles = SalonMitra.Infrastructure.Identity.Roles.Owner)] public async Task<IActionResult> Advance(int employeeId, decimal amount) { await hr.GiveAdvanceAsync(employeeId, amount); return Done("Advance recorded."); }
 }

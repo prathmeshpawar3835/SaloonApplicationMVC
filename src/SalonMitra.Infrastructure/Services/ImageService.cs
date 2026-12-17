@@ -19,10 +19,10 @@ public class ImageService(AppDbContext db, FileService files, IConfiguration con
     /// <summary>Width and height of the crop for each kind; null means the picture is not cropped.</summary>
     public static (int W, int H)? Ratio(string kind) => kind switch
     {
-        "style" => (4, 5), "service" => (4, 3), "branch" => (16, 9), "banner" => (21, 9), "profile" => (1, 1), _ => null
+        "style" or "stylist" => (4, 5), "service" => (4, 3), "branch" => (16, 9), "banner" => (21, 9), "profile" => (1, 1), _ => null
     };
 
-    public static readonly string[] Kinds = ["product", "service", "style", "branch", "banner", "profile"];
+    public static readonly string[] Kinds = ["product", "service", "style", "branch", "banner", "profile", "stylist"];
 
     private string CacheRoot => Path.Combine(config["Storage:Path"] ?? Path.Combine(AppContext.BaseDirectory, "uploads"), "variants");
 
@@ -30,7 +30,7 @@ public class ImageService(AppDbContext db, FileService files, IConfiguration con
     {
         if (!Kinds.Contains(kind)) throw new BusinessException("Unknown picture type.");
         var tenantId = db.CurrentTenantId ?? throw new UnauthorizedAccessException();
-        if (await db.ItemImages.CountAsync(i => i.Kind == kind && i.ItemId == itemId) >= (kind is "product" or "style" ? MaxImagesPerItem : kind == "banner" ? 6 : 1))
+        if (await db.ItemImages.CountAsync(i => i.Kind == kind && i.ItemId == itemId) >= (kind is "product" or "style" ? MaxImagesPerItem : kind is "banner" or "stylist" ? 6 : 1))
             throw new BusinessException(kind is "product" or "style" ? $"A {kind} can have up to {MaxImagesPerItem} pictures." : "Replace or delete the current picture first.");
         var file = await files.SaveAsync(tenantId, FileKinds.Shop, itemId, name, content, storageLimitMb);
         bool readable;

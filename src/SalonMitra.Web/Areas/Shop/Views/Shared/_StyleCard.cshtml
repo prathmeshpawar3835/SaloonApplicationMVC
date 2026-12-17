@@ -1,6 +1,12 @@
 @model (HairStyle Style, int? Image)
-@{ string b = ViewBag.Base; var salon = (Tenant)ViewBag.Salon; }
-<a class="s-card" href="/book/@salon.Slug@(Model.Style.ServiceId is int sid ? $"?serviceIds={sid}" : "")">
-    <div class="frame-wrap">@if (Model.Style.IsTrending) { <span class="s-tag">Trending</span> }<partial name="_Img" model="@(new ImgModel(Model.Image, "style", Model.Style.Name, "(min-width: 992px) 20vw, 50vw"))" /></div>
-    <div class="s-card-body"><h3>@Model.Style.Name</h3>@if (Model.Style.Description is not null) { <span class="s-muted s-small">@Model.Style.Description</span> }<span class="s-more" style="margin-top:auto">Book this look →</span></div>
-</a>
+@{ string b = ViewBag.Base; var salon = (Tenant)ViewBag.Salon; var favs = ViewBag.Favs as HashSet<int>; var prices = ViewBag.Prices as Dictionary<int, decimal>;
+   var fav = favs?.Contains(Model.Style.Id) == true; string back = Context.Request.Path + Context.Request.QueryString; }
+<div class="s-card">
+    <div class="frame-wrap">@if (Model.Style.IsTrending) { <span class="s-tag">Trending</span> }<a href="/book/@salon.Slug@(Model.Style.ServiceId is int sid ? $"?serviceIds={sid}" : "")" aria-label="Book @Model.Style.Name"><partial name="_Img" model="@(new ImgModel(Model.Image, "style", Model.Style.Name, "(min-width: 992px) 20vw, 50vw"))" /></a>
+        <form method="post" action="@b/favourite" class="s-heart">@Html.AntiForgeryToken()<input type="hidden" name="kind" value="style" /><input type="hidden" name="itemId" value="@Model.Style.Id" /><input type="hidden" name="returnUrl" value="@back" /><button aria-pressed="@(fav ? "true" : "false")" aria-label="@(fav ? "Remove from favourites" : "Save to favourites")" class="@(fav ? "on" : "")"><svg class="icon"><use href="/icons/ui.svg#heart"></use></svg></button></form></div>
+    <div class="s-card-body"><h3>@Model.Style.Name</h3>
+        <span class="s-muted s-small">@string.Join(" · ", new[] { Model.Style.Category, Model.Style.HairLength, Model.Style.HairColor }.Where(x => !string.IsNullOrEmpty(x)))</span>
+        @if (Model.Style.Description is not null) { <span class="s-muted s-small">@Model.Style.Description</span> }
+        @if (Model.Style.ServiceId is int p && prices?.TryGetValue(p, out var amount) == true) { <span class="s-small"><b>From ₹@amount.ToString("N0", new System.Globalization.CultureInfo("en-IN"))</b></span> }
+        <span class="s-row" style="margin-top:auto;display:flex;gap:.6rem;align-items:center;justify-content:space-between"><a class="s-more" href="/book/@salon.Slug@(Model.Style.ServiceId is int s2 ? $"?serviceIds={s2}" : "")">Book this look →</a><button type="button" class="s-share" data-share data-title="@Model.Style.Name" data-url="@b/styles?q=@Uri.EscapeDataString(Model.Style.Name)" aria-label="Share @Model.Style.Name"><svg class="icon"><use href="/icons/ui.svg#send"></use></svg></button></span></div>
+</div>

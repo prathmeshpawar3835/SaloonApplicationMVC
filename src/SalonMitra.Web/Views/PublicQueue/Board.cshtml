@@ -1,0 +1,15 @@
+@using SalonMitra.Infrastructure.Services
+@model QueueBoard
+@{ Layout = null; var salon = (Tenant)ViewBag.Salon; }
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Queue · @Model.Branch</title>
+<link rel="stylesheet" href="~/css/queue.css" asp-append-version="true" /></head>
+<body class="board" data-board="/queue/@salon.Slug/board.json?branchId=@ViewBag.BranchId">
+<header><h1>@salon.Name</h1><span>@Model.Branch</span></header>
+<main>
+    <section aria-live="polite"><h2>Now serving</h2><div id="serving" class="tokens">@foreach (var s in Model.Serving) { <div class="token big"><b>@s.Number</b><span>@s.Name@(s.Staff is null ? "" : " · " + s.Staff)</span></div> }@if (Model.Serving.Count == 0) { <p class="none">Please wait to be called</p> }</div></section>
+    <section><h2>Next in line</h2><div id="waiting" class="tokens">@foreach (var w in Model.Waiting) { <div class="token @(w.Priority ? "prio" : "")"><b>@w.Number</b></div> }@if (Model.Waiting.Count == 0) { <p class="none">No one is waiting</p> }</div>
+        <p class="meta"><span id="count">@Model.WaitingCount</span> waiting · last wait about <span id="mins">@Model.WaitMinutes</span> min</p>
+        <p class="join">Join from your phone: @(Context.Request.Host)/queue/@salon.Slug/join</p></section>
+</main>
+<script src="~/js/queue.js" asp-append-version="true"></script></body></html>

@@ -5,6 +5,7 @@
     var booked = Model.Appointment;
     var heldBills = (List<HeldBill>)ViewBag.Held;
     var resume = (BillForm?)ViewBag.Resume;
+    var canDiscount = User.IsInRole("Owner") || User.HasClaim("perm", "discount");
 }
 @if (heldBills.Count > 0)
 {
@@ -38,6 +39,7 @@
                     <video id="scanVideo" muted playsinline></video>
                     <div class="d-flex justify-content-between align-items-center gap-2"><span class="small" id="scanMessage" role="status"></span><button type="button" class="btn btn-sm btn-outline-secondary" id="scanClose">Close</button></div>
                 </div>
+                <input type="search" id="itemQ" class="form-control mb-2" placeholder="Search services and products, Enter adds the first" aria-label="Search items" autocomplete="off" />
                 <h2>Services</h2>
                 <div class="tiles mb-3">@foreach (var s in Model.Services) { <button type="button" class="tile" data-add data-kind="Service" data-id="@s.Id" data-name="@s.Name">@s.Name<div class="text-muted small">@(Prefs.Symbol)@s.Price.ToString("N2")</div></button> }</div>
                 <h2>Products</h2>
@@ -51,11 +53,12 @@
         </div>
         <div class="panel">
             <h2>Bill</h2>
-            <select name="CustomerId" class="form-select mb-2"><option value="">Walk-in customer</option>@foreach (var c in Model.Customers) { <option value="@c.Id" selected="@(c.Id == (booked?.CustomerId ?? (int?)ViewBag.CustomerId))">@c.FullName · @c.Mobile</option> }</select>
+            <partial name="_CustomerPicker" model='new CustomerPick("CustomerId", "NewName", "NewMobile", booked?.CustomerId ?? (int?)ViewBag.CustomerId, "Leave empty for a walk-in. A new number adds the customer when the bill is saved.")' />
+            </div>
             <div id="lines"><div class="empty">Tap a service or product to add it.</div></div>
             <div class="row g-2 mt-1 mb-2">
-                <div class="col-6"><label class="form-label">Bill discount (@Prefs.Symbol)</label><input type="number" step="0.01" min="0" name="InvoiceDiscount" class="form-control" value="0" /></div>
-                <div class="col-6"><label class="form-label">Discount %</label><input type="number" step="0.01" min="0" max="100" name="DiscountPercent" class="form-control" value="0" /></div>
+                <div class="col-6" hidden="@(!canDiscount)"><label class="form-label">Bill discount (@Prefs.Symbol)</label><input type="number" step="0.01" min="0" name="InvoiceDiscount" class="form-control" value="0" /></div>
+                <div class="col-6" hidden="@(!canDiscount)"><label class="form-label">Discount %</label><input type="number" step="0.01" min="0" max="100" name="DiscountPercent" class="form-control" value="0" /></div>
             </div>
             <div class="row g-2 mb-2"><div class="col-6"><input name="CouponCode" class="form-control" placeholder="Coupon code" maxlength="20" /></div><div class="col-6"><input type="number" min="0" step="1" name="RedeemPoints" class="form-control" placeholder="Redeem points" /></div></div>
             <label class="small d-block mb-1"><input type="checkbox" name="UseMembership" value="true" checked /> Apply the customer's membership</label>
@@ -63,6 +66,7 @@
             <div class="totals" id="totals"></div>
             <div class="text-danger small" id="posError" role="alert"></div>
             <h2 class="mt-3">Payment</h2>
+            <div class="d-flex flex-wrap gap-2 mb-2 align-items-center"><span class="small text-muted">Paid in full by</span><button type="button" class="btn btn-sm btn-outline-primary" data-quick="Cash">Cash</button><button type="button" class="btn btn-sm btn-outline-primary" data-quick="Upi">UPI</button><button type="button" class="btn btn-sm btn-outline-primary" data-quick="Card">Card</button></div>
             @{ var index = 0; }
             @foreach (var mode in Enum.GetValues<PaymentMode>().Where(m => m != PaymentMode.Online))
             {
@@ -76,7 +80,7 @@
                 index++;
             }
             <p class="small text-muted mb-2">Anything left unpaid stays on the customer's account as credit.</p>
-            <button class="btn btn-primary w-100">Save bill</button>
+            <button class="btn btn-primary w-100" id="saveBill" title="Ctrl+Enter">Save bill</button>
             <div class="d-flex gap-2 mt-2"><input name="label" class="form-control" placeholder="Name for held bill" maxlength="60" /><button class="btn btn-outline-secondary text-nowrap" asp-action="Hold" formnovalidate data-hold>Hold bill</button></div>
         </div>
     </div>
@@ -86,7 +90,7 @@
             <input type="hidden" data-field="Kind" /><input type="hidden" data-field="ItemId" />
             <div class="row g-2">
                 <div class="col-3"><label class="form-label">Qty</label><input type="number" min="1" step="1" value="1" class="form-control form-control-sm" data-field="Quantity" /></div>
-                <div class="col-3"><label class="form-label">Discount ₹</label><input type="number" min="0" step="0.01" value="0" class="form-control form-control-sm" data-field="Discount" /></div>
+                <div class="col-3" hidden="@(!canDiscount)"><label class="form-label">Discount ₹</label><input type="number" min="0" step="0.01" value="0" class="form-control form-control-sm" data-field="Discount" /></div>
                 <div class="col-6"><label class="form-label">Staff</label><select class="form-select form-select-sm" data-field="EmployeeId"><option value="">None</option>@foreach (var e in Model.Staff) { <option value="@e.Id" selected="@(e.Id == booked?.EmployeeId)">@e.FullName</option> }</select></div>
             </div>
         </div>

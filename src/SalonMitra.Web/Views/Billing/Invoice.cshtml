@@ -98,7 +98,7 @@
                 <div class="d-flex gap-2"><select name="mode" class="form-select" aria-label="Return money by">@foreach (var m in Enum.GetValues<PaymentMode>().Where(m => m != PaymentMode.Online && m != PaymentMode.GiftCard)) { <option>@m</option> }</select><button class="btn btn-outline-danger text-nowrap">Issue credit note</button></div>
             </form>
         }
-        @if (Model.Credited == 0)
+        @if (Model.Credited == 0 && (User.IsInRole("Owner") || User.HasClaim("perm", "refund")))
         {
             <div class="panel">
                 <h2>Reverse the whole bill</h2>

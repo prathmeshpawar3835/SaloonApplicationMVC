@@ -22,7 +22,7 @@ public partial class BillingController
         var held = form.HeldId is int id ? await db.HeldBills.SingleOrDefaultAsync(h => h.Id == id) : null;
         if (held is null) db.HeldBills.Add(held = new HeldBill { BranchId = form.BranchId });
         var customer = form.CustomerId is int cid ? await db.Customers.Where(c => c.Id == cid).Select(c => c.FullName).SingleOrDefaultAsync() : null;
-        held.Label = string.IsNullOrWhiteSpace(label) ? customer ?? "Walk-in" : label.Trim()[..Math.Min(label.Trim().Length, 60)];
+        held.Label = string.IsNullOrWhiteSpace(label) ? customer ?? (string.IsNullOrWhiteSpace(form.NewName) ? "Walk-in" : form.NewName.Trim()) : label.Trim()[..Math.Min(label.Trim().Length, 60)];
         // Payments are not kept: money is only recorded when the bill is finalised.
         form.Payments = [];
         form.HeldId = null;

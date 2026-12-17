@@ -1,0 +1,56 @@
+@using SalonMitra.Web.Controllers
+@using SalonMitra.Infrastructure.Services
+@model QueueDesk
+@{ ViewData["Title"] = "Walk-in queue"; }
+@section Scripts { <script src="~/js/queue.js" asp-append-version="true"></script> }
+@if (Model.BranchId == 0) { <div class="empty">Add a branch first.</div> }
+else
+{
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    @if (Model.Branches.Count > 1) { <form method="get" class="d-flex gap-2"><select name="branchId" class="form-select" aria-label="Branch" data-autosubmit>@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Name</option> }</select><button class="btn btn-outline-secondary">Show</button></form> }
+    <a class="btn btn-outline-secondary" href="@Model.BoardUrl" target="_blank" rel="noopener">Open waiting-room screen</a>
+    <a class="btn btn-outline-secondary" href="@Url.Action("Poster", new { branchId = Model.BranchId })" target="_blank" rel="noopener">Print QR poster</a>
+    <button type="button" class="btn btn-outline-secondary" data-copy="@Model.JoinUrl">Copy customer join link</button>
+</div>
+<p class="text-muted small">Customers can join from their own phone with this link (print it or share it on WhatsApp): <code>@Model.JoinUrl</code>. Waiting times are estimates: the service time of everyone ahead, shared across the staff present.</p>
+<div class="grid2">
+    <div class="panel"><h2>Add a walk-in</h2>
+        <form asp-action="Add" method="post" class="row g-2"><input type="hidden" name="branchId" value="@Model.BranchId" />
+            <div class="col-12 col-md-6"><label class="form-label">Name</label><input class="form-control" name="name" required minlength="2" maxlength="80" /></div>
+            <div class="col-12 col-md-6"><label class="form-label">Mobile (optional)</label><input class="form-control" name="mobile" inputmode="tel" maxlength="14" /></div>
+            <div class="col-12 col-md-8"><label class="form-label">Service</label><select class="form-select" name="serviceId"><option value="">Not decided</option>@foreach (var s in Model.Services) { <option value="@s.Id">@s.Name · @s.DurationMinutes min</option> }</select></div>
+            <div class="col-12 col-md-4 d-flex align-items-end"><label><input type="checkbox" name="priority" value="true" /> Priority</label></div>
+            <div class="col-12"><button class="btn btn-primary">Give a token</button></div></form></div>
+    <div class="panel"><h2>Call the next person</h2>
+        <form asp-action="CallNext" method="post" class="d-flex flex-wrap gap-2"><input type="hidden" name="branchId" value="@Model.BranchId" />
+            <select class="form-select" style="max-width:260px" name="employeeId" aria-label="Stylist"><option value="">Any stylist</option>@foreach (var e in Model.Staff) { <option value="@e.Id">@e.FullName</option> }</select>
+            <button class="btn btn-primary" disabled="@(Model.Waiting.Count == 0)">Call next (@Model.Waiting.Count waiting)</button></form>
+        <h3 class="h6 mt-3">Being served</h3>
+        @if (Model.Serving.Count == 0) { <div class="empty">Nobody right now.</div> }
+        @foreach (var t in Model.Serving)
+        {
+            <div class="queue-row serving"><span class="queue-no">@t.Number</span><div><b>@t.Name</b><div class="small text-muted">@(t.EmployeeId is int e && Model.StaffNames.TryGetValue(e, out var sn) ? sn : "No stylist chosen")</div></div>
+                <form asp-action="Move" method="post" class="ms-auto d-flex gap-1"><input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="branchId" value="@Model.BranchId" />
+                    <button class="btn btn-sm btn-primary" name="status" value="Done">Done</button><button class="btn btn-sm btn-outline-secondary" name="status" value="Waiting">Back to queue</button></form></div>
+        }
+    </div>
+</div>
+<div class="panel"><h2>Waiting</h2>
+    @if (Model.Waiting.Count == 0) { <div class="empty">The queue is empty.</div> }
+    @foreach (var w in Model.Waiting)
+    {
+        <div class="queue-row"><span class="queue-no">@w.Token.Number</span>
+            <div><b>@w.Token.Name</b>@if (w.Token.Priority) { <span class="pill warn ms-1">Priority</span> }@if (w.Token.SelfJoined) { <span class="pill ms-1">Joined online</span> }
+                <div class="small text-muted">#@w.Position in line · about @w.WaitMinutes min@(w.ServiceName is null ? "" : " · " + w.ServiceName)@(w.Token.Mobile is null ? "" : " · " + w.Token.Mobile)</div></div>
+            <form asp-action="Move" method="post" class="ms-auto d-flex flex-wrap gap-1 justify-content-end"><input type="hidden" name="id" value="@w.Token.Id" /><input type="hidden" name="branchId" value="@Model.BranchId" />
+                <button class="btn btn-sm btn-outline-secondary" formaction="@Url.Action("Priority")" name="priority" value="@((!w.Token.Priority).ToString().ToLower())">@(w.Token.Priority ? "Remove priority" : "Priority")</button>
+                <button class="btn btn-sm btn-outline-secondary" name="status" value="NoShow">No-show</button><button class="btn btn-sm btn-outline-danger" name="status" value="Cancelled">Cancel</button></form></div>
+    }
+</div>
+@if (Model.Finished.Count > 0)
+{
+    <div class="panel"><h2>Finished today</h2><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Token</th><th>Name</th><th>Result</th><th>Waited</th></tr></thead><tbody>
+    @foreach (var t in Model.Finished) { <tr><td>@t.Number</td><td>@t.Name</td><td><span class="pill @(t.Status == SalonMitra.Domain.Entities.QueueStatus.Done ? "" : "bad")">@t.Status</span></td><td>@(t.CalledUtc is DateTime c ? Math.Max(0, (int)(c - t.CreatedDate).TotalMinutes) + " min" : "–")</td></tr> }
+    </tbody></table></div></div>
+}
+}

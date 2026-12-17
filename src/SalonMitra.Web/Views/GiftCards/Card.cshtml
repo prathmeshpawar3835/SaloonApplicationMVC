@@ -22,9 +22,8 @@
     <form asp-action="ToWallet" method="post" class="panel no-print mt-3 mx-auto" style="max-width:480px">
         <h2>Move the balance to a wallet</h2>
         <input type="hidden" name="code" value="@Model.Code" />
-        <label class="form-label">Customer ID</label>
-        <input class="form-control mb-2" type="number" name="customerId" min="1" required />
-        <p class="text-muted small">Find the number in the customer's address, for example /Customers/History/<b>12</b>.</p>
+        <label class="form-label">Customer</label>
+        <div class="mb-2"><partial name="_CustomerPicker" model='new CustomerPick()' /></div>
         <button class="btn btn-outline-primary" data-confirm="Move the whole balance into this customer's wallet?">Move to wallet</button>
     </form>
 }
