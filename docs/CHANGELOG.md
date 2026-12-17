@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Serialize booking allowance checks across stylists and create walk-ins directly in the waiting queue within the booking transaction.
+- Enable the SQL session setting required by filtered indexes in the schema runner and document the verified local package and restore rehearsal.
 - Fixed OTP-only login and added customer session revocation across booking, shop and private profile media.
 - Require Razorpay signatures and matching captured INR payments before local settlement. Preserve pending payments when capture evidence is unavailable.
 - Added branch-aware customer navigation, an offline fallback, keyboard focus styles, responsive discovery filters and public directory comparison. Device favorites and customer location calculations stay in the browser.

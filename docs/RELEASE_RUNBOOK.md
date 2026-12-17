@@ -29,12 +29,12 @@ Route probes to /health/live and /health/ready. Require HTTPS at the edge. Test 
 Restore an approved backup into an isolated staging database. Verify the backup by opening the restored database and reconciling totals. Pause writes during script validation. Capture pre-upgrade aggregates and compare them after upgrade.
 
 ```powershell
-sqlcmd -S $StagingServer -d $StagingDatabase -E -b -i Database/pre-pickup.sql
-sqlcmd -S $StagingServer -d $StagingDatabase -E -b -i Database/pickup-portal.sql
-sqlcmd -S $StagingServer -d $StagingDatabase -E -b -i Database/post-pickup.sql
+sqlcmd -S $StagingServer -d $StagingDatabase -E -b -I -i Database/pre-pickup.sql
+sqlcmd -S $StagingServer -d $StagingDatabase -E -b -I -i Database/pickup-portal.sql
+sqlcmd -S $StagingServer -d $StagingDatabase -E -b -I -i Database/post-pickup.sql
 ```
 
-The incremental script assumes the original storefront migration is present. For a clean development database, use the reviewed full schema generated above. Retain the previous release package and capture restore timing. For rollback, stop writes, redeploy the previous package, and validate it with the additive schema. If a point-in-time restore is required, account for all writes since the backup before switching.
+The incremental script assumes the original storefront migration is present. For a clean development database, use the reviewed full schema generated above with the same `sqlcmd` options. `-I` enables the quoted identifier setting required by filtered indexes. Retain the previous release package and capture restore timing using the [restore guide](../Deployment/BACKUP-RESTORE-DR.md). For rollback, stop writes, redeploy the previous package, and validate it with the additive schema. If a point-in-time restore is required, account for all writes since the backup before switching.
 
 ## Release checklist
 

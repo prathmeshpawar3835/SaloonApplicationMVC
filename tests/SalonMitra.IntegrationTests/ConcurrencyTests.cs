@@ -38,6 +38,65 @@ public class ConcurrencyTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Different_stylists_cannot_use_the_same_last_monthly_booking_allowance()
+    {
+        var (tenantId, branchId) = await NewSalonAsync();
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var services = db.Services.Add(new SalonService { Name = "Monthly limit cut", Price = 100, DurationMinutes = 30 }).Entity;
+        var customer = db.Customers.Add(new Customer { FullName = "Limit test", Mobile = "9000013421" }).Entity;
+        var staff = Enumerable.Range(1, 2).Select(n =>
+            db.Employees.Add(new Employee { FullName = $"Limit staff {n}", Code = $"LIMIT-{n}", BranchId = branchId }).Entity).ToArray();
+        await db.Subscriptions.Where(s => s.TenantId == tenantId).ExecuteUpdateAsync(u => u.SetProperty(s => s.MaxAppointments, 1));
+        await db.SaveChangesAsync();
+        var tomorrow = app.Clock.Today.AddDays(1);
+        var start = tomorrow.ToDateTime(new TimeOnly(11, 0));
+        async Task<bool> Book(Employee stylist)
+        {
+            await using var attempt = app.Db(new FakeTenant(tenantId));
+            try
+            {
+                await new AppointmentService(attempt, app.Clock).BookAsync(new BookingRequest(branchId, customer.Id, stylist.Id, start, [services.Id], null));
+                return true;
+            }
+            catch (BusinessException ex) when (ex.Message.Contains("appointments a month")) { return false; }
+        }
+        Assert.Single(await Task.WhenAll(staff.Select(Book)), booked => booked);
+        Assert.Equal(1, await db.Appointments.CountAsync());
+    }
+
+    [Fact]
+    public async Task Walk_in_is_saved_as_waiting_and_uses_the_same_booking_allowance()
+    {
+        var (tenantId, branchId) = await NewSalonAsync();
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var service = db.Services.Add(new SalonService { Name = "Walk-in cut", Price = 100, DurationMinutes = 30 }).Entity;
+        var customer = db.Customers.Add(new Customer { FullName = "Walk-in test", Mobile = "9000013422" }).Entity;
+        var stylist = db.Employees.Add(new Employee { FullName = "Walk-in staff", Code = "WALK-IN", BranchId = branchId }).Entity;
+        await db.Subscriptions.Where(s => s.TenantId == tenantId).ExecuteUpdateAsync(u => u.SetProperty(s => s.MaxAppointments, 1));
+        await db.SaveChangesAsync();
+
+        var clock = new SalonClock(new FixedTimeProvider(app.Clock.ToUtc(app.Clock.Today.ToDateTime(new TimeOnly(11, 0)))));
+        var appointments = new AppointmentService(db, clock);
+        var walkIn = await appointments.WalkInAsync(branchId, customer.Id, stylist.Id, [service.Id], "Queue test");
+
+        var persisted = await db.Appointments.AsNoTracking().Include(a => a.Items).SingleAsync();
+        Assert.Equal(walkIn.Id, persisted.Id);
+        Assert.True(persisted.IsWalkIn);
+        Assert.Equal(AppointmentStatus.Waiting, persisted.Status);
+        Assert.Equal(service.Id, Assert.Single(persisted.Items).ServiceId);
+
+        var nextSlot = clock.Today.AddDays(1).ToDateTime(new TimeOnly(11, 0));
+        var error = await Assert.ThrowsAsync<BusinessException>(() => appointments.BookAsync(
+            new BookingRequest(branchId, customer.Id, stylist.Id, nextSlot, [service.Id], null)));
+        Assert.Contains("appointments a month", error.Message);
+    }
+
+    private sealed class FixedTimeProvider(DateTime utc) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(utc);
+    }
+
+    [Fact]
     public async Task Stock_removals_at_the_same_time_never_go_below_zero()
     {
         var (tenantId, branchId) = await NewSalonAsync();

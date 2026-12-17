@@ -22,20 +22,25 @@ public class AppointmentService(AppDbContext db, SalonClock clock)
 
     public static IReadOnlyList<AppointmentStatus> NextStatuses(AppointmentStatus status) => Next.GetValueOrDefault(status) ?? [];
 
-    public async Task<Appointment> BookAsync(BookingRequest request)
-    {
-        if (!await db.Customers.AnyAsync(c => c.Id == request.CustomerId)) throw new BusinessException("Choose a customer.");
-        var checkedTime = await CheckAsync(request.BranchId, request.EmployeeId, request.StartLocal, request.ServiceIds);
+    public Task<Appointment> BookAsync(BookingRequest request) => CreateAsync(request, walkIn: false);
 
+    private async Task<Appointment> CreateAsync(BookingRequest request, bool walkIn)
+    {
+        var tenantId = db.CurrentTenantId ?? throw new UnauthorizedAccessException();
+        if (!await db.Customers.AnyAsync(c => c.Id == request.CustomerId)) throw new BusinessException("Choose a customer.");
         await using var tx = await db.Database.BeginTransactionAsync();
+        // Count creations across all stylists before any concurrent request can consume the same allowance.
+        await db.LockAsync($"appointment-quota:{tenantId}");
         await db.LockAsync($"staff:{request.EmployeeId}");
+        var checkedTime = await CheckAsync(request.BranchId, request.EmployeeId, request.StartLocal, request.ServiceIds);
         await EnsureMonthlyLimitAsync();
         await EnsureFreeAsync(request.EmployeeId, checkedTime.Start, checkedTime.End);
 
         var appointment = new Appointment
         {
             BranchId = request.BranchId, CustomerId = request.CustomerId, EmployeeId = request.EmployeeId,
-            StartUtc = checkedTime.Start, EndUtc = checkedTime.End, Status = AppointmentStatus.Confirmed, Notes = request.Notes?.Trim(),
+            StartUtc = checkedTime.Start, EndUtc = checkedTime.End,
+            Status = walkIn ? AppointmentStatus.Waiting : AppointmentStatus.Confirmed, IsWalkIn = walkIn, Notes = request.Notes?.Trim(),
             BookedOnline = request.Online,
             Items = checkedTime.ServiceIds.Select(id => new AppointmentItem { ServiceId = id }).ToList()
         };
@@ -52,11 +57,7 @@ public class AppointmentService(AppDbContext db, SalonClock clock)
         var now = TimeOnly.FromDateTime(clock.Now);
         var slot = (await SlotsAsync(branchId, clock.Today, serviceIds, employeeId)).Where(s => s.Time >= now).OrderBy(s => s.Time).FirstOrDefault()
             ?? throw new BusinessException("Nobody is free for these services for the rest of today.");
-        var appointment = await BookAsync(new BookingRequest(branchId, customerId, slot.EmployeeId, clock.Today.ToDateTime(slot.Time), serviceIds, notes));
-        appointment.IsWalkIn = true;
-        appointment.Status = AppointmentStatus.Waiting;
-        await db.SaveChangesAsync();
-        return appointment;
+        return await CreateAsync(new BookingRequest(branchId, customerId, slot.EmployeeId, clock.Today.ToDateTime(slot.Time), serviceIds, notes), walkIn: true);
     }
 
     /// <summary>Moves a booking that has not started to a new time, and optionally to another person.</summary>

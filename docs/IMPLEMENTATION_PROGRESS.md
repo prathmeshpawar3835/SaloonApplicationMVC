@@ -1,5 +1,11 @@
 # Implementation progress
 
+Current checkpoint, regression results and remaining work are tracked in [PROGRESS.md](../PROGRESS.md).
+
+## Booking quota and release checks
+
+Recovery point `fd0533e`. `AppointmentService` and `ConcurrencyTests` cover the tenant allowance race and atomic walk-in queue entry. The Release build passed, EF detected no model changes and all 198 tests passed. The local publish, clean schema application, package smoke checks and SQL restore evidence are recorded in [PROGRESS.md](../PROGRESS.md). `Database/apply-schema.ps1` and the release runbook now specify the quoted identifier setting required by filtered indexes. No production deployment or migration was run.
+
 ## Navigation and offline fallback • recovery point 3432e41
 
 The shared layouts, Shop layout, shop.js, site.js, app-tools.js, experience.css, manifest, generated icon sizes and sw.js add keyboard skip links, stronger focus states, customer quick links, branch-aware booking, install and update controls and a public offline page. Shop location sorting now uses public branch coordinates in the browser. The customer position is not sent by the picker. The previous server distance API remains compatible. ImageService uses the current Skia overload. Release built cleanly, 13 SQL shop cases and 5 Edge shop tests passed in artifacts/app-tools including offline navigation, a strict cache allowlist, checkout and three viewport sizes. Physical device install, update acceptance and push remain open.

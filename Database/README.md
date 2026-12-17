@@ -6,4 +6,4 @@
 Regenerate the script after adding a migration:
 `dotnet ef migrations script --idempotent -p src/SalonMitra.Infrastructure -s src/SalonMitra.Web -o Database/schema.sql`
 
-The app also applies migrations itself on start, so this script is only for servers or early setup without the EF tools.
+The app applies migrations at startup in Development. Apply a reviewed script before starting the app in staging or production. With the ODBC `sqlcmd`, use `-I` to enable `QUOTED_IDENTIFIER` for filtered indexes and `-b` to fail on a SQL error. `apply-schema.ps1` enables both options.
