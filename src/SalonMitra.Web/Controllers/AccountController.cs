@@ -176,8 +176,15 @@ public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUse
     [AllowAnonymous, IgnoreAntiforgeryToken, Route("Account/Status")]
     public IActionResult Status(int code)
     {
-        Response.StatusCode = code is 403 or 404 ? code : 404;
-        return View("Message", code == 403 ? ("Not allowed", "You do not have access to this page.") : ("Page not found", "We could not find what you were looking for. Check the address or go back."));
+        Response.StatusCode = code is >= 400 and <= 599 ? code : 404;
+        return View("Message", Response.StatusCode switch
+        {
+            400 => ("Invalid request", "Check the information you entered and try again."),
+            403 => ("Not allowed", "You do not have access to this page."),
+            404 => ("Page not found", "We could not find what you were looking for. Check the address or go back."),
+            429 => ("Too many requests", "Wait a moment before trying again."),
+            _ => ("Request could not be completed", "Please try again. If it keeps happening, contact support.")
+        });
     }
 
     public IActionResult Error() => View("Message", ("Something went wrong", "Please try again. If it keeps happening, contact support."));

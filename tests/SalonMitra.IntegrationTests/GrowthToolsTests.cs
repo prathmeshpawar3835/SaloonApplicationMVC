@@ -71,6 +71,42 @@ public class GrowthToolsTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Directory_filters_by_area_and_branch_specific_service_price_and_validates_inputs()
+    {
+        var tenantId = await TenantAsync("glow-studio");
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var tenant = await db.Tenants.SingleAsync(t => t.Id == tenantId);
+        var branch = await db.Branches.OrderBy(b => b.Id).FirstAsync();
+        var original = (tenant.ListInDirectory, branch.Area);
+        var service = new SalonService { Name = $"Directory Test {Guid.NewGuid():N}", Price = 800, DurationMinutes = 30 };
+        db.Services.Add(service);
+        try
+        {
+            tenant.ListInDirectory = true;
+            branch.Area = "DirectoryTestArea";
+            await db.SaveChangesAsync();
+            var local = new ServiceBranch { BranchId = branch.Id, ServiceId = service.Id, Price = 120, Available = true };
+            db.ServiceBranches.Add(local);
+            await db.SaveChangesAsync();
+            using var browser = app.Browser();
+            var search = "/discover?area=DirectoryTestArea&service=" + Uri.EscapeDataString(service.Name);
+            var link = $"/book/glow-studio?branchId={branch.Id}";
+            Assert.Contains(link, await browser.GetStringAsync(search + "&maxPrice=120"));
+            Assert.DoesNotContain(link, await browser.GetStringAsync(search + "&maxPrice=119"));
+            local.Available = false;
+            await db.SaveChangesAsync();
+            Assert.DoesNotContain(link, await browser.GetStringAsync(search));
+            Assert.Equal(HttpStatusCode.BadRequest, (await browser.GetAsync("/discover?page=-1")).StatusCode);
+        }
+        finally
+        {
+            (tenant.ListInDirectory, branch.Area) = original;
+            service.IsActive = false;
+            await db.SaveChangesAsync();
+        }
+    }
+
+    [Fact]
     public async Task The_discover_page_lists_only_salons_that_opted_in_and_shows_nothing_private()
     {
         var glow = await TenantAsync("glow-studio");

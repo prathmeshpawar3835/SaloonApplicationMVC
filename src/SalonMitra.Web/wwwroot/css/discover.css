@@ -1,0 +1,24 @@
+body.guest:has(.discover) main { max-width: 1280px; padding-top: 3rem; }
+.discover { --gap: clamp(.75rem, 2vw, 1.5rem); }
+.discover-head { padding: clamp(1rem, 4vw, 3rem); border: 1px solid var(--sm-stroke); border-radius: var(--radius); background: var(--sm-paper); }
+.discover-title,.discover-tools,.discover-actions,.discover-summary { display:flex; flex-wrap:wrap; align-items:center; gap: .75rem; }
+.discover-title { justify-content:space-between; margin-bottom:var(--gap); }
+.discover-title h1 { font-size: clamp(1.75rem, 4vw, 3rem); margin:0; }
+.discover-overline { color:var(--sm-muted); display:flex; align-items:center; gap:.5rem; }
+.discover-filters,.discover-grid { display:grid; gap:var(--gap); grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr)); }
+.discover-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 295px),1fr)); }
+.discover-filters label > span { display:block; margin-bottom:.3rem; font-weight:600; }
+.discover-tools { margin-block:1.5rem .75rem; }
+.discover-tools h2 { margin-inline-end:auto; }
+.discover [hidden] { display:none!important; }
+.salon-result { border:1px solid var(--sm-stroke); border-radius:var(--radius); background:var(--sm-paper); min-width:0; }
+.discover-cover { aspect-ratio:16/7; position:relative; display:grid; place-items:center; background:var(--surface-2); border-radius:var(--radius) var(--radius) 0 0; overflow:hidden; }
+.discover-cover img { width:100%; height:100%; object-fit:cover; }
+.discover-cover > svg { width:3rem; height:3rem; }
+.sm-save { position:absolute; right:.65rem; top:.65rem; width:44px; height:44px; border:1px solid var(--sm-stroke); border-radius:50%; background:var(--sm-paper); color:var(--ink); }
+.sm-save[aria-pressed=true] svg { fill:currentColor; }
+.discover-detail { padding:var(--gap); overflow-wrap:anywhere; }
+.discover-detail h3 { font-size:1.25rem; }
+.discover-detail > p,.discover-location { color:var(--sm-muted); margin-block:.35rem; }
+.discover-summary { margin-block:.75rem; border-block:1px solid var(--sm-stroke); padding-block:.6rem; justify-content:space-between; }
+.discover-score { flex:none; font-variant-numeric:tabular-nums; }

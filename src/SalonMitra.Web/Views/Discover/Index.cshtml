@@ -1,24 +1,95 @@
+@using System.Globalization
 @using SalonMitra.Web.Controllers
-@model IReadOnlyList<SalonCard>
-@{ ViewData["Title"] = "Discover salons"; }
-<div class="panel mb-3">
-    <h1 class="h4">Find a salon and book online</h1>
-    <form method="get" class="row g-2">
-        <div class="col-md-5"><input class="form-control" name="q" value="@ViewBag.Q" placeholder="Salon name" aria-label="Salon name" /></div>
-        <div class="col-md-4"><select class="form-select" name="city" aria-label="City"><option value="">All cities</option>@foreach (var c in (List<string>)ViewBag.Cities) { <option value="@c" selected="@(c == ViewBag.City)">@c</option> }</select></div>
-        <div class="col-md-3"><button class="btn btn-primary w-100">Search</button></div>
-    </form>
-</div>
-<div class="grid3">
-    @foreach (var s in Model)
-    {
-        <div class="panel">
-            <h2 class="h5">@s.Name</h2>
-            <div class="text-muted small">@(s.City ?? "")</div>
-            <div class="my-2">@if (s.Reviews > 0) { <span>@s.Rating.ToString("0.0") ★</span> <span class="text-muted small">(@s.Reviews ratings)</span> } else { <span class="text-muted small">No ratings yet</span> }</div>
-            <div class="small text-muted mb-2">@s.Services services@(s.From is decimal f ? $" · from {f:0.##}" : "")</div>
-            <a class="btn btn-primary btn-sm" href="/book/@s.Slug">View and book</a>
+@model DirectoryScreen
+@{
+    ViewData["Title"] = "Discover salons";
+    string? PageLink(int page) => Url.Action("Index", "Discover", new { Model.Q, Model.City, Model.Area, Model.Service, Model.MaxPrice, Model.Rating, page });
+    string? Coord(double? value) => value?.ToString("0.######", CultureInfo.InvariantCulture);
+}
+<link rel="stylesheet" href="~/css/discover.css" asp-append-version="true" />
+<section class="discover" aria-labelledby="directory-title">
+    <div class="discover-head">
+        <div class="discover-title">
+            <div><p class="discover-overline"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#scissors"></use></svg> <span>Discover salons</span></p>
+                <h1 id="directory-title">Where will you book next?</h1>
+            </div>
+            <button class="btn btn-outline-secondary" type="button" data-near hidden><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#pin"></use></svg> <span>Use my location</span></button>
         </div>
+        <form method="get" class="discover-filters" action="/discover">
+            <label><span>Salon name</span><input class="form-control" name="q" type="search" value="@Model.Q" maxlength="100" /></label>
+            <label><span>Service or category</span><input class="form-control" name="service" type="search" value="@Model.Service" maxlength="100" /></label>
+            <label><span>City</span><select class="form-select" name="city"><option value="">All cities</option>
+                @foreach (var c in Model.Cities.Append(Model.City).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase))
+                { <option value="@c" selected="@string.Equals(c, Model.City, StringComparison.OrdinalIgnoreCase)">@c</option> }
+            </select></label>
+            <label><span>Area</span><input class="form-control" name="area" value="@Model.Area" maxlength="100" /></label>
+            <label><span>Maximum price (₹)</span><input class="form-control" name="maxPrice" type="number" min="0" max="999999999" step="0.01" inputmode="decimal" value="@Model.MaxPrice?.ToString(CultureInfo.InvariantCulture)" /></label>
+            <label><span>Minimum rating</span><select class="form-select" name="rating">
+                <option value="">Any rating</option>
+                @for (int n = 5; n >= 1; n--) { <option value="@n" selected="@(Model.Rating == n)">@n ★</option> }
+            </select></label>
+            <div class="discover-actions"><button class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#search"></use></svg> <span>Search</span></button>
+                <a href="/discover">Clear filters</a></div>
+        </form>
+        <p class="small mt-2 mb-0" data-location-note role="status"></p>
+        <template data-denied>Location unavailable. Choose a city or area instead.</template>
+        <template data-distance>Distances are straight-line estimates for this page.</template>
+    </div>
+    @if (Model.Cards.Count == 0)
+    {
+        <div class="empty"><h2 class="h5">No matching salons</h2><p>Try a different service or widen your search.</p><a href="/discover">Clear filters</a></div>
     }
-</div>
-@if (Model.Count == 0) { <div class="empty">No salons match. Salons appear here when their owner turns on the listing.</div> }
+    else
+    {
+        <div class="discover-tools">
+            <h2 class="h5 mb-0">Choose a branch</h2>
+            <label hidden data-radius><span>Distance</span>
+                <select class="form-select"><option value="">Any distance</option>@foreach (var km in new[] { 2, 5, 10, 25, 50 }) { <option value="@km">@km km</option> }</select>
+            </label>
+            <button type="button" class="btn btn-outline-secondary" data-saved aria-pressed="false" hidden>Saved on this device</button>
+            <button type="button" class="btn btn-outline-secondary" data-compare aria-pressed="false" disabled hidden>Compare selected</button>
+        </div>
+        <div class="discover-grid">
+        @foreach (var s in Model.Cards)
+        {
+            var symbol = Prefs.Currencies.FirstOrDefault(c => c.Code == s.Currency).Symbol ?? s.Currency;
+            var city = string.Join(" · ", new[] { s.Area, s.City }.Where(c => !string.IsNullOrWhiteSpace(c)));
+            <article class="salon-result" data-key="@s.Slug" data-lat="@Coord(s.Lat)" data-lng="@Coord(s.Lng)">
+                <div class="discover-cover">
+                    @if (s.GalleryFile is int image)
+                    { <img src="/files/@image" loading="lazy" alt="" width="640" height="360" /> }
+                    else { <svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#store"></use></svg> }
+                    <button type="button" class="sm-save" data-save hidden aria-pressed="false" aria-label="Save salon on this device" title="Save salon on this device"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#heart"></use></svg></button>
+                </div>
+                <div class="discover-detail">
+                    <div class="d-flex align-items-start justify-content-between gap-2">
+                        <h3><a href="/book/@s.Slug">@s.Name</a></h3>
+                        @if (s.Rating.HasValue) { <span class="discover-score">★ @s.Rating.Value.ToString("0.0") (@s.Reviews)</span> }
+                        else { <span class="small">No ratings yet</span> }
+                    </div>
+                    <b>@s.Branch</b>
+                    <div class="discover-location">@city <strong data-km></strong></div>
+                    <p><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#clock"></use></svg> @s.Opens.ToString("hh:mm tt") – @s.Closes.ToString("hh:mm tt")</p>
+                    <div class="discover-summary">
+                        <div>@s.Services <span>services</span></div>
+                        @if (s.From.HasValue) { <div><span>From</span> <strong>@symbol@s.From.Value.ToString("N2")</strong></div> }
+                    </div>
+                    <div class="discover-actions">
+                        <a class="btn btn-primary" href="/book/@s.Slug?branchId=@s.BranchId">View and book</a>
+                        @if (s.Lat is not null && s.Lng is not null)
+                        { <a href="https://www.google.com/maps/dir/?api=1&amp;destination=@Coord(s.Lat),@Coord(s.Lng)" target="_blank" rel="noreferrer noopener">Directions</a> }
+                        <label hidden data-choice><input type="checkbox" /> <span>Compare</span></label>
+                    </div>
+                </div>
+            </article>
+        }
+        </div>
+        <p class="empty" data-no-visible hidden>No matching salons on this page.</p>
+    }
+    <nav aria-label="Pages" class="d-flex align-items-center justify-content-center gap-3 my-4">
+        @if (Model.Page > 1) { <a class="btn btn-outline-secondary" href="@PageLink(Model.Page - 1)">Previous</a> }
+        <span aria-current="page">@Model.Page</span>
+        @if (Model.More) { <a class="btn btn-outline-secondary" href="@PageLink(Model.Page + 1)">Next</a> }
+    </nav>
+</section>
+<script src="~/js/discover.js" asp-append-version="true" defer></script>

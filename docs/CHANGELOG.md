@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed OTP-only login and added customer session revocation across booking, shop and private profile media.
+- Require Razorpay signatures and matching captured INR payments before local settlement. Preserve pending payments when capture evidence is unavailable.
+- Added branch-aware customer navigation, an offline fallback, keyboard focus styles, responsive discovery filters and public directory comparison. Device favorites and customer location calculations stay in the browser.
+- Added role guides and a release runbook with commands and staging acceptance checks.
+
 - Added .NET 10 Release tooling, production settings, health probes, configurable workers, safer request logs and salon-local shop times. Retained the .NET 9 development target for VS 2022.
 - Added pickup holds under the SQL billing lock, quote confirmation, expiry and cancellation rules, stock guards, and atomic handover. Added migration and competing buyer tests. No change to the formula for GST, discount, invoice numbering or rounding.
 
