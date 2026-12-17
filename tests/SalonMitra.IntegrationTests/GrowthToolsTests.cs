@@ -90,4 +90,36 @@ public class GrowthToolsTests(AppFixture app)
         }
         finally { await SetAsync(false); }
     }
+
+    [Fact]
+    public async Task The_directory_search_uses_only_active_branch_offers_and_effective_prices()
+    {
+        var tenantId = await TenantAsync("glow-studio");
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var salon = await db.Tenants.SingleAsync(t => t.Id == tenantId);
+        var previous = salon.ListInDirectory;
+        salon.ListInDirectory = true;
+        var service = new SalonService { Name = "Directory price fixture", Category = "Directory test", Price = 500, DurationMinutes = 30 };
+        db.Services.Add(service);
+        await db.SaveChangesAsync();
+        var branches = await db.Branches.Where(b => b.IsActive).OrderBy(b => b.Id).ToListAsync();
+        foreach (var branch in branches)
+            db.ServiceBranches.Add(new ServiceBranch { ServiceId = service.Id, BranchId = branch.Id, Available = branch == branches[0], Price = 200 });
+        await db.SaveChangesAsync();
+        using var browser = app.Browser();
+        try
+        {
+            const string search = "/discover?q=Directory%20price%20fixture&category=Directory%20test&maxPrice=";
+            Assert.DoesNotContain("href=\"/book/glow-studio\"", await browser.GetStringAsync(search + "199"));
+            Assert.Contains("href=\"/book/glow-studio\"", await browser.GetStringAsync(search + "200"));
+            Assert.DoesNotContain("href=\"/book/urban-cuts\"", await browser.GetStringAsync(search + "200"));
+        }
+        finally
+        {
+            db.ServiceBranches.RemoveRange(await db.ServiceBranches.Where(s => s.ServiceId == service.Id).ToListAsync());
+            db.Services.Remove(service);
+            salon.ListInDirectory = previous;
+            await db.SaveChangesAsync();
+        }
+    }
 }

@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SalonMitra.Domain.Interfaces;
 using SalonMitra.Infrastructure.Data;
 using SalonMitra.Infrastructure.Identity;
@@ -124,14 +126,25 @@ builder.Services.AddScoped<TenantGateFilter>();
 builder.Services.AddScoped<BusinessExceptionFilter>();
 builder.Services.AddScoped<SalonMitra.Web.Validators.FluentValidationFilter>();
 builder.Services.AddValidatorsFromAssemblyContaining<SalonMitra.Web.Validators.BranchInputValidator>();
-builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(5));
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = context =>
+        context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
+builder.Services.AddOptions<LoginRateLimitOptions>().BindConfiguration("RateLimiting")
+    .Validate(options => options.LoginPerMinute > 0, "RateLimiting:LoginPerMinute must be positive.")
+    .ValidateOnStart();
+builder.Services.AddOptions<BackgroundJobOptions>().BindConfiguration("Jobs");
 
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("login", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = http.RequestServices.GetRequiredService<IOptions<LoginRateLimitOptions>>().Value.LoginPerMinute,
+            Window = TimeSpan.FromMinutes(1)
+        }));
 });
 
 var app = builder.Build();
@@ -141,10 +154,24 @@ Serilog.Log.Information("Startup: environment {Env}, relaxed password rules {Wea
 SalonMitra.Infrastructure.Integrations.TestModes.Allowed = !app.Environment.IsProduction();
 
 // Only pages a person opens get the friendly page; posts, webhooks and file downloads keep their plain status.
-app.UseWhen(c => HttpMethods.IsGet(c.Request.Method) && !c.Request.Path.StartsWithSegments("/hubs") && !c.Request.Path.StartsWithSegments("/files"), b => b.UseStatusCodePagesWithReExecute("/Account/Status", "?code={0}"));
+static bool BrowserPage(HttpContext context) =>
+    HttpMethods.IsGet(context.Request.Method)
+    && !context.Request.Path.StartsWithSegments("/hubs")
+    && !context.Request.Path.StartsWithSegments("/files")
+    && !context.Request.Path.StartsWithSegments("/health");
+app.UseMiddleware<CorrelationMiddleware>();
+app.UseWhen(BrowserPage, b => b.UseStatusCodePagesWithReExecute("/Account/Status", "?code={0}"));
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Account/Error");
+    app.UseWhen(BrowserPage, branch => branch.UseExceptionHandler("/Account/Error"));
+    app.UseWhen(context => !BrowserPage(context), branch => branch.UseExceptionHandler(new ExceptionHandlerOptions
+    {
+        ExceptionHandler = async context =>
+        {
+            var problemDetails = context.RequestServices.GetRequiredService<IProblemDetailsService>();
+            await problemDetails.TryWriteAsync(new ProblemDetailsContext { HttpContext = context });
+        }
+    }));
     app.UseHsts();
 }
 
@@ -159,7 +186,6 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.UseMiddleware<CorrelationMiddleware>();
 app.UseHttpsRedirection();
 var culture = new CultureInfo("en-IN");
 app.UseRequestLocalization(new RequestLocalizationOptions
@@ -176,7 +202,8 @@ app.UseMiddleware<TranslationMiddleware>();
 app.UseAuthorization();
 
 app.MapStaticAssets();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 // Remembers a person's language on this browser; works before sign-in too.
 app.MapGet("/lang/{code}", (string code, string? returnUrl, HttpContext http) =>
 {
@@ -203,7 +230,8 @@ using (var scope = app.Services.CreateScope())
 // Mapped only now: Hangfire creates its tables as soon as it is first used, and the database must exist by then.
 app.MapHangfireDashboard("/jobs", new DashboardOptions { Authorization = [new SuperAdminDashboard()], DashboardTitle = "SalonMitra jobs" });
 // Jobs:Enabled=false leaves the schedule off, for tests and for instances that should not run jobs.
-if (app.Configuration.GetValue("Jobs:Enabled", true)) ScheduledJobs.Register(app.Services.GetRequiredService<IRecurringJobManager>());
+if (app.Services.GetRequiredService<IOptions<BackgroundJobOptions>>().Value.Enabled)
+    ScheduledJobs.Register(app.Services.GetRequiredService<IRecurringJobManager>());
 
 app.Run();
 

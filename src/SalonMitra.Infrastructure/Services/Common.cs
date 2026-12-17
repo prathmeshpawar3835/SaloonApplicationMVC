@@ -19,12 +19,12 @@ public class SalonClock(TimeProvider time)
 public static class DbLocks
 {
     /// <summary>Serialises writers on one key until the surrounding transaction ends.</summary>
-    public static async Task LockAsync(this AppDbContext db, string resource)
+    public static async Task LockAsync(this AppDbContext db, string resource, CancellationToken ct = default)
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("A lock needs a transaction.");
         await db.Database.ExecuteSqlInterpolatedAsync($@"
 DECLARE @r int;
 EXEC @r = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
-IF @r < 0 THROW 50001, 'The record is busy. Please try again.', 1;");
+IF @r < 0 THROW 50001, 'The record is busy. Please try again.', 1;", ct);
     }
 }

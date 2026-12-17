@@ -22,7 +22,19 @@ public class WebTests(AppFixture app)
         var client = app.Browser();
         Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync("/Owner/Dashboard")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync("/Customers")).StatusCode);
-        await AssertPagesAsync(client, "/health", "/Account/Login", "/Security/Forgot", "/book/glow-studio", "/book/glow-studio/login");
+        await AssertPagesAsync(client, "/health", "/health/live", "/Account/Login", "/Security/Forgot", "/book/glow-studio", "/book/glow-studio/login");
+    }
+
+    [Fact]
+    public async Task Health_probe_preserves_the_request_correlation_id()
+    {
+        using var client = app.Browser();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
+        request.Headers.Add("X-Correlation-ID", "probe-request");
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("probe-request", Assert.Single(response.Headers.GetValues("X-Correlation-ID")));
+        Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]

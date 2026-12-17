@@ -56,6 +56,32 @@ public class ConcurrencyTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Parallel_online_bookings_cannot_exceed_the_upcoming_customer_limit()
+    {
+        var (tenantId, branchId) = await NewSalonAsync();
+        await using var db = app.Db(new FakeTenant(tenantId));
+        var customer = new Customer { FullName = "Booking test", Mobile = "9000000012" };
+        var service = new SalonService { Name = "Haircut", DurationMinutes = 30 };
+        var employees = Enumerable.Range(1, 4).Select(i => new Employee { BranchId = branchId, FullName = $"Stylist {i}" }).ToArray();
+        db.AddRange(customer, service);
+        db.Employees.AddRange(employees);
+        await db.SaveChangesAsync();
+        var when = app.Clock.Today.AddDays(2).ToDateTime(new TimeOnly(11, 0));
+        var next = -1;
+
+        var succeeded = await RaceAsync(tenantId, employees.Length, context =>
+        {
+            var employee = employees[Interlocked.Increment(ref next)];
+            return new AppointmentService(context, app.Clock).BookAsync(
+                new BookingRequest(branchId, customer.Id, employee.Id, when, [service.Id], null, Online: true, NotifySalon: true));
+        });
+
+        Assert.Equal(AppointmentService.MaxUpcomingOnline, succeeded);
+        Assert.Equal(succeeded, await db.Appointments.CountAsync(a => a.CustomerId == customer.Id));
+        Assert.Equal(succeeded, await db.Notifications.CountAsync(n => n.Title.StartsWith("Online booking: Booking test")));
+    }
+
+    [Fact]
     public async Task The_same_bill_sent_many_times_is_saved_once()
     {
         var (tenantId, branchId) = await NewSalonAsync();

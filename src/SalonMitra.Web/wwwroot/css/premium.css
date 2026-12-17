@@ -36,6 +36,17 @@ body.app main > *, body.portal-site main > * { animation: rise var(--t-slow) var
 .sidebar nav a.active .icon { color: var(--brand); }
 .sidebar nav details summary { color: color-mix(in srgb, #fff 45%, transparent); font-weight: 600; }
 .sidebar nav details > :not(summary) { animation: fade var(--t) var(--ease); }
+.skip-main { position: fixed; top: .75rem; left: .75rem; z-index: 100; padding: .7rem 1rem; border-radius: var(--radius); background: var(--surface); color: var(--ink); transform: translateY(-200%); }
+.skip-main:focus { transform: none; }
+.drawer-close { display: none; }
+.directory-search { margin-bottom: 1.25rem; }
+.directory-card { display: flex; flex-direction: column; align-items: flex-start; }
+.directory-card .btn { margin-top: auto; }
+.pwa-update:not([hidden]) { position: fixed; inset: auto 1rem calc(5rem + env(safe-area-inset-bottom)) auto; z-index: 65; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg); }
+@media (max-width: 991.98px) {
+  .sidebar .drawer-close { display: inline-grid; margin: .65rem .65rem 0 auto; flex-shrink: 0; border-color: currentColor; color: inherit; }
+  .bottom-nav a, .bottom-nav button { min-height: 44px; justify-content: center; }
+}
 @media (min-width: 992px) {
   .topbar { transition: margin-left var(--t-slow) var(--ease); }
   body.app main { transition: margin-left var(--t-slow) var(--ease); }

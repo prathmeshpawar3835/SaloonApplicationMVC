@@ -1,6 +1,56 @@
 // Behaviour is wired through data- attributes so the content security policy can forbid inline script.
+const sidebar = document.getElementById('sidebar');
+if (sidebar) {
+    const mobile = window.matchMedia('(max-width: 991.98px)');
+    const drawerButtons = document.querySelectorAll('[data-toggle="sidebar"]');
+    const background = document.querySelectorAll('.skip-main, .topbar, #main-content, .bottom-nav');
+    let opener;
+
+    function setDrawer(open) {
+        sidebar.classList.toggle('open', open);
+        sidebar.inert = mobile.matches && !open;
+        background.forEach(element => element.inert = open);
+        drawerButtons.forEach(button => {
+            if (button.hasAttribute('aria-expanded')) button.setAttribute('aria-expanded', String(open));
+        });
+        if (open) {
+            sidebar.setAttribute('role', 'dialog');
+            sidebar.setAttribute('aria-modal', 'true');
+            sidebar.querySelector('.drawer-close').focus();
+        } else {
+            sidebar.removeAttribute('role');
+            sidebar.removeAttribute('aria-modal');
+            if (mobile.matches) opener?.focus();
+            opener = undefined;
+        }
+    }
+
+    setDrawer(false);
+    mobile.addEventListener('change', () => setDrawer(false));
+    drawerButtons.forEach(button => button.addEventListener('click', () => {
+        if (!mobile.matches) return;
+        const open = !sidebar.classList.contains('open');
+        if (open) opener = button;
+        setDrawer(open);
+    }));
+    sidebar.addEventListener('keydown', event => {
+        if (!sidebar.classList.contains('open')) return;
+        if (event.key === 'Escape') setDrawer(false);
+        if (event.key !== 'Tab') return;
+        const items = [...sidebar.querySelectorAll('button, a[href], summary')].filter(item => item.getClientRects().length);
+        const first = items[0];
+        const last = items.at(-1);
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first?.focus();
+        }
+    });
+}
+
 document.addEventListener('click', e => {
-    if (e.target.closest('[data-toggle="sidebar"]')) document.getElementById('sidebar')?.classList.toggle('open');
     if (e.target.closest('[data-print]')) window.print();
     const open = e.target.closest('[data-modal]');
     if (open) document.querySelector(open.dataset.modal)?.showModal();
@@ -96,7 +146,6 @@ document.addEventListener('click', e => {
 });
 document.querySelectorAll('.toasts .alert-success').forEach(t => setTimeout(() => t.remove(), 6000));
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
 // Search and sort work on the rows already on the page.
 document.addEventListener('input', e => {

@@ -1,24 +1,72 @@
 @using SalonMitra.Web.Controllers
-@model IReadOnlyList<SalonCard>
+@model DirectoryScreen
 @{ ViewData["Title"] = "Discover salons"; }
-<div class="panel mb-3">
-    <h1 class="h4">Find a salon and book online</h1>
-    <form method="get" class="row g-2">
-        <div class="col-md-5"><input class="form-control" name="q" value="@ViewBag.Q" placeholder="Salon name" aria-label="Salon name" /></div>
-        <div class="col-md-4"><select class="form-select" name="city" aria-label="City"><option value="">All cities</option>@foreach (var c in (List<string>)ViewBag.Cities) { <option value="@c" selected="@(c == ViewBag.City)">@c</option> }</select></div>
-        <div class="col-md-3"><button class="btn btn-primary w-100">Search</button></div>
-    </form>
-</div>
-<div class="grid3">
-    @foreach (var s in Model)
-    {
-        <div class="panel">
-            <h2 class="h5">@s.Name</h2>
-            <div class="text-muted small">@(s.City ?? "")</div>
-            <div class="my-2">@if (s.Reviews > 0) { <span>@s.Rating.ToString("0.0") ★</span> <span class="text-muted small">(@s.Reviews ratings)</span> } else { <span class="text-muted small">No ratings yet</span> }</div>
-            <div class="small text-muted mb-2">@s.Services services@(s.From is decimal f ? $" · from {f:0.##}" : "")</div>
-            <a class="btn btn-primary btn-sm" href="/book/@s.Slug">View and book</a>
+<section class="panel directory-search">
+    <h1 class="h3">Discover salons</h1>
+    <form method="get" class="row g-3" role="search">
+        <div class="col-md-8">
+            <label for="directory-query" class="form-label">Salon, area or service</label>
+            <input id="directory-query" class="form-control" type="search" name="q" value="@Model.Query" maxlength="100" />
         </div>
+        <div class="col-md-4">
+            <label for="directory-city" class="form-label">City</label>
+            <input id="directory-city" class="form-control" name="city" value="@Model.City" maxlength="100" />
+        </div>
+        <div class="col-6 col-md-4">
+            <label for="directory-category" class="form-label">Service category</label>
+            <input id="directory-category" class="form-control" name="category" value="@Model.Category" maxlength="100" />
+        </div>
+        <div class="col-6 col-md-4">
+            <label for="directory-price" class="form-label">Maximum service price</label>
+            <input id="directory-price" class="form-control" type="number" min="0" step="0.01" name="maxPrice" value="@Model.MaxPrice" />
+        </div>
+        <div class="col-6 col-md-4">
+            <label for="directory-rating" class="form-label">Minimum rating</label>
+            <select id="directory-rating" class="form-select" name="minRating">
+                <option value="">Any rating</option>
+                @for (var stars = 3; stars <= 5; stars++)
+                {
+                    <option value="@stars" selected="@(stars == Model.MinRating)">@stars / 5</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 d-flex gap-2">
+            <button class="btn btn-primary">Search salons</button>
+            <a class="btn btn-outline-secondary" asp-action="Index">Clear filters</a>
+        </div>
+    </form>
+</section>
+<div class="grid3">
+    @foreach (var salon in Model.Salons)
+    {
+        <article class="panel directory-card">
+            <h2 class="h5">@salon.Name</h2>
+            @if (salon.City is not null) { <p class="text-muted small mb-2">@salon.City</p> }
+            @if (salon.Reviews > 0)
+            {
+                <p class="mb-2"><strong>@salon.Rating.ToString("0.0") / 5</strong> <span class="text-muted small">(@salon.Reviews verified ratings)</span></p>
+            }
+            else { <p class="text-muted small mb-2">No ratings yet</p> }
+            @if (salon.From is decimal price)
+            {
+                <p class="small text-muted">@salon.Services services <span aria-hidden="true">·</span> From @Prefs.Symbol@price.ToString("N2")</p>
+            }
+            <a class="btn btn-primary btn-sm" href="/book/@salon.Slug">View and book</a>
+        </article>
     }
 </div>
-@if (Model.Count == 0) { <div class="empty">No salons match. Salons appear here when their owner turns on the listing.</div> }
+@if (Model.Salons.Count == 0) { <div class="empty">No salons match your filters.</div> }
+@if (Model.PageCount > 1)
+{
+    <nav class="d-flex gap-3 align-items-center my-3" aria-label="Search results pages">
+        @if (Model.Page > 1)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-q="@Model.Query" asp-route-city="@Model.City" asp-route-category="@Model.Category" asp-route-maxPrice="@Model.MaxPrice" asp-route-minRating="@Model.MinRating">Previous</a>
+        }
+        <span>@Model.Page / @Model.PageCount</span>
+        @if (Model.Page < Model.PageCount)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-q="@Model.Query" asp-route-city="@Model.City" asp-route-category="@Model.Category" asp-route-maxPrice="@Model.MaxPrice" asp-route-minRating="@Model.MinRating">Next</a>
+        }
+    </nav>
+}

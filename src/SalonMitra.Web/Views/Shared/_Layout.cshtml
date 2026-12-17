@@ -77,12 +77,14 @@
     <partial name="_ThemeHead" model="theme" />
 </head>
 <body class="@(signedIn ? "app" : "guest")">
+    <a class="skip-main" href="#main-content">Skip to content</a>
     @if (!signedIn) { <div class="lang-corner"><partial name="_Language" /></div> }
     @if (signedIn)
     {
-        <aside class="sidebar" id="sidebar">
+        <aside class="sidebar" id="sidebar" aria-label="Main menu">
+            <button type="button" class="icon-btn drawer-close" data-toggle="sidebar" aria-label="Close menu" aria-controls="sidebar"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#x"></use></svg></button>
             <div class="brand">@if (theme.LogoFileId is int logo) { <img class="logo" src="/files/@logo" alt="" /> } else { <span class="logo"><svg class="icon"><use href="/icons/ui.svg#scissors"></use></svg></span> }<span><strong>@theme.BrandName</strong><small>Style. Manage. Grow.</small></span></div>
-            <nav>
+            <nav aria-label="Main navigation">
                 @foreach (var group in nav.GroupBy(n => Group(n.Controller)))
                 {
                     var links = group.ToList();
@@ -90,7 +92,7 @@
                     {
                         foreach (var n in links)
                         {
-                            <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
+                            <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" aria-current="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "page" : null)" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
                         }
                     }
                     else
@@ -99,16 +101,16 @@
                             <summary>@group.Key</summary>
                             @foreach (var n in links)
                             {
-                                <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
+                                <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" aria-current="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "page" : null)" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
                             }
                         </details>
                     }
                 }
             </nav>
         </aside>
-        <button type="button" class="scrim" data-toggle="sidebar" aria-label="Close menu"></button>
+        <button type="button" class="scrim" data-toggle="sidebar" aria-label="Close menu" tabindex="-1"></button>
         <header class="topbar">
-            <button type="button" class="icon-btn menu" data-toggle="sidebar" aria-label="Menu"><svg class="icon"><use href="/icons/ui.svg#menu"></use></svg></button>
+            <button type="button" class="icon-btn menu" data-toggle="sidebar" aria-label="Menu" aria-controls="sidebar" aria-expanded="false"><svg class="icon"><use href="/icons/ui.svg#menu"></use></svg></button>
             <button type="button" class="icon-btn collapse-btn" data-collapse aria-label="Collapse menu" title="Collapse menu"><svg class="icon"><use href="/icons/ui.svg#panel"></use></svg></button>
             <h1>@ViewData["Title"]</h1>
             @if (!User.IsInRole(Roles.SuperAdmin)) { <span class="salon-chip"><svg class="icon" style="width:14px;height:14px"><use href="/icons/ui.svg#store"></use></svg>@theme.BrandName</span> }
@@ -130,7 +132,7 @@
             </details>
         </header>
     }
-    <main>
+    <main id="main-content" tabindex="-1">
         @if (subscription is { State: SubscriptionState.Grace or SubscriptionState.Expired or SubscriptionState.None })
         {
             <div class="alert alert-warning">@(subscription.State == SubscriptionState.Grace ? "The subscription has ended and is in its grace period. Renew soon." : "The subscription has expired. Records are read only until it is renewed.")</div>
@@ -147,12 +149,12 @@
     </main>
     @if (signedIn)
     {
-        <nav class="bottom-nav">
+        <nav class="bottom-nav" aria-label="Quick links">
             @foreach (var n in nav.Take(4))
             {
-                <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
+                <a class="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "active" : "")" aria-current="@(here == $"{n.Area}/{n.Controller}/{n.Action}" ? "page" : null)" asp-area="@n.Area" asp-controller="@n.Controller" asp-action="@n.Action" title="@n.Label"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#@n.Icon"></use></svg><span>@n.Label</span></a>
             }
-            <button type="button" data-toggle="sidebar"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#menu"></use></svg><span>More</span></button>
+            <button type="button" data-toggle="sidebar" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#menu"></use></svg><span>More</span></button>
         </nav>
     }
     @if (ViewData["Charts"] is true)
@@ -167,6 +169,7 @@
     }
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/motion.js" asp-append-version="true" defer></script>
+    @if (Context.Request.Path.StartsWithSegments("/discover")) { <partial name="_CustomerPwa" /> }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -106,21 +106,16 @@ public class BookController(AppDbContext db, AppointmentService appointments, Po
         ?? $"{_salon.Name} keeps your name, mobile number and visit history only to run your bookings and bills. We do not sell your details. Ask the salon to correct or delete them at any time."));
 
     [HttpPost("confirm"), EnableRateLimiting("login")]
-    public async Task<IActionResult> Confirm(int branchId, List<int> serviceIds, int? employeeId, DateOnly date, TimeOnly time, string? notes, string? returnUrl)
+    public async Task<IActionResult> Confirm(int branchId, List<int> serviceIds, int? employeeId, DateOnly date, TimeOnly time,
+        string? notes, string? returnUrl, CancellationToken ct)
     {
         if (_me is null) return RedirectToAction(nameof(Login), new { slug = _salon.Slug, returnUrl });
         if (date > clock.Today.AddDays(_salon.BookingDaysAhead)) throw new BusinessException("That date is too far ahead.");
-        var now = clock.UtcNow;
-        if (await db.Appointments.CountAsync(a => a.CustomerId == _me.Id && a.BookedOnline && a.StartUtc > now
-                && (a.Status == AppointmentStatus.Confirmed || a.Status == AppointmentStatus.Pending)) >= MaxUpcoming)
-            throw new BusinessException($"You can hold {MaxUpcoming} upcoming online bookings. Call the salon for more.");
         // The staff member is picked again now, in case the slot changed since the page was shown.
         var slot = (await appointments.SlotsAsync(branchId, date, serviceIds, employeeId)).FirstOrDefault(s => s.Time == time)
             ?? throw new BusinessException("That time has just been taken. Please choose another.");
         var a = await appointments.BookAsync(new BookingRequest(branchId, _me.Id, slot.EmployeeId, date.ToDateTime(time), serviceIds,
-            notes is { Length: > 500 } ? notes[..500] : notes, Online: true));
-        if (_salon.NotifyBooking) db.Notifications.Add(new Notification { Kind = "Booking", Title = $"Online booking: {_me.FullName}, {date.ToString(Prefs.DayMonth)} {time.ToString(Prefs.Time)}", Url = $"/Appointments?date={date:yyyy-MM-dd}" });
-        await db.SaveChangesAsync();
+            notes is { Length: > 500 } ? notes[..500] : notes, Online: true, NotifySalon: _salon.NotifyBooking), ct);
         TempData["Success"] = $"Booked for {date.ToString(Prefs.DayMonth)} at {clock.ToLocal(a.StartUtc).ToString(Prefs.Time)}.";
         return Back(nameof(Mine));
     }

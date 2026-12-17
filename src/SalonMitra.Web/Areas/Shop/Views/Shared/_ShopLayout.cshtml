@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@500;600;700&display=swap" />
     <style>:root{--brand:@theme.PrimaryColor;--side:@theme.SidebarColor;--bg:@theme.BackgroundColor;--ink:@theme.TextColor;--button:@theme.ButtonColor;--button-text:@theme.ButtonTextColor;--radius:@(theme.BorderRadius)px;--font:'@theme.FontFamily';}</style>
     <link rel="stylesheet" href="~/css/shop.css" asp-append-version="true" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="@(theme.FaviconFileId is int icon ? $"/files/{icon}" : "/icons/icon.svg")" />
     <meta name="theme-color" content="@theme.SidebarColor" />
 </head>
@@ -31,7 +32,8 @@
         <div class="s-wrap s-head-in">
             <a class="s-brand" href="@b">@if (ViewBag.Logo is int logo) { <img src="/files/@logo" alt="" /> } else { <span class="s-mark"><svg class="icon"><use href="/icons/ui.svg#scissors"></use></svg></span> }<span>@salon.Name</span></a>
             <nav class="s-nav" aria-label="Main">
-                <a class="@(Home() ? "on" : "")" href="@b">Home</a>
+                <a class="@(Home() ? "on" : "")" aria-current="@(Home() ? "page" : null)" href="@b">Home</a>
+                <a href="/discover">Explore</a>
                 <a class="@Active("/styles")" href="@b/styles">Hairstyles</a>
                 <a class="@Active("/services")" href="@b/services">Services</a>
                 <a class="@Active("/products")" href="@b/products">Shop</a>
@@ -48,7 +50,7 @@
         </div>
     </header>
 
-    <main id="main">
+    <main id="main" tabindex="-1">
         <div class="s-toasts" aria-live="polite">
             @if (TempData["Success"] is string ok) { <div class="s-toast ok" role="status">@ok</div> }
             @if (TempData["Error"] is string error) { <div class="s-toast bad" role="alert">@error</div> }
@@ -67,11 +69,11 @@
     </footer>
 
     <nav class="s-bottom" aria-label="Quick links">
-        <a class="@(Home() ? "on" : "")" href="@b"><svg class="icon"><use href="/icons/ui.svg#home"></use></svg><span>Home</span></a>
-        <a class="@Active("/products")" href="@b/products"><svg class="icon"><use href="/icons/ui.svg#package"></use></svg><span>Shop</span></a>
-        <a class="@Active("/cart")" href="@b/cart"><svg class="icon"><use href="/icons/ui.svg#cart"></use></svg><span>Cart</span>@if (cartCount > 0) { <i class="s-badge">@cartCount.ToString("0.##")</i> }</a>
-        <a class="@Active("/orders")" href="@b/orders"><svg class="icon"><use href="/icons/ui.svg#invoices"></use></svg><span>Orders</span></a>
-        <a class="@Active("/account")" href="@(me is null ? b + "/login" : b + "/account")"><svg class="icon"><use href="/icons/ui.svg#user"></use></svg><span>@(me is null ? "Sign in" : "Profile")</span></a>
+        <a class="@(Home() ? "on" : "")" aria-current="@(Home() ? "page" : null)" href="@b"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#home"></use></svg><span>Home</span></a>
+        <a href="/discover"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#pin"></use></svg><span>Explore</span></a>
+        <a href="/book/@salon.Slug"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#calendar"></use></svg><span>Book</span></a>
+        <a class="@Active("/products")" aria-current="@(Active("/products") == "on" ? "page" : null)" href="@b/products"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#package"></use></svg><span>Shop</span></a>
+        <a class="@Active("/account")" aria-current="@(Active("/account") == "on" ? "page" : null)" href="@(me is null ? b + "/login" : b + "/account")"><svg class="icon" aria-hidden="true"><use href="/icons/ui.svg#user"></use></svg><span>Profile</span></a>
     </nav>
 
     <dialog id="branch-dialog" class="s-modal" aria-labelledby="branch-title">
@@ -98,5 +100,6 @@
     </template>
     <dialog id="lightbox" class="s-lightbox" aria-label="Picture"><button type="button" class="s-x" data-lightbox-close aria-label="Close"><svg class="icon"><use href="/icons/ui.svg#x"></use></svg></button><img alt="" /></dialog>
     <script src="~/js/shop.js" asp-append-version="true" defer></script>
+    <partial name="~/Views/Shared/_CustomerPwa.cshtml" />
 </body>
 </html>
